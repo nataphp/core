@@ -1067,7 +1067,7 @@ class Table extends NataObject implements Listener {
             if (!$cacheKey) {
                 $cacheKey = sprintf(
                     "get:%s.%s%s",
-                    $this->connection()->config,
+                    $this->connection()->getConfigName(),
                     $this->table(),
                     json_encode($primaryKey)
                 );

@@ -165,8 +165,11 @@ class Comparison {
  */
     protected function _getValueSql($value) {
         if ($value instanceof Query) {
+            // SQL first: an ORM query only adds some parameters (e.g. beforeFind)
+            // when it builds its SQL
+            $sql = $this->_value->sql();
             $this->_params = $this->_value->params();
-            return sprintf('%s %s (%s)', $this->_field, $this->_operator, $this->_value->sql());
+            return sprintf('%s %s (%s)', $this->_field, $this->_operator, $sql);
         }
         return $value;
     }
@@ -202,8 +205,10 @@ class Comparison {
 
         // Subquery
         if ($value instanceof Query) {
+            // SQL first (see _getValueSql())
+            $sql = $value->sql();
             $this->_mergeParams($value->params());
-            $value = '(' . $value->sql() . ')';
+            $value = '(' . $sql . ')';
         // Case expression
         } elseif ($value instanceof CaseExpression || $value instanceof QueryExpression) {
             $this->_mergeParams($value->getParams());

@@ -431,6 +431,7 @@ class Auth extends Component {
         }
         $sessionKey = $this->config('sessionKey');
         $session = $this->_request->getSession();
+        $session->renew();
         $session->write($sessionKey, $user);
         return $this;
     }

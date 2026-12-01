@@ -3,6 +3,36 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 1.1.9 (2026-12-01)
+
+### Fixes
+
+- **A nested `OR`/`AND` is always wrapped in parentheses when it joins more
+  than one condition.** `QueryExpression::_wrapSqlExpression()` wrapped it only
+  when it had more than one parameter, so
+  `['municipality_id' => 7, 'OR' => ['valid_to IS' => null, 'valid_to >=' => $date]]`
+  (one parameter) gave `municipality_id = ? AND valid_to IS NULL OR valid_to >= ?`
+  and matched rows of every municipality. A nested condition with a single
+  condition is still written without parentheses.
+- **`Auth::setUser()` renews the session id** before writing the user, as its
+  docblock promised (session fixation: an id fixed before the login stayed
+  valid and authenticated afterwards).
+- **A subquery's parameters are read after its SQL is built** in `Comparison`
+  (`IN`/`=` subqueries) and in `Query::_selectExpression()`, as `Query::from()`
+  already did. Parameters an ORM query adds while building its SQL (e.g. a
+  `Model.beforeFind` condition) were lost: an invalid parameter number in MySQL,
+  a `NULL` parameter and wrong results without warning in SQLite.
+- **`Session` works in memory on the command line.** `start()` called `id()`
+  before marking the session as started, and `id()` calls `start()`: infinite
+  recursion on any read or write in tests and commands.
+- **`Table::get()` with `cache` and no `key`** builds the key with the
+  connection's `getConfigName()`. It read a nonexistent `Connection::$config`:
+  a warning, and a key shared by every connection with that table.
+- **`Response::file()` no longer closes the caller's output buffer.** The
+  buffer is cleared in `send()`, when the file is really sent.
+- **`View` and `Controller` allow dynamic properties** (`#[\AllowDynamicProperties]`),
+  so `loadHelper()`/`loadComponent()` emit no PHP 8.2 deprecation.
+
 ## 1.1.8 (2026-11-26)
 
 ### Fixes

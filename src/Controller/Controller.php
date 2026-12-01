@@ -34,6 +34,7 @@ use PrivateActionException;
 use MissingActionException;
 use Nata\View\Json;
 
+#[\AllowDynamicProperties]
 class Controller extends NataObject implements Listener {
 
 /**

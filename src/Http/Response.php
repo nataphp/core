@@ -218,6 +218,12 @@ class Response {
  * @return void
  */
     public function send() {
+        if ($this->_file) {
+            // Here and not in file(): only when the file is really sent, so that
+            // preparing a file response leaves the caller's output buffers alone
+            $this->_clearBuffer();
+        }
+
         if (isset($this->_headers['Location']) && $this->_status === 200) {
             $this->statusCode(302);
         }
@@ -1183,8 +1189,6 @@ class Response {
             $this->header('Content-Disposition', 'inline; filename="' . $filename . '"');
             $this->header('Content-Length', $fileSize);
         }
-
-        $this->_clearBuffer();
 
         $this->_file = $file;
 

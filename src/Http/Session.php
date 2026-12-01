@@ -371,9 +371,11 @@ class Session {
 
         if ($this->_isCLI) {
             $_SESSION = [];
+            // Started first: id() calls start() while the session is not started
+            $this->_started = true;
             $this->id('cli');
 
-            return $this->_started = true;
+            return true;
         }
 
         if (session_status() === \PHP_SESSION_ACTIVE) {

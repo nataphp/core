@@ -43,6 +43,7 @@ use RunTimeException;
 /**
  * The View is the V in MVC.
  */
+#[\AllowDynamicProperties]
 class View extends NataObject implements Listener {
 
 /**

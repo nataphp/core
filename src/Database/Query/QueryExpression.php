@@ -62,6 +62,13 @@ class QueryExpression {
  */
     private $_params = [];
 
+/**
+ * Number of conditions the expression joins with its conjunction.
+ *
+ * @var int
+ */
+    private $_parts = 0;
+
 
 /**
  * Constructor.
@@ -377,11 +384,13 @@ class QueryExpression {
     public function getSql(): string {
         if ($this->_sql === null) {
             $this->_sql = '';
+            $this->_parts = 0;
             $conjunctionSql = $this->_getConjunctionSql();
             foreach ($this->_conditions as $index => $condition) {
                 $sql = '';
                 if (is_string($condition)) {
                     $this->_sql .= $condition;
+                    $this->_parts++;
                     continue;
                 }
 
@@ -392,6 +401,9 @@ class QueryExpression {
                 if ($condition instanceof QueryExpression || $condition instanceof Comparison || $condition instanceof CaseExpression) {
                     $sql = $condition->getSql();
                     $this->_mergeParams($condition->getParams());
+                    if ($sql !== '') {
+                        $this->_parts++;
+                    }
                 } else {
                     $sql = $this->_nestedCondition($condition);
                 }
@@ -440,6 +452,10 @@ class QueryExpression {
                 continue;
             }
 
+            if (!is_int($index)) {
+                $this->_parts++;
+            }
+
             if (!empty($sql)) {
                 $sql .= $conjunctionSql;
             }
@@ -451,7 +467,8 @@ class QueryExpression {
 
 /**
  * Wrap parenthesis Expression SQL.
- * Check if there's multiple parameters, if so, wrap SQL with parentesis.
+ * Wraps the SQL when the expression joins more than one condition ("a IS NULL OR b >= ?"
+ * has one parameter and still needs them) or has more than one parameter.
  *
  * @param QueryExpression $expr Query expression
  * @return string SQL expression
@@ -461,7 +478,7 @@ class QueryExpression {
         if ($expSql = $expr->getSql()) {
             $expParams = $expr->getParams();
             $sql = $expSql;
-            if (count($expParams) > 1) {
+            if ($expr->parts() > 1 || count($expParams) > 1) {
                 $sql = '(' . $expSql . ')';
             }
             $this->_mergeParams($expParams);
@@ -594,6 +611,18 @@ class QueryExpression {
     protected function _resetSql(): void {
         $this->_sql = null;
         $this->_params = [];
+        $this->_parts = 0;
+    }
+
+/**
+ * Number of conditions the expression joins with its conjunction.
+ *
+ * @return int Parts
+ */
+    public function parts(): int {
+        $this->getSql();
+
+        return $this->_parts;
     }
 
 /**

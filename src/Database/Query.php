@@ -598,8 +598,10 @@ class Query {
     protected function _selectExpression($selects) {
         foreach ($selects as $key => $select) {
             if ($select instanceof Query) {
+                // SQL first: an ORM query only adds some parameters when it builds its SQL
+                $sql = '(' . $select->sql() . ')';
                 $this->getParameterManager()->add($select->params(), 'select');
-                $select = '(' . $select->sql() . ')';
+                $select = $sql;
             } elseif ($select instanceof QueryExpression) {
                 $select = $select->getSql();
             } elseif ($select instanceof QueryFunction) {
