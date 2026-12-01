@@ -3,6 +3,31 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 1.1.10 (unreleased)
+
+### Security
+
+- **`Request::clientIp()` no longer trusts headers the client can send.** It
+  returned `Client-IP` or `ClientAddress` when present (and, with
+  `$safe = false`, `X-Forwarded-For`) from any request, so a client could pick
+  its own IP and pass any limit per IP (login attempts, the maintenance mode
+  `allowedIp`). It now returns `REMOTE_ADDR`. Behind a proxy or CDN, set
+  `Http.trustedProxies` (CIDR ranges or addresses) and, if it is not
+  `X-Forwarded-For`, `Http.clientIpHeader` (Cloudflare: `CF-Connecting-IP`).
+  The header is read only when `REMOTE_ADDR` is a trusted proxy, from right to
+  left, skipping trusted proxies; an invalid value falls back to `REMOTE_ADDR`.
+
+### Upgrading
+
+- `$safe` is ignored. Apps behind a proxy that relied on `clientIp(false)` or on
+  `Client-IP` get the proxy's address until they configure
+  `Http.trustedProxies`.
+
+### Added
+
+- `Nata\Utility\IpAddress`: `isValid()`, `inRange()` (CIDR, IPv4 and IPv6) and
+  `inAnyRange()`.
+
 ## 1.1.9 (2026-12-01)
 
 ### Fixes

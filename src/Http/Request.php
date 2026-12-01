@@ -19,6 +19,7 @@ namespace Nata\Http;
 
 use Nata\Core\Configure;
 use Nata\Utility\Hash;
+use Nata\Utility\IpAddress;
 use Nata\Http\Session;
 use ArrayAccess;
 use BadMethodCallException;
@@ -491,32 +492,48 @@ class Request implements ArrayAccess {
     }
 
 /**
- * Get the IP the client is using, or says they are using.
+ * Get the IP address of the client.
  *
- * @param boolean $safe Use safe = false when you think the user might manipulate their HTTP_CLIENT_IP
- *   header. Setting $safe = false will also look at HTTP_X_FORWARDED_FOR
- * @return string The client IP.
+ * The address is REMOTE_ADDR, the one that opened the connection. Headers the
+ * client can send (Client-IP, ClientAddress, X-Forwarded-For) never replace it,
+ * because anyone could then choose their IP and pass any limit per IP.
+ *
+ * Behind a proxy or CDN, configure the proxies:
+ *
+ * - `Http.trustedProxies`: CIDR ranges or addresses of the proxies
+ *   (e.g. Cloudflare's ranges from https://www.cloudflare.com/ips-v4 and
+ *   /ips-v6, or `['127.0.0.1']` for a local reverse proxy).
+ * - `Http.clientIpHeader`: the header the proxy sets with the client address
+ *   (default `X-Forwarded-For`; Cloudflare: `CF-Connecting-IP`).
+ *
+ * The header is read only when REMOTE_ADDR is a trusted proxy. It is read from
+ * right to left, skipping trusted proxies, so addresses a client prepends to
+ * X-Forwarded-For are ignored. An invalid value falls back to REMOTE_ADDR.
+ *
+ * @param boolean $safe Ignored since 1.1.10 (kept for compatibility). It used to
+ *   switch on X-Forwarded-For without checking where the request came from.
+ * @return string The client IP ('' when unknown, e.g. on the command line).
  */
     public function clientIp($safe = true) {
-        if (!$safe && env('HTTP_X_FORWARDED_FOR') != null) {
-            $ipaddr = preg_replace('/(?:,.*)/', '', env('HTTP_X_FORWARDED_FOR'));
-        } else {
-            if (env('HTTP_CLIENT_IP') != null) {
-                $ipaddr = env('HTTP_CLIENT_IP');
-            } else {
-                $ipaddr = env('REMOTE_ADDR');
+        $remoteAddress = trim((string)env('REMOTE_ADDR'));
+        $trustedProxies = (array)Configure::read('Http.trustedProxies');
+        if ($trustedProxies === [] || !IpAddress::inAnyRange($remoteAddress, $trustedProxies)) {
+            return $remoteAddress;
+        }
+
+        $headerName = trim((string)Configure::read('Http.clientIpHeader')) ?: 'X-Forwarded-For';
+        $headerValue = (string)env('HTTP_' . strtoupper(str_replace('-', '_', $headerName)));
+        $addresses = array_reverse(array_map('trim', explode(',', $headerValue)));
+        foreach ($addresses as $address) {
+            if (!IpAddress::isValid($address)) {
+                return $remoteAddress;
+            }
+            if (!IpAddress::inAnyRange($address, $trustedProxies)) {
+                return $address;
             }
         }
 
-        if (env('HTTP_CLIENTADDRESS') != null) {
-            $tmpipaddr = env('HTTP_CLIENTADDRESS');
-
-            if (!empty($tmpipaddr)) {
-                $ipaddr = preg_replace('/(?:,.*)/', '', $tmpipaddr);
-            }
-        }
-
-        return trim($ipaddr);
+        return $remoteAddress;
     }
 
 /**
