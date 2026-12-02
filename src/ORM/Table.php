@@ -1107,7 +1107,7 @@ class Table extends NataObject implements Listener {
         $cacheKey = isset($options['key']) ? $options['key'] : false;
         $finder = isset($options['finder']) ? $options['finder'] : 'all';
         unset($options['key'], $options['cache'], $options['finder']);
-        $query = $this->find($finder, $options)->where($conditions);
+        $query = $this->find($finder, $options)->andWhere($conditions);
 
         if ($cacheConfig) {
             if (!$cacheKey) {

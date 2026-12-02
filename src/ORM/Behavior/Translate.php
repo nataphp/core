@@ -192,7 +192,7 @@ class Translate extends Behavior {
         $locales = isset($options['locales']) ? $options['locales'] : [];
 
         return $query->contain([$this->_associationAlias => function ($q) use ($locales) {
-            return $q->where([$this->_associationAlias . '.locale IN' => $locales]);
+            return $q->andWhere([$this->_associationAlias . '.locale IN' => $locales]);
         }]);
     }
 
@@ -718,7 +718,7 @@ class Translate extends Behavior {
 
         $query = $translationTable->find()
             ->select([$foreignKey, 'context', 'content'])
-            ->where($conditions)
+            ->andWhere($conditions)
             ->orderByField($translationTable->aliasField('locale'), $this->_variantLocales());
 
         $variants = [];

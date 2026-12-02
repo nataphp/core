@@ -428,17 +428,27 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
     }
 
 /**
- * {@inheritDoc}.
+ * Adds WHERE conditions with AND, KEEPING the conditions the query already has.
+ *
+ * Conditions set earlier (finders, contain() callbacks, permission scopes) keep applying;
+ * same as andWhere(). To start over on purpose, use clearWhere()->where().
+ *
+ * {@inheritDoc}
  *
  * @return \Nata\ORM\Query
  */
     public function where($conditions = null) {
+        if (func_num_args() === 0) {
+            return parent::where();
+        }
         $this->_count = null;
         return parent::where($conditions);
     }
 
 /**
- * {@inheritDoc}.
+ * Adds WHERE conditions with AND, keeping the conditions the query already has.
+ *
+ * {@inheritDoc}
  *
  * @return \Nata\ORM\Query
  */
@@ -448,7 +458,12 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
     }
 
 /**
- * {@inheritDoc}.
+ * Adds WHERE conditions with OR against ALL existing conditions: `(existing) OR (new)`.
+ *
+ * Rows matching the new conditions bypass the existing ones, including permission
+ * scopes. For "existing AND (a OR b)", use andWhere() with the OR group.
+ *
+ * {@inheritDoc}
  *
  * @return \Nata\ORM\Query
  */
@@ -458,17 +473,40 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
     }
 
 /**
- * {@inheritDoc}.
+ * Removes every WHERE condition, including those set by finders, beforeFind and
+ * permission scopes.
+ *
+ * {@inheritDoc}
+ *
+ * @return \Nata\ORM\Query
+ */
+    public function clearWhere() {
+        $this->_count = null;
+        return parent::clearWhere();
+    }
+
+/**
+ * Adds HAVING conditions with AND, KEEPING the conditions the query already has.
+ *
+ * Same as andHaving(), and as where() for WHERE. To start over on purpose, use
+ * clearHaving()->having().
+ *
+ * {@inheritDoc}
  *
  * @return \Nata\ORM\Query
  */
     public function having($conditions = null) {
+        if (func_num_args() === 0) {
+            return parent::having();
+        }
         $this->_count = null;
         return parent::having($conditions);
     }
 
 /**
- * {@inheritDoc}.
+ * Adds HAVING conditions with AND, keeping the conditions the query already has.
+ *
+ * {@inheritDoc}
  *
  * @return \Nata\ORM\Query
  */
@@ -478,13 +516,27 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
     }
 
 /**
- * {@inheritDoc}.
+ * Adds HAVING conditions with OR against ALL existing conditions: `(existing) OR (new)`.
+ *
+ * {@inheritDoc}
  *
  * @return \Nata\ORM\Query
  */
     public function orHaving($conditions) {
         $this->_count = null;
         return parent::orHaving($conditions);
+    }
+
+/**
+ * Removes every HAVING condition, including those set earlier by other code.
+ *
+ * {@inheritDoc}
+ *
+ * @return \Nata\ORM\Query
+ */
+    public function clearHaving() {
+        $this->_count = null;
+        return parent::clearHaving();
     }
 
 /**

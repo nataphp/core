@@ -110,7 +110,7 @@ class Passkey extends Base {
         }
         $entity = $table
             ->find()
-            ->where($conditions)
+            ->andWhere($conditions)
             ->contain($this->_config['contain'])
             ->hydrate(true)
             ->first();

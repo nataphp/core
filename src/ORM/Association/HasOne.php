@@ -320,7 +320,7 @@ class HasOne extends Association {
                 $target->query()->from($target->table(),
                 $this->_associationAlias())
             )
-            ->where(array($this->_associationAliasField($foreignKey) => $sourceId))
+            ->andWhere(array($this->_associationAliasField($foreignKey) => $sourceId))
             ->single(true);
 
         if ($this->polymorphic()) {

@@ -29,6 +29,7 @@ use Nata\Core\Registry;
 use Nata\Database\Exception\DatabaseException;
 use Nata\Database\Query\ParameterManager;
 use Nata\Database\Query\Upsert;
+use Nata\Log\Log;
 use Nata\Routing\Router;
 use ReflectionProperty;
 
@@ -462,13 +463,13 @@ class Query {
     public function applyOptions(array $options) {
         $valid = [
             'fields' => 'select',
-            'conditions' => 'where',
+            'conditions' => 'andWhere',
             'join' => 'join',
             'order' => 'order',
             'limit' => 'limit',
             'offset' => 'offset',
             'group' => 'group',
-            'having' => 'having',
+            'having' => 'andHaving',
             'contain' => 'contain',
             'page' => 'page',
         ];
@@ -800,37 +801,55 @@ class Query {
     }
 
 /**
- * WHERE parameter for Query Builder.
+ * Adds WHERE conditions with AND, KEEPING the conditions the query already has.
  *
- * @param array|string $conditions WHERE conditions
- * @return $this
+ * What to expect:
+ * - where() never removes conditions. Each call narrows the query: conditions set earlier
+ *   (the `conditions` option of find(), custom finders, contain() callbacks, permission or
+ *   account scopes) keep applying. where() and andWhere() are the same operation.
+ * - Same as Laravel and CakePHP. Different from Doctrine DBAL, whose where() replaces.
+ * - Before NataPHP 1.1.10 where() replaced the existing conditions. Code that relied on
+ *   that to reset a query must now call clearWhere() first.
+ * - An empty array (or null) adds nothing and does not clear the conditions.
+ *
+ * To start over on purpose, call clearWhere() first, so the reset is visible to whoever
+ * reads the code: `$query->clearWhere()->where([...])`.
+ *
+ * ```
+ * $query->where(['account_id' => 1]);
+ * $query->where(['active' => 1]);       // WHERE (account_id = 1) AND (active = 1)
+ *
+ * $query->clearWhere()->where(['id' => 5]);  // WHERE id = 5
+ * ```
+ *
+ * Called without arguments, returns the current WHERE part and changes nothing.
+ *
+ * @param array|string $conditions WHERE conditions; array entries are joined with AND
+ * @return $this|mixed $this when adding, the current WHERE part when called without arguments
+ * @see \Nata\Database\Query::clearWhere()
+ * @see \Nata\Database\Query::orWhere()
  */
     public function where($conditions = null) {
-        $builder = $this->_loadBuilder();
         if (func_num_args() === 0) {
-            return $this->_dbalGetQueryPart($builder, 'where');
+            return $this->_dbalGetQueryPart($this->_loadBuilder(), 'where');
         }
 
-        $this->_clearClause('where');
-
-        if (is_string($conditions)) {
-            $this->getParameterManager()->reserveFor($conditions, 'where');
-        }
-
-        $expr = new QueryExpression($conditions, 'AND', $this);
-        if ($sql = $expr->getSql()) {
-            $builder->where($sql);
-            $this->getParameterManager()->add($expr->getParams(), 'where');
-        }
-
-        return $this;
+        return $this->andWhere($conditions);
     }
 
 /**
- * WHERE AND parameter for Query Builder.
+ * Adds WHERE conditions with AND, keeping the conditions the query already has.
  *
- * @param array|string $conditions WHERE conditions
+ * Same as where() with arguments: existing conditions always still apply.
+ *
+ * ```
+ * $query->where(['account_id' => 1])
+ *     ->andWhere(['active' => 1]);     // WHERE (account_id = 1) AND (active = 1)
+ * ```
+ *
+ * @param array|string $conditions WHERE conditions; array entries are joined with AND
  * @return $this
+ * @see \Nata\Database\Query::where()
  */
     public function andWhere($conditions) {
         $expr = new QueryExpression($conditions, 'AND', $this);
@@ -847,10 +866,29 @@ class Query {
     }
 
 /**
- * WHERE OR parameter for Query Builder.
+ * Adds WHERE conditions with OR against ALL the conditions the query already has.
  *
- * @param array|string $conditions WHERE conditions
+ * The result is `(existing conditions) OR (new conditions)`, so rows matching the new
+ * conditions are returned even when they fail the existing ones. On a query with
+ * permission or scope filters this bypasses them:
+ *
+ * ```
+ * $query->where(['account_id' => 1])
+ *     ->orWhere(['status' => 'public']);
+ * // WHERE (account_id = 1) OR (status = 'public')
+ * // -> public rows of EVERY account
+ * ```
+ *
+ * To express "existing conditions AND (a OR b)", add the OR group with andWhere() instead,
+ * so the existing conditions keep applying to every row.
+ *
+ * The entries of an array are joined with AND: the array is one alternative,
+ * `(existing) OR (a AND b)`. This differs from Laravel, where orWhere([...]) joins the
+ * entries with OR. For "a OR b" use `['OR' => ['a' => 1, 'b' => 2]]`.
+ *
+ * @param array|string $conditions WHERE conditions; array entries are joined with AND
  * @return $this
+ * @see \Nata\Database\Query::andWhere()
  */
     public function orWhere($conditions) {
         $expr = new QueryExpression($conditions, 'AND', $this);
@@ -867,37 +905,57 @@ class Query {
     }
 
 /**
- * HAVING parameter alias for Query Builder.
+ * Removes every WHERE condition from the query, together with its bound parameters.
  *
- * @param string|array $fields Field(s) name
+ * This also removes conditions added by other code before this call, such as permission
+ * or scope filters set by a finder or a beforeFind callback. Use it only when the query
+ * must really start over. where() never removes conditions, so this is the only way to
+ * reset them.
+ *
+ * ```
+ * $query->clearWhere()->where(['id' => $id]);  // explicit: previous conditions dropped
+ * ```
+ *
  * @return $this
+ * @see \Nata\Database\Query::andWhere()
  */
-    public function having($conditions = null) {
-        $builder = $this->_loadBuilder();
-        if (func_num_args() === 0) {
-            return $this->_dbalGetQueryPart($builder, 'having');
-        }
-
-        $this->_clearClause('having');
-
-        if (is_string($conditions)) {
-            $this->getParameterManager()->reserveFor($conditions, 'having');
-        }
-
-        $expr = new QueryExpression($conditions, 'AND', $this);
-        if ($sql = $expr->getSql()) {
-            $builder->having($sql);
-            $this->getParameterManager()->add($expr->getParams(), 'having');
-        }
-
+    public function clearWhere() {
+        $this->_clearClause('where');
         return $this;
     }
 
 /**
- * HAVING parameter alias for Query Builder.
+ * Adds HAVING conditions with AND, KEEPING the conditions the query already has.
  *
- * @param string|array $fields Field(s) name
+ * Same as where() for WHERE: having() never removes conditions, each call narrows the
+ * query, and having() and andHaving() are the same operation. An empty array (or null)
+ * adds nothing and does not clear. Before NataPHP 1.1.10 having() replaced the existing
+ * conditions; to start over on purpose, call clearHaving() first:
+ * `$query->clearHaving()->having([...])`.
+ *
+ * Called without arguments, returns the current HAVING part and changes nothing.
+ *
+ * @param array|string $conditions HAVING conditions; array entries are joined with AND
+ * @return $this|mixed $this when adding, the current HAVING part when called without arguments
+ * @see \Nata\Database\Query::clearHaving()
+ * @see \Nata\Database\Query::orHaving()
+ */
+    public function having($conditions = null) {
+        if (func_num_args() === 0) {
+            return $this->_dbalGetQueryPart($this->_loadBuilder(), 'having');
+        }
+
+        return $this->andHaving($conditions);
+    }
+
+/**
+ * Adds HAVING conditions with AND, keeping the conditions the query already has.
+ *
+ * Same as having() with arguments.
+ *
+ * @param array|string $conditions HAVING conditions; array entries are joined with AND
  * @return $this
+ * @see \Nata\Database\Query::having()
  */
     public function andHaving($conditions) {
         if (is_string($conditions)) {
@@ -912,17 +970,39 @@ class Query {
     }
 
 /**
- * HAVING parameter alias for Query Builder.
+ * Removes every HAVING condition from the query, together with its bound parameters.
  *
- * @param string|array $fields Field(s) name
+ * This also removes conditions added by other code before this call. Use it only when the
+ * query must really start over; to add a condition to the existing ones, use andHaving().
+ *
  * @return $this
+ * @see \Nata\Database\Query::andHaving()
+ */
+    public function clearHaving() {
+        $this->_clearClause('having');
+        return $this;
+    }
+
+/**
+ * Adds HAVING conditions with OR against ALL the conditions the query already has.
+ *
+ * The result is `(existing conditions) OR (new conditions)`, so groups matching the new
+ * conditions are returned even when they fail the existing ones. To express
+ * "existing conditions AND (a OR b)", add the OR group with andHaving() instead.
+ *
+ * Like orWhere(), the entries of an array are joined with AND: the array is one
+ * alternative, `(existing) OR (a AND b)`. For "a OR b" use `['OR' => [...]]`.
+ *
+ * @param array|string $conditions HAVING conditions; array entries are joined with AND
+ * @return $this
+ * @see \Nata\Database\Query::andHaving()
  */
     public function orHaving($conditions) {
         if (is_string($conditions)) {
             $this->getParameterManager()->reserveFor($conditions, 'having');
         }
 
-        $expr = new QueryExpression($conditions, 'OR', $this);
+        $expr = new QueryExpression($conditions, 'AND', $this);
         if ($sql = $expr->getSql()) {
             $this->_loadBuilder()->orHaving($sql);
             $this->getParameterManager()->add($expr->getParams(), 'having');
@@ -1515,7 +1595,7 @@ class Query {
 /**
  * Get/Set connection instance.
  *
- * @return Connection
+ * @return QueryBuilder
  */
     protected function _loadBuilder() {
         if ($this->_builder === null) {

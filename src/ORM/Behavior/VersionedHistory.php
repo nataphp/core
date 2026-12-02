@@ -209,7 +209,7 @@ class VersionedHistory extends Behavior {
         $foreignModel = $this->_table->registryAlias();
 
         $query = $table->find()
-            ->where([
+            ->andWhere([
                 'foreign_model' => $foreignModel,
                 'foreign_id' => $entityId,
             ])
@@ -277,7 +277,7 @@ class VersionedHistory extends Behavior {
         }
 
         $query = $translationTable->find()
-            ->where([$foreignKey => $entityId]);
+            ->andWhere([$foreignKey => $entityId]);
 
         // Snapshot canonical translations only. The snapshot is keyed by locale and field, so
         // a context variant would collapse onto the neutral value and be restored as canonical
@@ -405,7 +405,7 @@ class VersionedHistory extends Behavior {
         }
         $query = $junction->find()
             ->select($select)
-            ->where([$foreignKey => $entityId]);
+            ->andWhere([$foreignKey => $entityId]);
         if ($junction->hasField('sort_order')) {
             $query->order(['sort_order' => 'ASC']);
         }
@@ -445,7 +445,7 @@ class VersionedHistory extends Behavior {
         }
 
         $rows = $target->find()
-            ->where([$foreignKey => $entityId])
+            ->andWhere([$foreignKey => $entityId])
             ->all();
 
         if ($depth === 'deep') {
@@ -645,7 +645,7 @@ class VersionedHistory extends Behavior {
         $table = $this->_versionsTable();
         $toDelete = $table->find()
             ->select(['id'])
-            ->where([
+            ->andWhere([
                 'foreign_model' => $foreignModel,
                 'foreign_id' => $foreignId,
             ])

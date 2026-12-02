@@ -304,7 +304,7 @@ class BelongsTo extends Association {
         if (!empty($sourceId)) {
             $targetQuery = $target->query()->from($target->table(), $this->_associationAlias());
             $targetQuery = $this->_queryBuilder('contain', $containment, $targetQuery)
-                ->where([
+                ->andWhere([
                     $this->_associationAliasField($target->primaryKey()) => $sourceId
                 ])
                 ->single(true);

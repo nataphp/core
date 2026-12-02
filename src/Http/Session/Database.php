@@ -118,7 +118,7 @@ class Database implements SessionHandlerInterface {
         $result = $this->_table
             ->find('all')
             ->select(['data'])
-            ->where([$this->_table->primaryKey() => $id])
+            ->andWhere([$this->_table->primaryKey() => $id])
             ->hydrate(false)
             ->first();
 

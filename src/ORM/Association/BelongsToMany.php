@@ -1102,7 +1102,7 @@ class BelongsToMany extends Association {
         }
 
         $foreignKey = $this->foreignKey();
-        $query->where([
+        $query->andWhere([
             $junctionTable->aliasField($foreignKey) => $sourceId
         ]);
 

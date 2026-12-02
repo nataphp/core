@@ -16,9 +16,32 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   `X-Forwarded-For`, `Http.clientIpHeader` (Cloudflare: `CF-Connecting-IP`).
   The header is read only when `REMOTE_ADDR` is a trusted proxy, from right to
   left, skipping trusted proxies; an invalid value falls back to `REMOTE_ADDR`.
+- **Core code no longer drops conditions set earlier on a query.** Several
+  places called `where()`, which replaced the existing conditions, on a query
+  that could already have some:
+  - `Table::get($id, ['conditions' => ...])` and `get($id, ['finder' => ...])`
+    ignored the conditions and the finder's filters, so
+    `get($id, ['conditions' => ['account_id' => $account]])` returned the row
+    of any account;
+  - a `contain()` callback on a `belongsTo` or `hasOne` association lost its
+    conditions;
+  - `find()->where()` in Auth, the Database session handler, Translate and
+    VersionedHistory lost the filters of an app's own `findAll()`.
+
+  They now use `andWhere()`. The `conditions` and `having` options of
+  `find()` / `applyOptions()` also add to the existing conditions instead of
+  replacing them.
 
 ### Upgrading
 
+- **`where()` and `having()` add to the existing conditions instead of
+  replacing them**, like `andWhere()` / `andHaving()` (and like Laravel and
+  CakePHP). Each call narrows the query; `where([])` / `having([])` add nothing
+  and no longer clear. Code that called them to reset a query must call
+  `clearWhere()` / `clearHaving()` first: `clearWhere()->where([...])`.
+- `applyOptions(['conditions' => ...])` (and `'having'`) on a query that
+  already has conditions now adds to them. Code that used it to replace them
+  should call `clearWhere()` first.
 - `$safe` is ignored. Apps behind a proxy that relied on `clientIp(false)` or on
   `Client-IP` get the proxy's address until they configure
   `Http.trustedProxies`.
@@ -26,14 +49,11 @@ This file starts at 1.1.5; earlier versions are described by their commits.
 ### Added
 
 - **`Query::clearWhere()` and `Query::clearHaving()`** remove every WHERE or
-  HAVING condition and its parameters. `where()` and `having()` already replace
-  the existing conditions (they do not add to them, unlike Laravel and
-  CakePHP), which drops permission or scope filters set earlier by a finder or
-  `beforeFind`. Use `andWhere()` / `andHaving()` to add a condition, and
-  `clearWhere()->where(...)` when the query must really start over, so the
-  intent is visible. The docblocks of `where()`, `orWhere()`, `having()` and
-  `orHaving()` now spell out this behaviour, including that `orWhere()` gives
-  `(existing) OR (new)` and so bypasses existing filters.
+  HAVING condition and its parameters: the explicit way to start a query over,
+  now that `where()` adds. The docblocks of `where()`, `orWhere()`, `having()`
+  and `orHaving()` spell out how each one combines with the existing
+  conditions, including that `orWhere()` gives `(existing) OR (new)` and so
+  bypasses existing filters.
 - `Nata\Utility\IpAddress`: `isValid()`, `inRange()` (CIDR, IPv4 and IPv6) and
   `inAnyRange()`.
 - **`Table::$_matchUnique` / `matchUnique()` and the `matchUnique` option of
@@ -45,6 +65,13 @@ This file starts at 1.1.5; earlier versions are described by their commits.
 
 ### Fixes
 
+- `where()` and `having()` without arguments on an ORM query return the current
+  WHERE / HAVING part, as documented. The ORM override always passed `null` to
+  the parent, which threw a `TypeError`.
+- **`orHaving()` joins the entries of an array with AND, like `orWhere()`.**
+  `orHaving(['a >' => 1, 'b <' => 2])` gave `(existing) OR (a > 1 OR b < 2)`;
+  it now gives `(existing) OR (a > 1 AND b < 2)`. For an OR between the
+  entries, use `['OR' => [...]]`.
 - **`save()` no longer updates another row through a unique index.** It looked
   for `pk = ? OR unique index 1 OR unique index 2 ... LIMIT 1` on every save:
   a loaded entity whose email changed to another user's email updated that

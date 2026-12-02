@@ -70,6 +70,17 @@ class QueryHavingTest extends TestCase {
     }
 
 /**
+ * orHaving() joins the entries of an array with AND, like orWhere().
+ *
+ * @return void
+ */
+    public function testOrHavingJoinsArrayEntriesWithAnd(): void {
+        $sql = $this->_sql($this->_query()->having(['total >' => 10])->orHaving(['total <' => 2, 'distance <' => 5]));
+
+        $this->assertStringContainsString('HAVING ("total" > ?) OR ("total" < ? AND "distance" < ?)', $sql);
+    }
+
+/**
  * andHaving() on a query without HAVING starts one.
  *
  * @return void
