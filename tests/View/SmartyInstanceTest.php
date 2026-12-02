@@ -9,37 +9,36 @@
 namespace Nata\Test\View;
 
 use Nata\View\Smarty;
+use Nata\View\Smarty\CacheResource;
+use Nata\View\View;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use ReflectionProperty;
 use Smarty\Smarty as SmartyEngine;
 
 /**
- * NATAPHP-8: the Smarty instance of the view sets merge_compiled_includes with
- * the Smarty 5 API. The Smarty 3 property inheritance_merge_compiled_includes
- * was a dynamic property (deprecated in PHP 8.2) that never reached Smarty.
+ * The Smarty instance of the views is configured with the Smarty 5 API.
+ * NATAPHP-8: inheritance_merge_compiled_includes was a Smarty 3 property.
+ * NATAPHP-9: caching_type and registerCacheResource() were the Smarty 3 way
+ * to use the Nata cache resource. Both created dynamic properties (deprecated
+ * in PHP 8.2) or deprecated calls, and never reached Smarty.
  */
 class SmartyInstanceTest extends TestCase {
 
 /**
- * The Smarty instance of a view.
+ * Cache settings of a cached view (as View::cache() sets them).
  *
- * @param \Nata\View\Smarty $view View.
- * @return \Smarty\Smarty
+ * @var array
  */
-    protected function _instance(Smarty $view): SmartyEngine {
-        $method = new ReflectionMethod($view, '_smarty');
-        $method->setAccessible(true);
-
-        return $method->invoke($view);
-    }
+    protected const CACHE_CONFIG = ['key' => 'test', 'config' => 'default', 'duration' => 60, 'groups' => [], 'probability' => 10];
 
 /**
- * Creating the instance emits no deprecation; includes are not merged.
+ * Runs a callable and returns what it returned and the deprecations it emitted.
  *
- * @return void
+ * @param callable $callable Callable.
+ * @return array{0: mixed, 1: array<int, string>}
  */
-    public function testInstanceWithoutDynamicProperties(): void {
+    protected function _withDeprecations(callable $callable): array {
         $deprecations = [];
         set_error_handler(function ($number, $message) use (&$deprecations) {
             $deprecations[] = $message;
@@ -47,36 +46,72 @@ class SmartyInstanceTest extends TestCase {
             return true;
         }, E_DEPRECATED | E_USER_DEPRECATED);
         try {
-            $smarty = $this->_instance(new Smarty());
+            $result = $callable();
         } finally {
             restore_error_handler();
         }
 
-        $this->assertSame([], $deprecations);
-        $this->assertFalse($smarty->merge_compiled_includes);
+        return [$result, $deprecations];
     }
 
 /**
- * With the view cache, the compiled includes are merged. (The cache itself is
- * NATAPHP-9: its caching_type is still a Smarty 3 property, so this test
- * ignores the deprecation it emits.)
+ * The Smarty instance of a view, through the method that builds it.
+ *
+ * @param \Nata\View\View $view View.
+ * @param string $method Method.
+ * @return \Smarty\Smarty
+ */
+    protected function _instance(View $view, string $method): SmartyEngine {
+        $reflection = new ReflectionMethod($view, $method);
+        $reflection->setAccessible(true);
+
+        return $reflection->invoke($view);
+    }
+
+/**
+ * Marks a view as cached.
+ *
+ * @param \Nata\View\View $view View.
+ * @return \Nata\View\View
+ */
+    protected function _cached(View $view): View {
+        $cacheConfig = new ReflectionProperty($view, '_cacheConfig');
+        $cacheConfig->setAccessible(true);
+        $cacheConfig->setValue($view, self::CACHE_CONFIG);
+
+        return $view;
+    }
+
+/**
+ * Without the view cache: no deprecation, includes not merged, Smarty's own
+ * cache resource.
  *
  * @return void
  */
-    public function testCacheMergesCompiledIncludes(): void {
-        $view = new Smarty();
-        $cacheConfig = new ReflectionProperty($view, '_cacheConfig');
-        $cacheConfig->setAccessible(true);
-        $cacheConfig->setValue($view, ['key' => 'test', 'config' => 'default', 'duration' => 60]);
+    public function testInstanceWithoutCache(): void {
+        foreach ([[new Smarty(), '_smarty'], [new View(), '_loadSmarty']] as [$view, $method]) {
+            [$smarty, $deprecations] = $this->_withDeprecations(fn () => $this->_instance($view, $method));
 
-        set_error_handler(fn () => true, E_DEPRECATED);
-        try {
-            $smarty = $this->_instance($view);
-        } finally {
-            restore_error_handler();
+            $this->assertSame([], $deprecations, get_class($view));
+            $this->assertFalse($smarty->merge_compiled_includes, get_class($view));
+            $this->assertNotInstanceOf(CacheResource::class, $smarty->getCacheResource(), get_class($view));
         }
+    }
 
-        $this->assertTrue($smarty->merge_compiled_includes);
+/**
+ * With the view cache: no deprecation, the compiled includes merged and the
+ * Nata cache resource in use.
+ *
+ * @return void
+ */
+    public function testInstanceWithCache(): void {
+        foreach ([[new Smarty(), '_smarty'], [new View(), '_loadSmarty']] as [$view, $method]) {
+            [$smarty, $deprecations] = $this->_withDeprecations(fn () => $this->_instance($this->_cached($view), $method));
+
+            $this->assertSame([], $deprecations, get_class($view));
+            $this->assertTrue($smarty->merge_compiled_includes, get_class($view));
+            $this->assertInstanceOf(CacheResource::class, $smarty->getCacheResource(), get_class($view));
+        }
     }
 
 }

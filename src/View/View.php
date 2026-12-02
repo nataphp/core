@@ -877,7 +877,7 @@ class View extends NataObject implements Listener {
 
             $this->_smarty->compile_check = $this->compileCheck();
             $this->_smarty->force_compile = $this->forceCompile();
-            $this->_smarty->merge_compiled_includes = false;
+            $this->_smarty->setMergeCompiledIncludes(false);
 
             $cacheBase = TMP . 'cache' . DS . 'smarty' . DS;
             $this->_smarty->setCompileDir($cacheBase . 'compile' . DS);
@@ -885,9 +885,8 @@ class View extends NataObject implements Listener {
             $this->_registerNataSmartyPlugins($this->_smarty);
 
             if ($this->_cacheConfig) {
-                $this->_smarty->registerCacheResource('natacache', new SmartyNataCacheResource($this->_cacheConfig));
-                $this->_smarty->merge_compiled_includes = true;
-                $this->_smarty->caching_type = 'natacache';
+                $this->_smarty->setCacheResource(new SmartyNataCacheResource($this->_cacheConfig));
+                $this->_smarty->setMergeCompiledIncludes(true);
                 $this->_smarty->setCaching(Smarty::CACHING_LIFETIME_SAVED);
                 $this->_smarty->setCacheLifetime($this->_cacheConfig['duration']);
             }

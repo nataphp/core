@@ -21,6 +21,7 @@ use Nata\Core\App;
 use Nata\Core\Configure;
 use Nata\I18n\I18n;
 use Nata\Utility\Inflector;
+use Nata\View\Smarty\CacheResource;
 use Nata\View\Smarty\Extension;
 use Nata\View\Smarty\Plugins;
 use Smarty\Smarty as SmartyClass;
@@ -633,7 +634,7 @@ class Smarty extends View {
             Plugins::register($this->_smarty);
 
             if ($this->_cacheConfig) {
-                $this->_smarty->caching_type = 'natacache';
+                $this->_smarty->setCacheResource(new CacheResource($this->_cacheConfig));
                 $this->_smarty->setMergeCompiledIncludes(true);
                 $this->_smarty->setCaching(SmartyClass::CACHING_LIFETIME_SAVED);
                 $this->_smarty->setCacheLifetime($this->_cacheConfig['duration']);
