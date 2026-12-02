@@ -2067,18 +2067,24 @@ class Table extends NataObject implements Listener {
     }
 
 /**
- * Log, once per table and indexes in each request, that save() found a row through
+ * Log, once per table and indexes every 24 hours, that save() found a row through
  * a unique index while the table doesn't declare `$_matchUnique`.
  *
  * @param string[] $indexes Names of the unique indexes tried
  * @return void
  */
     protected function _reportMatchUnique(array $indexes): void {
-        $key = $this->registryAlias() . ':' . implode(',', $indexes);
+        $key = $this->registryAlias() . ':' . $this->table() . ':' . implode(',', $indexes);
         if (isset(static::$_matchUniqueReported[$key])) {
             return;
         }
         static::$_matchUniqueReported[$key] = true;
+
+        // Across requests, once a day: a busy table would otherwise log on every request
+        $marker = defined('TMP') ? TMP . 'nata_match_unique' . DIRECTORY_SEPARATOR . md5($key) : null;
+        if ($marker !== null && is_file($marker) && filemtime($marker) > time() - 86400) {
+            return;
+        }
 
         $caller = '';
         foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 30) as $frame) {
@@ -2097,6 +2103,13 @@ class Table extends NataObject implements Listener {
             ));
         } catch (Throwable $exception) {
             // Logging must never break a save
+        }
+
+        if ($marker !== null) {
+            if (!is_dir(dirname($marker))) {
+                @mkdir(dirname($marker), 0775, true);
+            }
+            @touch($marker);
         }
     }
 

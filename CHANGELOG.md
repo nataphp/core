@@ -25,6 +25,15 @@ This file starts at 1.1.5; earlier versions are described by their commits.
 
 ### Added
 
+- **`Query::clearWhere()` and `Query::clearHaving()`** remove every WHERE or
+  HAVING condition and its parameters. `where()` and `having()` already replace
+  the existing conditions (they do not add to them, unlike Laravel and
+  CakePHP), which drops permission or scope filters set earlier by a finder or
+  `beforeFind`. Use `andWhere()` / `andHaving()` to add a condition, and
+  `clearWhere()->where(...)` when the query must really start over, so the
+  intent is visible. The docblocks of `where()`, `orWhere()`, `having()` and
+  `orHaving()` now spell out this behaviour, including that `orWhere()` gives
+  `(existing) OR (new)` and so bypasses existing filters.
 - `Nata\Utility\IpAddress`: `isValid()`, `inRange()` (CIDR, IPv4 and IPv6) and
   `inAnyRange()`.
 - **`Table::$_matchUnique` / `matchUnique()` and the `matchUnique` option of
@@ -56,7 +65,8 @@ This file starts at 1.1.5; earlier versions are described by their commits.
 
 - **Matching by unique index without declaring it.** `$_matchUnique` defaults
   to `null`, which still matches by any unique index but logs a warning (once
-  per table and request, with the caller) whenever a row is found that way.
+  per table and index every 24 hours, with the caller, through a marker file
+  in `TMP`) whenever a row is found that way.
   The default will become `false`. Declare `protected $_matchUnique = true;`
   (or the columns) on the tables that rely on it. BelongsToMany junction tables
   and Translate i18n tables are set to `true` by the core.
