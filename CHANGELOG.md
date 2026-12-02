@@ -3,6 +3,28 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 1.2.1 (2026-12-02)
+
+### Fixes
+
+- **The view cache works with Smarty 5.** `View::cache()` never reached the
+  Nata cache: the Smarty cache resource was written for the Smarty 3/4 API, so
+  loading it was a fatal error, `Nata\View\Smarty` set the Smarty 3
+  `caching_type` (a dynamic property: Smarty kept its own file cache) and
+  `Nata\View\View` called the deprecated `registerCacheResource()`. The
+  resource now extends Smarty's `KeyValueStore` and keeps the rendered views in
+  the view's Nata cache configuration; both views call `setCacheResource()`.
+  - Clearing the whole view cache invalidates it instead of calling
+    `Cache::clearAll()`, which emptied every cache configuration of the app.
+  - `clearCache($template, $cacheId)` deletes the cached template: Smarty 5's
+    `KeyValueStore::clear()` built a key that never matched the one written.
+  - Views cached with `View::cache()` used Smarty's file cache until now and
+    move to the Nata cache configuration given to `cache()`.
+- **`merge_compiled_includes` is set with the Smarty 5 API.** The views wrote
+  `inheritance_merge_compiled_includes`, a Smarty 3 property: a dynamic
+  property (deprecated in PHP 8.2) that never reached Smarty. They now call
+  `setMergeCompiledIncludes()`: false by default, true with the view cache.
+
 ## 1.2.0 (2026-12-02)
 
 ### Security
