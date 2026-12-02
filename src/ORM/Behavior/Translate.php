@@ -38,9 +38,9 @@ class Translate extends Behavior {
 /**
  * Context value marking the canonical, context-free translation of a field.
  *
- * It must never be an empty string: Table::_getExistsConditions() replaces any empty
- * unique-index column with a placeholder that matches no row, which would make the ORM
- * treat every existing translation as new and insert a duplicate key.
+ * It must never be an empty string: Table::save() skips a unique index with an empty
+ * column when matching an existing row, which would make the ORM treat every existing
+ * translation as new and insert a duplicate key.
  *
  * @var string
  */
@@ -172,7 +172,13 @@ class Translate extends Behavior {
             'dependent' => true
         ]);
 
-        return TableRegistry::get($translationTable);
+        // A translation row is identified by its unique index (foreign key, locale, field...), not its id
+        $table = TableRegistry::get($translationTable);
+        if ($table->matchUnique() === null) {
+            $table->matchUnique(true);
+        }
+
+        return $table;
     }
 
 /**

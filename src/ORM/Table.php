@@ -34,6 +34,7 @@ use Doctrine\DBAL\Types\IntegerType;
 use Nata\Database\Query as DatabaseQuery;
 use Nata\Database\Connection;
 use Nata\Database\Schema;
+use Nata\Log\Log;
 use TableException;
 use Throwable;
 use MissingEntityException;
@@ -147,6 +148,34 @@ class Table extends NataObject implements Listener {
  * @var bool
  */
     protected $_deleteMissing = false;
+
+/**
+ * Whether save() may find the existing row of a new entity without a primary key
+ * through a unique index, and update it instead of inserting a new one.
+ *
+ * - `false`: only the primary key identifies a row; without it, save() inserts.
+ * - `true`: any unique index of the table identifies the row.
+ * - a column (`'email'`), the columns of one index (`['account_id', 'slug']`) or a
+ *   list of indexes (`[['account_id', 'slug'], ['email']]`): only these unique
+ *   indexes identify the row.
+ * - `null` (default, deprecated): same as `true`, but logs a warning whenever a row
+ *   is found through a unique index. The default will become `false`; declare the
+ *   value on the tables that rely on it.
+ *
+ * The `matchUnique` option of save() overrides it for that call, on this table only.
+ * An entity with its primary key is always matched by its primary key alone.
+ *
+ * @var bool|string|array|null
+ */
+    protected $_matchUnique = null;
+
+/**
+ * Tables and indexes already reported by the deprecated unique index matching
+ * in this request, to log each one once.
+ *
+ * @var array<string, bool>
+ */
+    protected static $_matchUniqueReported = [];
 
 /**
  * Database connection.
@@ -342,6 +371,23 @@ class Table extends NataObject implements Listener {
             return $this->_registryAlias;
         }
         $this->_registryAlias = $registryAlias;
+        return $this;
+    }
+
+/**
+ * Get/Set which unique indexes save() may use to find the existing row of a new
+ * entity without a primary key. See `$_matchUnique`.
+ *
+ * @param bool|string|array|null $matchUnique Value to set (omit to get)
+ * @return bool|string|array|null|$this
+ */
+    public function matchUnique($matchUnique = null) {
+        if (func_num_args() === 0) {
+            return $this->_matchUnique;
+        }
+
+        $this->_matchUnique = $matchUnique;
+
         return $this;
     }
 
@@ -1174,7 +1220,12 @@ class Table extends NataObject implements Listener {
             $eventArg['options'] = $options = $event->data('options');
         }
 
-        // Before Insert/Update
+        // Unique index matching applies to this table only: associated tables use their own
+        $options['__matchUnique'] = array_key_exists('matchUnique', $options) ? $options['matchUnique'] : $this->_matchUnique;
+        unset($options['matchUnique']);
+
+        // Before Insert/Update: by what the entity says it is. The row it is matched to is
+        // only known after the associations are saved, so the after events can differ.
         $eventName = $entity->isNew() ? 'Insert' : 'Update';
         $this->dispatchEvent('Model.before' . $eventName, $eventArg);
 
@@ -1231,7 +1282,8 @@ class Table extends NataObject implements Listener {
 
         $entity->clean();
 
-        // After events
+        // After events: by what was done, an insert only if no existing row was matched
+        $eventName = $entity->wasNew() ? 'Insert' : 'Update';
         $this->dispatchEvent('Model.after' . $eventName, $eventArg);
         $this->dispatchEvent('Model.afterSave', $eventArg);
 
@@ -1254,13 +1306,10 @@ class Table extends NataObject implements Listener {
             return false;
         }
 
-        // Check if is really new based on existing primary key or unique indexes.
-        // Were using database query directly by performance reasons as well as we don't
-        // need to trigger table events (beforeFind, etc), we want what's currently in the table
-        // without any kind of filtering.
-        $query = (new DatabaseQuery($this->connection()))->from($this->table(), $this->alias());
-        $existingPrimaryKeys = $this->_getExistsConditions($query, $entity)->limit(1)->fetch();
-        $this->_setUniqueKeys($existingPrimaryKeys, $entity, true);
+        // Check if is really new based on its primary key or, without it, the unique indexes
+        $matchUnique = array_key_exists('__matchUnique', $options) ? $options['__matchUnique'] : $this->_matchUnique;
+        unset($options['__matchUnique']);
+        $this->_matchExisting($entity, $matchUnique);
 
         $values = $this->_extractValues($entity, $options);
 
@@ -1857,6 +1906,198 @@ class Table extends NataObject implements Listener {
         return (bool)$this->query()
             ->where($conditions)
             ->count();
+    }
+
+/**
+ * Find the row an entity about to be saved corresponds to, and mark it as new
+ * (insert, wasNew) or existing (update, with the row's primary key).
+ *
+ * An entity with its whole primary key is matched by it alone, whatever its unique
+ * columns say: a loaded entity whose unique column changed to another row's value
+ * must fail on the duplicate, not update that other row. Without a primary key, the
+ * unique indexes allowed by `$matchUnique` are tried; if they match different rows
+ * the entity is ambiguous and an exception is thrown.
+ *
+ * Queries the connection directly: table events (beforeFind...) and their filters
+ * must not hide existing rows.
+ *
+ * @param Entity $entity Entity being saved
+ * @param bool|string|array|null $matchUnique See `$_matchUnique`
+ * @return void
+ * @throws \LogicException If unique indexes match different rows or an unknown index is given
+ */
+    protected function _matchExisting(Entity $entity, $matchUnique): void {
+        $primaryKeys = $this->_primaryKeyColumns();
+
+        $conditions = [];
+        foreach ($primaryKeys as $primaryKey) {
+            // 0 and "0" are no primary key (forms post id=0 for new records), as in _insert()
+            $value = $entity->get($primaryKey);
+            if (empty($value)) {
+                $conditions = [];
+                break;
+            }
+            $conditions[$primaryKey] = $value;
+        }
+
+        if ($conditions) {
+            $row = (new DatabaseQuery($this->connection()))
+                ->from($this->table(), $this->alias())
+                ->select($primaryKeys)
+                ->where($conditions)
+                ->limit(1)
+                ->fetch();
+            $this->_setUniqueKeys($row, $entity, true);
+            return;
+        }
+
+        $indexes = $this->_matchUniqueIndexes($matchUnique);
+        $query = (new DatabaseQuery($this->connection()))->from($this->table(), $this->alias());
+        $usable = [];
+        foreach ($indexes as $name => $columns) {
+            $indexConditions = [];
+            foreach ($columns as $column) {
+                $value = $entity->get($column);
+                if ($this->_isMissingKeyValue($value)) {
+                    // NULL never collides in a unique index and an empty string is not written
+                    continue 2;
+                }
+                $indexConditions['AND'][] = [$column => $value];
+            }
+            $query->orWhere($indexConditions);
+            $usable[] = $name;
+        }
+
+        if (!$usable) {
+            $this->_setUniqueKeys(false, $entity, true);
+            return;
+        }
+
+        $rows = $query->select($primaryKeys)->limit(2)->fetchAll();
+        if (count($rows) > 1) {
+            throw new LogicException(sprintf(
+                'Ambiguous save on "%s": the unique indexes "%s" of the entity match different rows. Set its primary key or restrict "matchUnique" to one index.',
+                $this->registryAlias(),
+                implode('", "', $usable)
+            ));
+        }
+
+        $row = $rows ? reset($rows) : false;
+        if ($row && $matchUnique === null) {
+            $this->_reportMatchUnique($usable);
+        }
+        $this->_setUniqueKeys($row, $entity, true);
+    }
+
+/**
+ * Primary key columns of the table, from its schema or its configuration.
+ *
+ * @return array Column names
+ */
+    protected function _primaryKeyColumns(): array {
+        $index = $this->schema()->primaryKey();
+        if ($index instanceof Index) {
+            return $index->getColumns();
+        }
+
+        return (array)$this->primaryKey();
+    }
+
+/**
+ * Whether a key value is missing: null or an empty string, but not 0 or "0".
+ *
+ * @param mixed $value Value
+ * @return bool
+ */
+    protected function _isMissingKeyValue($value): bool {
+        return $value === null || $value === '' || (is_string($value) && trim($value) === '');
+    }
+
+/**
+ * Unique indexes save() may use to identify a row, by name, from a `matchUnique` value.
+ *
+ * @param bool|string|array|null $matchUnique See `$_matchUnique`
+ * @return array<string, string[]> Columns of each index, by index name
+ * @throws \LogicException If a given column list is not a unique index of the table
+ */
+    protected function _matchUniqueIndexes($matchUnique): array {
+        if ($matchUnique === false || $matchUnique === [] || $matchUnique === '') {
+            return [];
+        }
+
+        $schema = $this->schema();
+        $primaryKeys = $this->_primaryKeyColumns();
+        $indexes = [];
+        foreach ($schema->uniqueIndexes() as $name => $index) {
+            $columns = $index->getColumns();
+            // The primary key is matched apart, and only when it's set
+            if ($index->isPrimary() || $columns === $primaryKeys) {
+                continue;
+            }
+            $indexes[$name] = $columns;
+        }
+
+        if ($matchUnique === true || $matchUnique === null) {
+            return $indexes;
+        }
+
+        $requested = (array)$matchUnique;
+        if (!is_array(reset($requested))) {
+            $requested = [$requested];
+        }
+
+        $selected = [];
+        foreach ($requested as $columns) {
+            $columns = array_values((array)$columns);
+            foreach ($indexes as $name => $indexColumns) {
+                if (count($columns) === count($indexColumns) && !array_diff($columns, $indexColumns)) {
+                    $selected[$name] = $indexColumns;
+                    continue 2;
+                }
+            }
+            throw new LogicException(sprintf(
+                '"matchUnique" of "%s" names (%s), which is not a unique index of table "%s".',
+                $this->registryAlias(),
+                implode(', ', $columns),
+                $this->table()
+            ));
+        }
+
+        return $selected;
+    }
+
+/**
+ * Log, once per table and indexes in each request, that save() found a row through
+ * a unique index while the table doesn't declare `$_matchUnique`.
+ *
+ * @param string[] $indexes Names of the unique indexes tried
+ * @return void
+ */
+    protected function _reportMatchUnique(array $indexes): void {
+        $key = $this->registryAlias() . ':' . implode(',', $indexes);
+        if (isset(static::$_matchUniqueReported[$key])) {
+            return;
+        }
+        static::$_matchUniqueReported[$key] = true;
+
+        $caller = '';
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 30) as $frame) {
+            if (isset($frame['file']) && strpos(str_replace('\\', '/', $frame['file']), '/src/ORM/') === false) {
+                $caller = sprintf(' Called from %s:%s.', $frame['file'], $frame['line'] ?? 0);
+                break;
+            }
+        }
+
+        try {
+            Log::warning(sprintf(
+                'Deprecated: %s::save() updated an existing row found by unique index "%s" because the table does not declare $_matchUnique. Declare it (true or the index columns) to keep this behaviour; the default will become false.%s',
+                $this->registryAlias(),
+                implode('", "', $indexes),
+                $caller
+            ));
+        } catch (Throwable $exception) {
+            // Logging must never break a save
+        }
     }
 
 /**

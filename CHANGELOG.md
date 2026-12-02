@@ -27,6 +27,39 @@ This file starts at 1.1.5; earlier versions are described by their commits.
 
 - `Nata\Utility\IpAddress`: `isValid()`, `inRange()` (CIDR, IPv4 and IPv6) and
   `inAnyRange()`.
+- **`Table::$_matchUnique` / `matchUnique()` and the `matchUnique` option of
+  `save()`** choose which unique indexes may identify the existing row of a new
+  entity without a primary key: `false` (insert), `true` (any unique index), or
+  the columns of one or more indexes (`['email']`, `[['account_id', 'slug']]`).
+  The option overrides the table's value and applies to that table only, not
+  to associated tables.
+
+### Fixes
+
+- **`save()` no longer updates another row through a unique index.** It looked
+  for `pk = ? OR unique index 1 OR unique index 2 ... LIMIT 1` on every save:
+  a loaded entity whose email changed to another user's email updated that
+  other user (with the first user's dirty fields) and reported success. An
+  entity with its whole primary key is now matched by it alone, and the
+  duplicate fails as it should. Unique indexes are tried only for entities
+  without a primary key, and if they match different rows `save()` throws a
+  `LogicException` instead of picking one at random.
+- A unique column holding `0` or `"0"` now takes part in the match (it was
+  treated as empty and the insert failed on the duplicate).
+- `Model.afterInsert`/`Model.afterUpdate` follow the operation done:
+  `afterUpdate` when a new entity matched an existing row (it fired
+  `afterInsert`). `beforeInsert`/`beforeUpdate` still follow what the entity
+  claimed before the match, since the match needs the associations saved
+  first. After `save()`, `wasNew()` is `true` only if a row was inserted.
+
+### Deprecated
+
+- **Matching by unique index without declaring it.** `$_matchUnique` defaults
+  to `null`, which still matches by any unique index but logs a warning (once
+  per table and request, with the caller) whenever a row is found that way.
+  The default will become `false`. Declare `protected $_matchUnique = true;`
+  (or the columns) on the tables that rely on it. BelongsToMany junction tables
+  and Translate i18n tables are set to `true` by the core.
 
 ## 1.1.9 (2026-12-01)
 

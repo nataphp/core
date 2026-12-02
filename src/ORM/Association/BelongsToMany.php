@@ -346,6 +346,11 @@ class BelongsToMany extends Association {
                 $table = TableRegistry::get($table);
             }
 
+            // A junction row is identified by its foreign keys (its unique index), not its id
+            if ($table->matchUnique() === null) {
+                $table->matchUnique(true);
+            }
+
             $this->_junctionTable = $table;
         }
 
