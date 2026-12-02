@@ -510,7 +510,7 @@ class Request implements ArrayAccess {
  * right to left, skipping trusted proxies, so addresses a client prepends to
  * X-Forwarded-For are ignored. An invalid value falls back to REMOTE_ADDR.
  *
- * @param boolean $safe Ignored since 1.1.10 (kept for compatibility). It used to
+ * @param boolean $safe Ignored since 1.2.0 (kept for compatibility). It used to
  *   switch on X-Forwarded-For without checking where the request came from.
  * @return string The client IP ('' when unknown, e.g. on the command line).
  */

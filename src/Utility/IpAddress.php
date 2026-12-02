@@ -10,7 +10,7 @@
  *
  * @copyright     Copyright (c) Sérgio Dinis Lopes. (http://nataphp.com)
  * @link          http://nataphp.com NataPHP Project
- * @since         NataPHP 1.1.10
+ * @since         NataPHP 1.2.0
  * @license       http://www.opensource.org/licenses/mit-license.php MIT License
  */
 

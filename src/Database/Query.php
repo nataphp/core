@@ -808,7 +808,7 @@ class Query {
  *   (the `conditions` option of find(), custom finders, contain() callbacks, permission or
  *   account scopes) keep applying. where() and andWhere() are the same operation.
  * - Same as Laravel and CakePHP. Different from Doctrine DBAL, whose where() replaces.
- * - Before NataPHP 1.1.10 where() replaced the existing conditions. Code that relied on
+ * - Before NataPHP 1.2.0 where() replaced the existing conditions. Code that relied on
  *   that to reset a query must now call clearWhere() first.
  * - An empty array (or null) adds nothing and does not clear the conditions.
  *
@@ -929,7 +929,7 @@ class Query {
  *
  * Same as where() for WHERE: having() never removes conditions, each call narrows the
  * query, and having() and andHaving() are the same operation. An empty array (or null)
- * adds nothing and does not clear. Before NataPHP 1.1.10 having() replaced the existing
+ * adds nothing and does not clear. Before NataPHP 1.2.0 having() replaced the existing
  * conditions; to start over on purpose, call clearHaving() first:
  * `$query->clearHaving()->having([...])`.
  *
