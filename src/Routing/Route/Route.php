@@ -352,7 +352,10 @@ class Route {
 
         $val = (array)$val;
         $h = false;
-        $hv = env($header);
+        // [host] is the request host as Router::host() reads it (the same as
+        // the host scopes), not SERVER_NAME: behind nginx that is the server
+        // block's first name.
+        $hv = ($header === 'SERVER_NAME') ? Router::host() : env($header);
         foreach ($val as $v) {
             $not = strpos($v, '!') === 0;
             $v = ltrim($v, '!');

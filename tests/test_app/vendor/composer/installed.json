@@ -1,0 +1,22 @@
+{
+    "packages": [
+        {
+            "name": "acme/site",
+            "type": "nataphp-plugin",
+            "install-path": "../acme/site",
+            "autoload": { "psr-4": { "Site\\": "src/" } },
+            "extra": { "nataphp": { "name": "Site", "bootstrap": false, "routes": false } }
+        },
+        {
+            "name": "acme/other-plugin",
+            "type": "nataphp-plugin",
+            "install-path": "../acme/other-plugin",
+            "extra": { "nataphp": { "routes": true } }
+        },
+        {
+            "name": "acme/library",
+            "type": "library",
+            "install-path": "../acme/library"
+        }
+    ]
+}

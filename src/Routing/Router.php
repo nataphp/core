@@ -848,6 +848,25 @@ class Router {
     }
 
 /**
+ * Host of the current request, as host scopes and the `[host]` route
+ * condition match it: HTTP_HOST without the port (what Request::host() and
+ * the session read), or SERVER_NAME when there is no Host header.
+ *
+ * Not SERVER_NAME first: behind nginx (fastcgi_params) it is the first name of
+ * the server block's server_name, not the host asked for.
+ *
+ * @return string|null Lowercase host, or null outside a request.
+ */
+    public static function host(): ?string {
+        $host = env('HTTP_HOST') ?: env('SERVER_NAME');
+        if (!is_string($host) || $host === '') {
+            return null;
+        }
+
+        return strtolower((string)preg_replace('/:\d+$/', '', $host));
+    }
+
+/**
  * Check if current host matches a host pattern (supports wildcards and negations).
  *
  * @param string $currentHost The current request host
@@ -1002,7 +1021,9 @@ class Router {
  * @return array Parsed elements from URL
  */
     public static function parse(string $url) {
-        $host = env('SERVER_HOST');
+        // SERVER_HOST, read until 1.2.1, is set by no server: host scopes
+        // never matched here and the cache key had no host.
+        $host = static::host();
 
         $cacheConfig = static::$_cache;
         if ($cacheConfig) {

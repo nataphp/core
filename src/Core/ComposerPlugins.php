@@ -33,14 +33,15 @@ class ComposerPlugins {
 
 /**
  * Load all Composer-installed nataphp plugins.
- * Skips plugins already loaded (local plugins take precedence).
+ * Skips plugins already loaded (local plugins take precedence) and the ones
+ * the app turned away in `Plugins.composer` (see discoverable()).
  *
  * @param string|null $vendorDir Override vendor dir for testing.
  * @return void
  */
     public static function load(?string $vendorDir = null): void {
         foreach (static::getPlugins($vendorDir) as $descriptor) {
-            if (Plugin::loaded($descriptor['name'])) {
+            if (Plugin::loaded($descriptor['name']) || !static::discoverable($descriptor)) {
                 continue;
             }
             try {
@@ -57,6 +58,53 @@ class ComposerPlugins {
                 );
             }
         }
+    }
+
+/**
+ * Whether the app lets a discovered plugin load on its own.
+ *
+ * The app sets the list in its bootstrap, before the plugins are discovered:
+ *
+ * ```
+ * Configure::write('Plugins.composer', [
+ *     'except' => ['acme/some-plugin'],   // never load these
+ *     // or 'only' => ['nataphp/notify'], // load only these
+ * ]);
+ * ```
+ *
+ * Entries are package names ('acme/some-plugin') or plugin names ('SomePlugin').
+ * A plugin left out can still be loaded by the app with its own options:
+ * Plugin::load('Name', ['package' => 'vendor/name', 'routes' => false]).
+ *
+ * @param array $descriptor Descriptor from getPlugins().
+ * @return bool
+ */
+    public static function discoverable(array $descriptor): bool {
+        $config = (array)Configure::read('Plugins.composer');
+        $names = [$descriptor['package'], $descriptor['name']];
+
+        if (isset($config['only']) && !array_intersect($names, (array)$config['only'])) {
+            return false;
+        }
+
+        return !array_intersect($names, (array)($config['except'] ?? []));
+    }
+
+/**
+ * Find the descriptor of an installed package.
+ *
+ * @param string $package Composer package name (e.g. 'acme/site').
+ * @param string|null $vendorDir Override vendor dir for testing.
+ * @return array|null Descriptor, or null when the package is not an installed nataphp plugin.
+ */
+    public static function find(string $package, ?string $vendorDir = null): ?array {
+        foreach (static::getPlugins($vendorDir) as $descriptor) {
+            if ($descriptor['package'] === $package) {
+                return $descriptor;
+            }
+        }
+
+        return null;
     }
 
 /**

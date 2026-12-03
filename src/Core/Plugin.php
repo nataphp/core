@@ -46,6 +46,8 @@ class Plugin {
  *  `Nata\Core\Plugin::load('DebugKit', array('bootstrap' => false, 'routes' => true))` will load routes.php file but not bootstrap.php
  *  `Nata\Core\Plugin::load('DebugKit', array('bootstrap' => array('config1', 'config2')))` will load config1.php and config2.php files
  *  `Nata\Core\Plugin::load('DebugKit', array('bootstrap' => 'aCallableMethod'))` will run the aCallableMethod function to initialize it
+ *  `Nata\Core\Plugin::load('Site', ['package' => 'acme/site', 'routes' => false])` will load a plugin installed by Composer,
+ *  with its path read from vendor/composer/installed.json (`vendor` overrides the vendor dir)
  *
  * Bootstrap initialization functions can be expressed as a PHP callback type, including closures. Callbacks will receive two
  * parameters (plugin name, plugin configuration)
@@ -88,6 +90,13 @@ class Plugin {
         ];
 
         $resolvedPath = null;
+        if (empty($config['path']) && !empty($config['package'])) {
+            $descriptor = ComposerPlugins::find((string)$config['package'], $config['vendor'] ?? null);
+            if ($descriptor === null) {
+                throw new MissingPluginException(['plugin' => $plugin]);
+            }
+            $config['path'] = $descriptor['path'];
+        }
         if (!empty($config['path'])) {
             $resolvedPath = App::ds(rtrim((string)$config['path'], '/\\')) . DS;
         } else {
@@ -138,7 +147,9 @@ class Plugin {
  * @return bool file exists
  */
     private static function _autoLoad($plugin, $configFile) {
-        $path = static::$_plugins[$plugin]['path'] . 'Config' . DS . $configFile . '.inc.php';
+        // Same folder as bootstrap() and routes() include (lowercase: on Linux
+        // "Config" never found the file, so neither was loaded on its own).
+        $path = static::$_plugins[$plugin]['path'] . 'config' . DS . $configFile . '.inc.php';
         return file_exists($path);
     }
 

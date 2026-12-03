@@ -176,6 +176,57 @@ Router::connect('/:plugin/help', ['controller' => 'help', 'action' => 'index'], 
 
 ---
 
+## External prefixes
+
+An external prefix is an area like `Admin` (controllers, templates, public files) whose code comes from a Composer package, with its own repository and versions. The app mounts it where it wants: on a path, on a host or both. Example: a landing page in a private package, served on its own host by an open source app.
+
+There is no new concept: the package is a plugin that registers no routes, and the app's routes mount it.
+
+The package's `composer.json`:
+
+```json
+{
+    "name": "acme/site",
+    "type": "nataphp-plugin",
+    "autoload": { "psr-4": { "Site\\": "src/" } },
+    "extra": { "nataphp": { "name": "Site", "routes": false, "public": true } }
+}
+```
+
+The app's `routes.inc.php`, with the host read from the config:
+
+```php
+Router::scope((string)Configure::read('Site.host'), ['plugin' => 'Site'], function () {
+    Router::connect('/', ['controller' => 'pages', 'action' => 'home']);
+    Router::connect('/conversa', ['controller' => 'conversations', 'action' => 'add']);
+});
+```
+
+- **Controllers** are the package's (`Site\Controller\Pages`): the route sets `plugin`, not `prefix`. `['prefix' => 'Site']` would look for `App\Controller\Site\Pages`.
+- **Other hosts** don't answer these paths, and `Router::url(['plugin' => 'Site', 'controller' => 'pages', 'action' => 'home'])` gives `/` on the area's host.
+- **Templates** come from the package's `templates/`; the app overrides any of them in `templates/plugin/Site/{channel}/{folder}/` without touching the package.
+- **Public files** are copied to `public/plugin/site/` by `php bin/nata.php plugin assets Site -c vendor/acme/site` (run it after `composer install`/`update`). Don't load the plugin with `'public' => true`: `Plugin::load()` would copy them on every request.
+- **Controller names:** when the package has no controller of the routed name, the dispatcher falls back to the app's controller of that name. Connect only the routes of controllers the package has.
+
+### Choosing which discovered plugins load
+
+Every installed `nataphp-plugin` package loads on its own, and one with `"routes": true` registers its routes on every host. An app with several hosts can turn packages away in its bootstrap (package or plugin names):
+
+```php
+Configure::write('Plugins.composer', [
+    'except' => ['acme/some-plugin'],   // never load these
+    // or 'only' => ['acme/site'],      // load only these
+]);
+```
+
+A package left out can still be loaded by the app with its own options, by package name (the path comes from `vendor/composer/installed.json`). A plugin the app loads is not loaded again by discovery:
+
+```php
+Plugin::load('Site', ['package' => 'acme/site', 'routes' => false]);
+```
+
+---
+
 ## Reserved parameter names
 
 - **`:controller`** – Dispatcher maps this to a controller class (with prefix/plugin if set).
@@ -215,5 +266,6 @@ Router::connect('/posts/:id/:slug', ['controller' => 'posts', 'action' => 'view'
 | Group by path + default params | `Router::scope('/admin', ['prefix' => 'admin'], function () { ... })` |
 | Restrict by host | `Router::scope('api.example.com', ...)` |
 | Plugin routes under a prefix | `Router::scope('/:plugin', ['prefix' => false], ...)` so the plugin's controllers are used, not `App\Controller\Admin\*` |
+| Area from a Composer package (external prefix) | Plugin with `"routes": false`, mounted with `Router::scope('host', ['plugin' => 'Site'], ...)` |
 | Constrain a segment | Pass in options: `['id' => '[0-9]+']` |
 | `:plugin` only for real plugins | Use `:plugin` in the template; no extra config needed |

@@ -164,7 +164,10 @@ class ActionDispatcher extends NataObject  {
 
         if ($pluginPath . $controller) {
             $className = App::className($pluginPath . $controller, $namespace);
-            if (!$className) {
+            // A plugin route stays in the plugin: falling back to the app's
+            // controller of that name served it on the plugin's paths and
+            // hosts (and, under a prefix, without the prefix).
+            if (!$className && $pluginName === null) {
                 $className = App::className($controller, 'Controller');
             }
             return $className;

@@ -3,6 +3,52 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Features
+
+- **External prefixes: an area from a Composer package, mounted by the app.**
+  A `nataphp-plugin` package with `"routes": false`, mounted with
+  `Router::scope('host', ['plugin' => 'Site'], ...)`, serves its controllers
+  and templates on that host only; the app overrides templates in
+  `templates/plugin/Site/`. This already worked and is now covered by
+  `tests/Core/ExternalPrefixTest.php` and documented in
+  `src/Routing/README.md` («External prefixes»).
+- **`Plugins.composer` chooses which discovered plugins load.** `except`
+  (never load) or `only` (load only these), with package or plugin names. Until
+  now every installed `nataphp-plugin` loaded, and one with `"routes": true`
+  registered its routes on every host of the app.
+- **`Plugin::load()` takes `package`.** `Plugin::load('Site', ['package' =>
+  'acme/site', 'routes' => false])` reads the path from
+  `vendor/composer/installed.json`, so the app can load a Composer plugin with
+  its own options without writing the path.
+
+### Fixes
+
+- **A plugin route no longer reaches the app's controller.** When the plugin
+  had no controller of the routed name, the dispatcher took the app's
+  controller of that name: `/admin/geography/users` (core plugin routes) ran
+  `App\Controller\Users` without the `admin` prefix, and a plugin mounted on a
+  host served app controllers there. A plugin route now finds only the
+  plugin's controller (or the core's) and is a missing controller otherwise.
+  Routes without a plugin keep the fallback from a prefix to the app's
+  controller.
+- **Plugins load their `config/bootstrap.inc.php` and `config/routes.inc.php`
+  on their own on Linux.** Without the `bootstrap`/`routes` options,
+  `Plugin::load()` looked for `Config/…` but included `config/…`: on a
+  case-sensitive filesystem neither file was loaded.
+- **Routing reads the host the request asked for.** `Router::parse()` read
+  `SERVER_HOST`, which no server sets: the scope filter never matched a host
+  scope (host and path scopes were not tried first on their host, like path
+  scopes) and the routing cache (`Router::cache()`) kept one answer per URL for
+  every host. The `[host]` route condition read `SERVER_NAME`, which behind
+  nginx is the server block's first `server_name`, not the host asked for. Both
+  now use the new `Router::host()`: `HTTP_HOST` without the port (as
+  `Request::host()`), or `SERVER_NAME` without a Host header. On Apache
+  (`UseCanonicalName Off`) the host is the same as before.
+- **`Cache::read()` lost forgotten debug code** that always returned `null`
+  for the key `mailbox_customlabels_4`.
+
 ## 1.2.1 (2026-12-02)
 
 ### Fixes

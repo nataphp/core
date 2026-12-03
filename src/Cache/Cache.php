@@ -409,12 +409,6 @@ class Cache {
             return null;
         }
 
-        if ($key === 'mailbox_customlabels_4') {
-            return null;
-            print_a(static::$_engines[$config]->read($settings['prefix'] . $key));
-            die;
-        }
-
         return static::$_engines[$config]->read($settings['prefix'] . $key);
     }
 
