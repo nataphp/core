@@ -819,12 +819,11 @@ function env($key, $default = null) {
         $val = getenv($key);
     }
 
-    if ($key === 'REMOTE_ADDR' && $val === env('SERVER_ADDR')) {
-        $addr = env('HTTP_PC_REMOTE_ADDR');
-        if ($addr !== null) {
-            $val = $addr;
-        }
-    }
+    // REMOTE_ADDR is the address of the connection and nothing else. It used to be
+    // replaced by the PC-Remote-Addr header when it equalled SERVER_ADDR (a proxy on
+    // the same machine), and any client can send that header: it chose its own IP
+    // for clientIp() and every limit by IP. A proxy is configured in
+    // Http.trustedProxies (see Request::clientIp()).
 
     if ($val !== null) {
         return $val;

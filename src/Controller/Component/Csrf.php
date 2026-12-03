@@ -85,7 +85,9 @@ class Csrf extends Component {
             return;
         }
 
-        if ($request->is(['put', 'post', 'delete', 'patch'])) {
+        // Every method but the safe ones: a list of unsafe methods let any other
+        // method through without a token
+        if (!$request->is(['get', 'head', 'options'])) {
             $this->_validateToken($request);
             $request->data($this->_config['field'], null);
         }

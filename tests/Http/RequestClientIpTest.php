@@ -33,7 +33,7 @@ class RequestClientIpTest extends TestCase {
     }
 
     private function request(array $server): Request {
-        foreach (['REMOTE_ADDR', 'HTTP_CLIENT_IP', 'HTTP_CLIENTADDRESS', 'HTTP_X_FORWARDED_FOR', 'HTTP_CF_CONNECTING_IP'] as $name) {
+        foreach (['REMOTE_ADDR', 'SERVER_ADDR', 'HTTP_PC_REMOTE_ADDR', 'HTTP_CLIENT_IP', 'HTTP_CLIENTADDRESS', 'HTTP_X_FORWARDED_FOR', 'HTTP_CF_CONNECTING_IP'] as $name) {
             unset($_SERVER[$name]);
         }
         foreach ($server as $name => $value) {
@@ -54,6 +54,21 @@ class RequestClientIpTest extends TestCase {
 
         $this->assertSame('203.0.113.9', $request->clientIp()); // v1.1.9: '198.51.100.2'
         $this->assertSame('203.0.113.9', $request->clientIp(false)); // v1.1.9: '198.51.100.2'
+    }
+
+    public function testPcRemoteAddrNeverReplacesRemoteAddress(): void {
+        // env('REMOTE_ADDR') took the PC-Remote-Addr header when REMOTE_ADDR was
+        // SERVER_ADDR (a proxy on the same machine)
+        $request = $this->request([
+            'REMOTE_ADDR' => '127.0.0.1',
+            'SERVER_ADDR' => '127.0.0.1',
+            'HTTP_PC_REMOTE_ADDR' => '198.51.100.5',
+            'HTTP_X_FORWARDED_FOR' => '203.0.113.9',
+        ]);
+        $this->assertSame('127.0.0.1', $request->clientIp());
+
+        Configure::write('Http', ['trustedProxies' => ['127.0.0.1']]);
+        $this->assertSame('203.0.113.9', $request->clientIp());
     }
 
     public function testProxyHeaderOnlyFromTrustedProxies(): void {

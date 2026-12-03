@@ -222,8 +222,15 @@ class Request implements ArrayAccess {
             $this->_data['_method'] = env('HTTP_X_HTTP_METHOD_OVERRIDE');
         }
 
+        // Method override: only a POST, and only to PUT, PATCH or DELETE (what an HTML
+        // form cannot send). Any value used to be taken: a cross-site form POST with
+        // _method=GET (or FOO) kept its data and was no longer a POST for the Csrf
+        // component, which skipped the token check.
         if (isset($this->_data['_method'])) {
-            $_SERVER['REQUEST_METHOD'] = $this->_data['_method'];
+            $method = is_string($this->_data['_method']) ? strtoupper(trim($this->_data['_method'])) : '';
+            if (env('REQUEST_METHOD') === 'POST' && in_array($method, ['PUT', 'PATCH', 'DELETE'], true)) {
+                $_SERVER['REQUEST_METHOD'] = $method;
+            }
             unset($this->_data['_method']);
         }
 

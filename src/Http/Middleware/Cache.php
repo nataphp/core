@@ -69,9 +69,12 @@ class Cache implements MiddlewareInterface {
         $options += [
             'enabled' => true,
             'key' => function ($request) {
-                return md5($request->getHost() . $request->here() . $request->header('Accept') . json_encode($request->query()));
+                return md5($request->getHost() . $request->here() . $request->header('Accept') . json_encode($request->query()) . json_encode($request->data()));
             },
-            'methods' => ['GET', 'POST'],
+            // Only safe methods by default. POST was cached too, with a key without the
+            // body: the second POST to a URL got the first one's response (and cookies,
+            // such as the CSRF token) without the action running.
+            'methods' => ['GET', 'HEAD'],
             'config' => null
         ];
         $this->_key = $options['key'];
@@ -110,9 +113,31 @@ class Cache implements MiddlewareInterface {
 
         $response = $next->process($request, $response, $next);
 
-        CacheLib::write($cacheKey, $response, $this->_configName);
+        if ($this->_isCacheable($response)) {
+            CacheLib::write($cacheKey, $response, $this->_configName);
+        }
 
         return $response;
+    }
+
+/**
+ * Whether a response can be served to other requests: a 200 that sets no cookie.
+ * An error, a redirect or a response with cookies (a session, a CSRF token) belongs
+ * to the request that produced it.
+ *
+ * @param Response $response Response
+ * @return bool
+ */
+    protected function _isCacheable(Response $response): bool {
+        if ((int)$response->statusCode() !== 200 || !empty($response->cookie())) {
+            return false;
+        }
+        foreach (array_keys((array)$response->header()) as $name) {
+            if (strcasecmp((string)$name, 'Set-Cookie') === 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
 /**

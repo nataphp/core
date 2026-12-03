@@ -304,7 +304,12 @@ class Controller extends NataObject implements Listener {
         }
 
         $components = $this->components()->normalizeArray($this->components);
-        foreach ($components as $properties) {
+        foreach ($components as $name => $properties) {
+            // Already loaded (in initialize(), beforeFilter() or the first call of
+            // startupProcess()): its config may have changed since, which is no conflict
+            if ($this->components()->has($name)) {
+                continue;
+            }
             $this->loadComponent($properties['class'], $properties['config']);
         }
     }
@@ -363,9 +368,15 @@ class Controller extends NataObject implements Listener {
  * - triggers Component `startup` methods.
  */
     public function startupProcess() {
+        // The components in $components load first, so they get their events: loaded
+        // after them (as before), Auth and Csrf declared there never ran their startup
+        // and the action ran without authentication or token check.
+        $this->_loadComponents();
+
         $this->dispatchEvent('Controller.initialize');
         $this->dispatchEvent('Controller.startup');
 
+        // Components added to $components in beforeFilter() (they miss this startup)
         $this->_loadComponents();
     }
 

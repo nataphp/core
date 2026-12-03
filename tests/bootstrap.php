@@ -17,3 +17,16 @@ require ROOT . 'vendor' . DS . 'autoload.php';
 
 // What an app's config sets and the framework reads
 Configure::write('App.encoding', 'UTF-8');
+
+// Request reads the headers with apache_request_headers(), which the CLI does not have
+if (!function_exists('apache_request_headers')) {
+    function apache_request_headers(): array {
+        $headers = [];
+        foreach ($_SERVER as $name => $value) {
+            if (str_starts_with($name, 'HTTP_')) {
+                $headers[str_replace('_', '-', substr($name, 5))] = $value;
+            }
+        }
+        return $headers;
+    }
+}

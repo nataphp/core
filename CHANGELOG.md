@@ -14,6 +14,30 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   IS NULL`, `['field !=' => null]` is `field IS NOT NULL`, `['field' => []]`
   and `['field IN' => []]` are `1 = 0` and `['field NOT IN' => []]` is `1 = 1`.
   Code that passed null on purpose to mean "no filter" must leave the key out.
+- **`_method` overrides only a POST, and only to PUT, PATCH or DELETE.** Any
+  value was taken from any request.
+- **The `Cache` middleware stores only GET and HEAD by default**, and only a 200
+  that sets no cookie. An app that wants POST cached must say so in `methods`.
+
+### Security
+
+- **`env('REMOTE_ADDR')` no longer takes the `PC-Remote-Addr` header.** When
+  `REMOTE_ADDR` was `SERVER_ADDR` (a proxy on the same machine), the header,
+  which any client can send, replaced it: the client chose its own IP for
+  `clientIp()` and every limit by IP, with or without `Http.trustedProxies`.
+- **Components declared in `$components` get their startup.** They were loaded
+  after the `Controller.initialize` and `Controller.startup` events: `Auth` and
+  `Csrf` declared there never ran, and the action ran without authentication or
+  token check. They now load before the events; components added to
+  `$components` in `beforeFilter()` still load after them, as before.
+- **The CSRF check can no longer be skipped with `_method`.** A cross-site form
+  POST with `_method=GET` (or any other value) stopped being a POST and kept its
+  data, and `Csrf` checked only PUT, POST, DELETE and PATCH. `Csrf` now checks
+  every method but GET, HEAD and OPTIONS.
+- **The `Cache` middleware no longer serves one POST's response to the next.**
+  POST was cached by default with a key without the body: the second POST to a
+  URL got the first one's response, its cookies (the CSRF token) included,
+  without the action running. The default key now includes the request data.
 
 ### Fixes
 
