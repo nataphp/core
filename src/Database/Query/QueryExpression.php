@@ -438,7 +438,19 @@ class QueryExpression {
                 $expr = $this->_getClosureExpression($arg, $conjunction);
                 $append .= $this->_wrapSqlExpression($expr);
             } elseif (is_int($index)) {
-                $append .= $this->_nestedCondition($arg);
+                // A group without a key is one condition of this conjunction, with
+                // its own conditions joined by AND: ['OR' => [['a' => 1, 'b' => 2], ['c' => 3]]]
+                // is (a AND b) OR c, not a OR b OR c.
+                if (is_array($arg)) {
+                    $append .= $this->_wrapSqlExpression(new QueryExpression($arg, 'AND', $this->_query));
+                } elseif ($arg instanceof QueryExpression) {
+                    $append .= $this->_wrapSqlExpression($arg);
+                } elseif ($arg instanceof Comparison || $arg instanceof CaseExpression) {
+                    $append .= $arg->getSql();
+                    $this->_mergeParams($arg->getParams());
+                } elseif (is_string($arg) && trim($arg) !== '') {
+                    $append .= '(' . $arg . ')';
+                }
             } elseif (in_array($index, ['OR', 'AND'])) {
                 $expr = new QueryExpression($arg, $index, $this->_query);
                 $append .= $this->_wrapSqlExpression($expr);
@@ -452,9 +464,7 @@ class QueryExpression {
                 continue;
             }
 
-            if (!is_int($index)) {
-                $this->_parts++;
-            }
+            $this->_parts++;
 
             if (!empty($sql)) {
                 $sql .= $conjunctionSql;

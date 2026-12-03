@@ -31,6 +31,8 @@ use Nata\ORM\Association\BelongsToMany;
 use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Types\IntegerType;
+use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\Types;
 use Nata\Database\Query as DatabaseQuery;
 use Nata\Database\Connection;
 use Nata\Database\Schema;
@@ -1239,43 +1241,41 @@ class Table extends NataObject implements Listener {
             ));
         }
 
+        // The transaction this save opens is always closed: committed, or rolled
+        // back on failure and on any exception. A transaction left open made every
+        // later save of the request a savepoint that was never committed.
+        // A retryable error (deadlock, lock wait) is retried once, and only when this
+        // save owns the transaction: inside someone else's, the whole unit must retry.
         $connection = $this->connection();
-        try {
-            if ($options['atomic'] && $options['__parent']) {
-                $connection->beginTransaction();
-            }
-
-            if ($this->_save($entity, $options) === false) {
-                if ($options['atomic'] && $options['__parent']) {
-                    $connection->rollBack();
+        $ownsTransaction = $options['atomic'] && $options['__parent'];
+        $attempts = $ownsTransaction ? 2 : 1;
+        for ($attempt = 1; ; $attempt++) {
+            $began = false;
+            try {
+                if ($ownsTransaction) {
+                    $connection->beginTransaction();
+                    $began = true;
                 }
-                return false;
-            }
 
-            if ($options['atomic'] && $options['__parent']) {
-                if ($connection->commit() === false) {
-                    $connection->rollBack();
+                if ($this->_save($entity, $options) === false) {
+                    if ($began) {
+                        $began = false;
+                        $connection->rollBack();
+                    }
                     return false;
                 }
-            }
 
-        // Retryable exception
-        } catch (RetryableException $e) {
-            if ($options['atomic'] && $options['__parent']) {
-                $connection->beginTransaction();
-            }
-
-            if ($this->_save($entity, $options) === false) {
-                if ($options['atomic'] && $options['__parent']) {
+                if ($began) {
+                    $began = false;
+                    $connection->commit();
+                }
+                break;
+            } catch (Throwable $e) {
+                if ($began && $connection->isTransactionActive()) {
                     $connection->rollBack();
                 }
-                return false;
-            }
-
-            if ($options['atomic'] && $options['__parent']) {
-                if ($connection->commit() === false) {
-                    $connection->rollBack();
-                    return false;
+                if (!($e instanceof RetryableException) || $attempt >= $attempts) {
+                    throw $e;
                 }
             }
         }
@@ -1528,6 +1528,13 @@ class Table extends NataObject implements Listener {
             $value = new Time($value);
         }
 
+        // A date has no time of day, so it is not converted to UTC: '2026-07-10' in
+        // Lisbon (00:00, UTC+1 in summer) was written as '2026-07-09'. It is the
+        // calendar date of the value, in its own timezone.
+        if (Type::lookupName(Schema::mutableType($type)) === Types::DATE_MUTABLE) {
+            return $value->format('Y-m-d');
+        }
+
         $timezone = $value->timezone();
 
         // Database timezone
@@ -1558,8 +1565,8 @@ class Table extends NataObject implements Listener {
             $entity = $this->newEntity($entity);
         }
 
-        $this->dispatchEvent('Model.beforeInsert', ['entity' => $entity]);
-        $this->dispatchEvent('Model.beforeSave', ['entity' => $entity]);
+        $this->dispatchEvent('Model.beforeInsert', ['entity' => $entity, 'options' => $options]);
+        $this->dispatchEvent('Model.beforeSave', ['entity' => $entity, 'options' => $options]);
 
         $values = $this->_extractValues($entity, $options);
 
@@ -1579,8 +1586,8 @@ class Table extends NataObject implements Listener {
         $entity->set($this->_primaryKey, $this->_lastInsertId());
         $entity->clean();
 
-        $this->dispatchEvent('Model.afterInsert', ['entity' => $entity]);
-        $this->dispatchEvent('Model.afterSave', ['entity' => $entity]);
+        $this->dispatchEvent('Model.afterInsert', ['entity' => $entity, 'options' => $options]);
+        $this->dispatchEvent('Model.afterSave', ['entity' => $entity, 'options' => $options]);
 
         return $entity;
     }
@@ -1602,8 +1609,8 @@ class Table extends NataObject implements Listener {
             $entity = $this->newEntity($entity);
         }
 
-        $this->dispatchEvent('Model.beforeUpdate', ['entity' => $entity]);
-        $this->dispatchEvent('Model.beforeSave', ['entity' => $entity]);
+        $this->dispatchEvent('Model.beforeUpdate', ['entity' => $entity, 'options' => $options]);
+        $this->dispatchEvent('Model.beforeSave', ['entity' => $entity, 'options' => $options]);
 
         [$primaryKey] = (array)$this->primaryKey();
         $primaryKeyValue = $entity->get($primaryKey);
@@ -1636,8 +1643,8 @@ class Table extends NataObject implements Listener {
 
         $entity->clean();
 
-        $this->dispatchEvent('Model.afterUpdate', ['entity' => $entity]);
-        $this->dispatchEvent('Model.afterSave', ['entity' => $entity]);
+        $this->dispatchEvent('Model.afterUpdate', ['entity' => $entity, 'options' => $options]);
+        $this->dispatchEvent('Model.afterSave', ['entity' => $entity, 'options' => $options]);
 
         return $entity;
     }
@@ -1692,7 +1699,7 @@ class Table extends NataObject implements Listener {
             $entity = $this->newEntity($entity);
         }
 
-        $this->dispatchEvent('Model.beforeDelete', ['entity' => $entity]);
+        $this->dispatchEvent('Model.beforeDelete', ['entity' => $entity, 'options' => $options]);
 
         [$primaryKey] = (array)$this->primaryKey();
         $primaryKeyValue = $entity->get($primaryKey);
@@ -1708,7 +1715,7 @@ class Table extends NataObject implements Listener {
             ->limit(1)
             ->execute();
 
-        $this->dispatchEvent('Model.afterDelete', ['entity' => $entity]);
+        $this->dispatchEvent('Model.afterDelete', ['entity' => $entity, 'options' => $options]);
 
         return $rowCount > 0;
     }

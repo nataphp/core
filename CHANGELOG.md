@@ -3,6 +3,44 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Breaking
+
+- **`['field' => null]` is `IS NULL`, and an empty IN list matches nothing.**
+  Until now both dropped the condition, so the query matched every row:
+  `deleteAll(['id' => []])` deleted the whole table, `where(['parent_id' =>
+  $id])` with a null id returned everything. Now `['field' => null]` is `field
+  IS NULL`, `['field !=' => null]` is `field IS NOT NULL`, `['field' => []]`
+  and `['field IN' => []]` are `1 = 0` and `['field NOT IN' => []]` is `1 = 1`.
+  Code that passed null on purpose to mean "no filter" must leave the key out.
+
+### Fixes
+
+- **`save()` closes the transaction it opens on any exception.** Only a
+  retryable exception was caught: a unique index violation, a foreign key or an
+  SQL error left the transaction open, and every later save of the request
+  became a savepoint that was never committed. It is now rolled back and the
+  exception rethrown. A retryable exception (deadlock, lock wait) is retried
+  once after a rollback, and only when the save owns the transaction.
+- **Groups without a key inside an OR are AND-ed.** `['OR' => [['a' => 1, 'b'
+  => 2], ['c' => 3]]]` was `a OR b OR c`, wider than `(a AND b) OR c`. A string
+  without a key (`['a' => 1, 'b > 2']`) gave a TypeError and is now a
+  condition.
+- **DATE columns are saved as given.** A date was converted to UTC like a
+  datetime: `'2026-07-10'` in Lisbon (UTC+1 in summer) was saved as
+  `'2026-07-09'`. A date is now written as the calendar date of the value, in
+  its own timezone.
+- **`Table::insert()`, `update()` and `delete()` pass their options to the model
+  events.** `CounterCache::afterDelete()` needs them: deleting through
+  `Table::delete()` threw an ArgumentCountError after the row was deleted, and
+  the counter was not updated.
+- **`ConnectionManager::create()` never returns a connection to another
+  database.** It named a runtime configuration `rand(10, 100)`: two
+  configurations with the same number shared the connection opened first.
+  The name now comes from the settings. `ConnectionManager::config()` drops the
+  open connection of a name whose settings change.
+
 ## 1.3.0 (2026-12-03)
 
 ### Features

@@ -67,6 +67,10 @@ class ConnectionManager {
 
         if (!empty($settings)) {
             static::$_config[$config] = array_merge($current, $settings);
+            // A connection opened with the old settings would keep being returned
+            if (static::$_config[$config] !== $current) {
+                unset(static::$_connection[$config]);
+            }
         }
 
     }
@@ -118,7 +122,10 @@ class ConnectionManager {
     public static function create(#[\SensitiveParameter] $config, #[\SensitiveParameter] array $settings = []) {
         if (is_array($config)) {
             $settings = $config;
-            $config = rand(10, 100);
+            // Named by its settings: the same settings share a connection, different
+            // ones never do (a random name of 91 values returned connections to
+            // other databases)
+            $config = 'runtime_' . md5(serialize($settings));
         }
 
         static::config($config, $settings);

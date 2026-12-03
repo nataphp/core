@@ -148,13 +148,62 @@ class Comparison {
 
             if ($this->_type === 'unary') {
                 $this->_sql = $this->_getUnaryExpression($value);
-            } elseif (Validation::notEmpty($value) && !empty($this->_field)) {
+            } elseif (empty($this->_field)) {
+                // Nothing to compare
+            } elseif ($this->_value === null && $this->_mode !== static::SET) {
+                $this->_sql = $this->_getNullSql();
+            } elseif ($this->_value === [] && $this->_isListOperator()) {
+                $this->_sql = $this->_getEmptyListSql();
+            } elseif (Validation::notEmpty($value)) {
                 $this->_sql = sprintf('%s %s %s', $this->_field, $this->_operator, $value);
             }
 
         }
 
         return $this->_sql;
+    }
+
+/**
+ * SQL for a comparison with null.
+ *
+ * `= null` and `<> null` are never true in SQL, so they become IS NULL and
+ * IS NOT NULL. Dropping the condition instead (as before) widened the query:
+ * `deleteAll(['parent_id' => $id])` with a null id deleted every row.
+ * Other operators keep their SQL meaning (`a < NULL` matches nothing).
+ *
+ * @return string
+ */
+    protected function _getNullSql(): string {
+        $operator = strtoupper(trim($this->_operator));
+        if ($operator === static::EQ) {
+            return $this->_field . ' ' . static::ISNULL;
+        }
+        if ($operator === static::NEQ || $operator === '!=') {
+            return $this->_field . ' ' . static::ISNNULL;
+        }
+        return sprintf('%s %s NULL', $this->_field, $this->_operator);
+    }
+
+/**
+ * Whether the operator compares against a list (IN, NOT IN).
+ *
+ * @return bool
+ */
+    protected function _isListOperator(): bool {
+        return in_array(strtoupper(trim($this->_operator)), [static::IN, static::NIN], true);
+    }
+
+/**
+ * SQL for IN / NOT IN with an empty list.
+ *
+ * `IN ()` is not valid SQL. Dropping the condition (as before) made
+ * `deleteAll(['id' => []])` delete the whole table: an empty IN matches
+ * nothing and an empty NOT IN matches everything.
+ *
+ * @return string
+ */
+    protected function _getEmptyListSql(): string {
+        return strtoupper(trim($this->_operator)) === static::NIN ? '1 = 1' : '1 = 0';
     }
 
 /**

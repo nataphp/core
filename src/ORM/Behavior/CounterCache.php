@@ -123,7 +123,7 @@ class CounterCache extends Behavior {
  * @param \ArrayObject $options The options for the query
  * @return void
  */
-    public function beforeSave(Event $event, Entity $entity, array $options) {
+    public function beforeSave(Event $event, Entity $entity, array $options = []) {
         if (isset($options['ignoreCounterCache']) && $options['ignoreCounterCache'] === true) {
             return;
         }
@@ -161,7 +161,7 @@ class CounterCache extends Behavior {
  * @param \ArrayObject $options The options for the query
  * @return void
  */
-    public function afterSave(Event $event, Entity $entity, array $options): void {
+    public function afterSave(Event $event, Entity $entity, array $options = []): void {
         if (isset($options['ignoreCounterCache']) && $options['ignoreCounterCache'] === true) {
             return;
         }
@@ -180,7 +180,7 @@ class CounterCache extends Behavior {
  * @param \ArrayObject $options The options for the query
  * @return void
  */
-    public function afterDelete(Event $event, Entity $entity, array $options) {
+    public function afterDelete(Event $event, Entity $entity, array $options = []) {
         if (isset($options['ignoreCounterCache']) && $options['ignoreCounterCache'] === true) {
             return;
         }
