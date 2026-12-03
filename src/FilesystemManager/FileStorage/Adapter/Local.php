@@ -77,11 +77,7 @@ class Local extends Adapter {
  * @return string|null
  */
     public function get(string $path, array $options = []): ?string {
-        if ($this->_isFullFilePath($path)) {
-            return $path;
-        }
-        $basePath = $this->_getBasePath();
-        return $this->_getFullFilePath($basePath, $path, false);
+        return $this->_fullPathOf($path);
     }
 
 /**
@@ -110,12 +106,18 @@ class Local extends Adapter {
         $basePath = $this->_getBasePath();
         $this->_lastUsedPath = $path;
 
-        $fullPath = $this->_getFullFilePath($basePath, $path, false);
+        $key = $this->_keyOf($path);
+        if ($key === null) {
+            $this->_setError(sprintf("Invalid path '%s': outside the store.", $path));
+            return null;
+        }
+
+        $fullPath = $this->_getFullFilePath($basePath, $key, false);
         if ($options['dryRun'] === true) {
             return $fullPath;
         }
 
-        $fullPath = $this->_getFullFilePath($basePath, $path, true);
+        $fullPath = $this->_getFullFilePath($basePath, $key, true);
         if (file_exists($fullPath)) {
             if ($options['existingFileStrategy'] === self::STRATEGY_IGNORE) {
                 return $fullPath;
@@ -151,11 +153,8 @@ class Local extends Adapter {
  * @return bool
  */
     public function exists(string $path): bool {
-        if (!$this->_isFullFilePath($path)) {
-            $basePath = $this->_getBasePath();
-            $path = $this->_getFullFilePath($basePath, $path);
-        }
-        return file_exists($path);
+        $fullPath = $this->_fullPathOf($path);
+        return $fullPath !== null && file_exists($fullPath);
     }
 
 /**
@@ -167,7 +166,7 @@ class Local extends Adapter {
  */
     public function info(string $path): ?array {
         $fullPath = $this->_fullPathOf($path);
-        if (!is_file($fullPath)) {
+        if ($fullPath === null || !is_file($fullPath)) {
             return null;
         }
         return [
@@ -188,7 +187,7 @@ class Local extends Adapter {
  */
     public function read(string $path): ?string {
         $fullPath = $this->_fullPathOf($path);
-        if (!is_file($fullPath)) {
+        if ($fullPath === null || !is_file($fullPath)) {
             return null;
         }
         $contents = file_get_contents($fullPath);
@@ -198,14 +197,52 @@ class Local extends Adapter {
 /**
  * Full path of a path/key of the store.
  *
- * @param string $path File path/key, or full path
- * @return string Full path
+ * @param string $path File path/key, or full path inside the store
+ * @return string|null Full path, or null when the path leaves the store
  */
-    private function _fullPathOf(string $path): string {
-        if ($this->_isFullFilePath($path)) {
-            return $path;
+    private function _fullPathOf(string $path): ?string {
+        $key = $this->_keyOf($path);
+        if ($key === null) {
+            return null;
         }
-        return $this->_getFullFilePath($this->_getBasePath(), $path);
+        return $this->_getFullFilePath($this->_getBasePath(), $key);
+    }
+
+/**
+ * Key (path relative to the root) of a path/key, or null when it leaves the store.
+ *
+ * A key with a `..` segment, a null byte, or a full path outside the root is
+ * refused: `put('../../x')` wrote outside the store, and `read()`, `info()`
+ * and `exists()` took any full path of the server.
+ *
+ * @param string $path File path/key, or full path inside the store
+ * @return string|null Key
+ */
+    private function _keyOf(string $path): ?string {
+        if ($path === '' || str_contains($path, "\0")) {
+            return null;
+        }
+
+        $path = App::normalize($path);
+        if ($this->_isFullFilePath($path)) {
+            $basePath = rtrim(App::normalize($this->_getBasePath()), '/') . '/';
+            $sameStart = App::isWindows()
+                ? strncasecmp($path, $basePath, strlen($basePath)) === 0
+                : str_starts_with($path, $basePath);
+            if (!$sameStart) {
+                return null;
+            }
+            $path = substr($path, strlen($basePath));
+        }
+
+        $key = ltrim($path, '/');
+        foreach (explode('/', $key) as $segment) {
+            if ($segment === '..') {
+                return null;
+            }
+        }
+
+        return $key === '' ? null : $key;
     }
 
 /**
@@ -304,9 +341,10 @@ class Local extends Adapter {
  * @return bool
  */
     private function _isFullFilePath(string $path): bool {
-        $path = strtolower(App::normalize($path));
+        $path = App::normalize($path);
         if (App::isWindows() === true) {
-            return str_contains($path, ':/');
+            // A drive at the start ("C:/…"), not ":/" anywhere in the key
+            return preg_match('#^[A-Za-z]:/#', $path) === 1;
         }
         return substr($path, 0, 1) === '/';
     }

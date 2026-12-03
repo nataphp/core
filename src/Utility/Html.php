@@ -214,10 +214,13 @@ class Html {
                 $name = Inflector::dasherize($name);
             }
 
-            $delimiter = $options['delimiter'];
-            if (str_contains($value, $options['delimiter']) && $options['delimiter'] === '"') {
-                $delimiter = "'";
-            }
+            // Escaped, both quotes included: switching to ' when the value had a " let a
+            // value with both quotes out of the attribute (XSS through a hidden field's
+            // posted value or an uploaded file's name). The browser decodes the entities,
+            // so JSON in data-* and JavaScript in on* attributes read the same.
+            // Entities already in the value (a value escaped by the caller) stay as they are.
+            $delimiter = $options['delimiter'] === "'" ? "'" : '"';
+            $value = htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
 
             $html .= $name . "=" . $delimiter . $value . $delimiter;
         }

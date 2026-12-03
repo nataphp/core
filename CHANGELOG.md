@@ -38,6 +38,20 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   POST was cached by default with a key without the body: the second POST to a
   URL got the first one's response, its cookies (the CSRF token) included,
   without the action running. The default key now includes the request data.
+- **`Html::attrs()` escapes attribute values.** It only switched the delimiter
+  to `'` when a value had a `"`, so a value with both quotes left the
+  attribute. Every helper and form element builds its attributes with it:
+  a hidden field showed its posted value raw (reflected XSS), and an uploaded
+  file's name went into `data-files` (stored XSS). Values are now escaped with
+  `htmlspecialchars(…, ENT_QUOTES)`, without escaping existing entities again.
+- **An upload accepts a path outside `uploads/tmp/` only for a file the record
+  already has.** An `id` in the posted file was enough, so a user could attach
+  any file of the store (another user's) to the record, or any file of the
+  server with an absolute path. Absolute paths are refused.
+- **The `Local` file storage adapter keeps keys inside its root.** A key with
+  `..` wrote and read outside the store, and `read()`, `info()`, `exists()` and
+  `get()` took any full path of the server (on Windows, any key with `:/`).
+  A full path is accepted only inside the root, as `put()` returns it.
 
 ### Fixes
 

@@ -65,4 +65,35 @@ class LocalAdapterTest extends TestCase {
         $this->assertNull($adapter->read('a/missing.txt'));
     }
 
+/**
+ * A key never leaves the store: `..` and full paths outside the root are
+ * refused (put('../../x') wrote outside it, read() took any full path).
+ * A full path inside the root still works, as put() returns it.
+ *
+ * @return void
+ */
+    public function testPathsStayInsideTheStore(): void {
+        $adapter = new Local('test', ['root' => $this->_root . '/store']);
+        $outside = $this->_root . '/outside.txt';
+        mkdir($this->_root, 0777, true);
+        file_put_contents($outside, 'secret');
+
+        $this->assertNull($adapter->put('../outside-written.txt', 'x'));
+        $this->assertNull($adapter->put('a/../../outside-written.txt', 'x'));
+        $this->assertFileDoesNotExist($this->_root . '/outside-written.txt');
+
+        foreach (['../outside.txt', 'a/../../outside.txt', $outside, "a\0.txt"] as $path) {
+            $this->assertNull($adapter->read($path), $path);
+            $this->assertNull($adapter->info($path), $path);
+            $this->assertNull($adapter->get($path), $path);
+            $this->assertFalse($adapter->exists($path), $path);
+        }
+
+        $fullPath = $adapter->put('a/d.txt', 'inside');
+        $this->assertNotNull($fullPath);
+        $this->assertStringStartsWith($this->_root . '/store/', $fullPath);
+        $this->assertSame('inside', $adapter->read($fullPath));
+        $this->assertSame('inside', $adapter->read('a/d.txt'));
+    }
+
 }

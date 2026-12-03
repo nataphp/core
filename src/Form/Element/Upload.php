@@ -1231,6 +1231,45 @@ class Upload extends Element {
     }
 
 /**
+ * Whether a posted path is absolute (/…, \…, C:…, a URL) or has a null byte.
+ *
+ * @param string $path Posted path
+ * @return bool
+ */
+    protected function _isAbsolutePath(string $path): bool {
+        return str_contains($path, "\0")
+            || str_contains($path, '://')
+            || preg_match('#^([/\\\\]|[A-Za-z]:)#', $path) === 1;
+    }
+
+/**
+ * Paths of the files this element already has: the model's value, before the request.
+ *
+ * @return array<int, string>
+ */
+    protected function _savedFilePaths(): array {
+        $saved = $this->_data->model();
+        if ($saved instanceof Entity || (is_array($saved) && isset($saved['path']))) {
+            $saved = [$saved];
+        } elseif ($saved instanceof \Traversable) {
+            $saved = iterator_to_array($saved);
+        }
+
+        $paths = [];
+        foreach ((array)$saved as $file) {
+            $path = null;
+            if (is_array($file) || $file instanceof Entity) {
+                $path = $file['path'] ?? null;
+            }
+            if (is_string($path) && $path !== '') {
+                $paths[] = $path;
+            }
+        }
+
+        return $paths;
+    }
+
+/**
  * Validate posted storage metadata rows by reading the tmp object from FileStorage.
  *
  * @param array<int, array<string, mixed>> $filesList Normalized list
@@ -1245,11 +1284,14 @@ class Upload extends Element {
                 $this->error(__('Missing data from file(s). Error processing image.'));
                 return null;
             }
-            if (str_contains($path, '..')) {
+            if (str_contains($path, '..') || $this->_isAbsolutePath($path)) {
                 $this->error(__('Invalid file path.'));
                 return null;
             }
-            if (!str_starts_with($path, 'uploads/tmp/') && empty($posted['id'])) {
+            // A new upload is in uploads/tmp/. Any other path must be a file this element
+            // already has (the model's value): an `id` in the post used to be enough, so a
+            // user could attach any file of the store, or of the server, to the record.
+            if (!str_starts_with($path, 'uploads/tmp/') && !in_array($path, $this->_savedFilePaths(), true)) {
                 $this->error(__('Invalid file path.'));
                 return null;
             }
