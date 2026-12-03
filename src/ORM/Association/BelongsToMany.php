@@ -387,8 +387,10 @@ class BelongsToMany extends Association {
 
         [$targetEntities, $isSingle, $isNull] = $this->_normalizeMany($targetEntities);
 
+        $appliesSaveStrategy = $this->_appliesSaveStrategy($isSingle);
+
         // Replace
-        if ($this->_saveStrategyReplace($junctionTable, $sourceEntity) === false) {
+        if ($appliesSaveStrategy && $this->_saveStrategyReplace($junctionTable, $sourceEntity) === false) {
             $this->_setError(__('Error replacing records for "%s" on association "%s".', [
                 App::classShortName($sourceEntity),
                 $this->_name
@@ -414,7 +416,7 @@ class BelongsToMany extends Association {
         }
 
         // Compare
-        if ($this->_saveStrategyCompare($junctionTable, $sourceEntity, $junctionTable->primaryKey(), new Collection($junctionEntities)) === false) {
+        if ($appliesSaveStrategy && $this->_saveStrategyCompare($junctionTable, $sourceEntity, $junctionTable->primaryKey(), new Collection($junctionEntities)) === false) {
             $this->_setError(__('Error comparing records for "%s" on association "%s".', [
                 App::classShortName($sourceEntity),
                 $this->_name

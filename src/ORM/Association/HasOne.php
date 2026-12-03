@@ -401,6 +401,7 @@ class HasOne extends Association {
         }
 
         $this->_selectAssociationField($targetQuery, '*', $this->_associationAlias());
+        $this->_selectBatchForeignKey($targetQuery);
 
         return $targetQuery;
     }

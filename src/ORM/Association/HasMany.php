@@ -116,8 +116,10 @@ class HasMany extends Association {
         [$sourcePrimaryKey] = (array)$this->source()->primaryKey();
         [$targetPrimaryKey] = (array)$target->primaryKey();
 
+        $appliesSaveStrategy = $this->_appliesSaveStrategy($isSingle);
+
         // Replace
-        if ($this->_saveStrategyReplace($target, $sourceEntity) === false) {
+        if ($appliesSaveStrategy && $this->_saveStrategyReplace($target, $sourceEntity) === false) {
             $this->_setError(__('Error comparing records for "%s" on association "%s".', [
                 App::classShortName($sourceEntity),
                 $this->_name
@@ -156,7 +158,7 @@ class HasMany extends Association {
         $newTargetEntities = null;
 
         // Compare
-        if ($this->_saveStrategyCompare($target, $sourceEntity, $targetPrimaryKey, $targetEntities) === false) {
+        if ($appliesSaveStrategy && $this->_saveStrategyCompare($target, $sourceEntity, $targetPrimaryKey, $targetEntities) === false) {
             $this->_setError(__('Error comparing records for "%s" on association "%s".', [
                 App::classShortName($sourceEntity),
                 $this->_name
@@ -403,6 +405,7 @@ class HasMany extends Association {
         }
 
         $targetQuery->andWhere([$this->_associationAliasField($foreignKey) => $parentIdChunk]);
+        $this->_selectBatchForeignKey($targetQuery);
 
         if ($this->polymorphic()) {
             $targetQuery->andWhere([$this->_associationAliasField($this->foreignModel()) => $source->registryAlias()]);

@@ -1114,16 +1114,43 @@ class Table extends NataObject implements Listener {
         if ($cacheConfig) {
             if (!$cacheKey) {
                 $cacheKey = sprintf(
-                    "get:%s.%s%s",
+                    "get:%s.%s%s%s",
                     $this->connection()->getConfigName(),
                     $this->table(),
-                    json_encode($primaryKey)
+                    json_encode($primaryKey),
+                    $this->_getCacheKeySuffix($finder, $options)
                 );
             }
             $query->cache($cacheKey, $cacheConfig);
         }
 
         return $query->firstOrFail();
+    }
+
+/**
+ * Part of get()'s cache key for the finder and the options (conditions,
+ * contain...): the key was only the primary key, so a get() with a scope
+ * (['conditions' => ['account_id' => 2]]) read the row cached by a get()
+ * without it.
+ *
+ * @param string $finder Finder
+ * @param array $options Find options
+ * @return string '' for a plain get(), ':<hash>' otherwise
+ * @throws \InvalidArgumentException When the options cannot be part of a key
+ *   (a closure): give the key in `key`
+ */
+    protected function _getCacheKeySuffix(string $finder, array $options): string {
+        if ($finder === 'all' && $options === []) {
+            return '';
+        }
+
+        try {
+            return ':' . md5(serialize([$finder, $options]));
+        } catch (\Throwable $e) {
+            throw new InvalidArgumentException(
+                'get() with a cache cannot build a key from these options (' . $e->getMessage() . '): give one in "key".'
+            );
+        }
     }
 
 /**

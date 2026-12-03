@@ -663,11 +663,21 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
 
         $query = clone $this;
         $query
-            ->autoFields(false)
-            ->select('COUNT(' . $field . ')')
             ->offset(0)
             ->order(null)
             ->limit(null);
+
+        if ($this->isAggregated()) {
+            // COUNT(*) with GROUP BY is one count per group, and only the first was
+            // read (the size of the first group): count the rows of the query instead
+            $query = (new DatabaseQuery($this->getConnection()))
+                ->select('COUNT(*)')
+                ->from($query, 'nata_count');
+        } else {
+            $query
+                ->autoFields(false)
+                ->select('COUNT(' . $field . ')');
+        }
 
         if ($counter = $this->_counter) {
             $count = $counter($query);

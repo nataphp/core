@@ -636,12 +636,28 @@ class Association extends NataObject {
  * @return bool Success Returns true if one or more rows are affected.
  */
     public function updateAll($fields, $conditions) {
-        $target = $this->target();
-        $expression = $target->query()
-            ->where($this->conditions())
-            ->andWhere($conditions)
-            ->clause('where');
-        return $target->updateAll($fields, $expression);
+        return $this->target()->updateAll($fields, $this->_targetConditions($conditions));
+    }
+
+/**
+ * The association's conditions and the given ones, for the target table.
+ *
+ * They were passed as the SQL string of a query's WHERE, without its
+ * parameters, to Table::updateAll() and deleteAll(), which take an array
+ * (TypeError); without conditions where(null) failed first.
+ *
+ * @param mixed $conditions Conditions, as Query::where() takes them
+ * @return array Conditions joined by AND ([] when there are none)
+ */
+    protected function _targetConditions($conditions): array {
+        $all = [];
+        foreach ([$this->conditions(), $conditions] as $part) {
+            if ($part === null || $part === [] || $part === '') {
+                continue;
+            }
+            $all[] = is_array($part) ? $part : [$part];
+        }
+        return $all;
     }
 
 /**
@@ -653,12 +669,7 @@ class Association extends NataObject {
  * @see \Nata\ORM\Table::deleteAll()
  */
     public function deleteAll($conditions) {
-        $target = $this->target();
-        $expression = $target->query()
-            ->where($this->conditions())
-            ->andWhere($conditions)
-            ->clause('where');
-        return $target->deleteAll($expression);
+        return $this->target()->deleteAll($this->_targetConditions($conditions));
     }
 
 /**
@@ -979,10 +990,21 @@ class Association extends NataObject {
  * @return array Many data
  */
     protected function _singleToMany($data) {
-        if (!$this->_single) {
-            $this->_saveStrategy = false;
-        }
         return [$data];
+    }
+
+/**
+ * Whether the save strategy (replace, compare) applies to this save. A single
+ * record given to a to-many association adds or updates that record only.
+ *
+ * It used to set the strategy to false on the association, which is shared:
+ * every later save of a list (the whole request) kept the removed children.
+ *
+ * @param bool $isSingle Whether a single record was given
+ * @return bool
+ */
+    protected function _appliesSaveStrategy(bool $isSingle): bool {
+        return !$isSingle || $this->_single;
     }
 
 /**
@@ -1237,6 +1259,35 @@ class Association extends NataObject {
             return false;
         }
         return !$query->offset();
+    }
+
+/**
+ * Select the foreign key in a batched target query: the children are grouped
+ * by it, and a contain builder that selected other fields (Comments.id,
+ * Comments.body) left it null, so every parent got no children.
+ *
+ * @param \Nata\ORM\Query $query Target query after the contain builder
+ * @return void
+ */
+    protected function _selectBatchForeignKey(Query $query) {
+        $select = (array)$query->select();
+        if ($select === []) {
+            return;
+        }
+
+        $alias = $this->_associationAlias();
+        $field = $this->_associationAliasField($this->foreignKey());
+        foreach ($select as $part) {
+            if (!is_string($part)) {
+                continue;
+            }
+            $part = trim($part);
+            if ($part === '*' || $part === $alias . '.*' || $part === $field || stripos($part, $field . ' ') === 0) {
+                return;
+            }
+        }
+
+        $query->addSelect($field);
     }
 
 /**

@@ -148,7 +148,10 @@ class BelongsTo extends Association {
     }
 
 /**
- * Remove set foreign key after saving.
+ * After saving: the foreign key set by beforeSave() stays on the entity.
+ *
+ * It was unset, so the saved entity had no foreign key and the listeners of
+ * Model.afterSave (CounterCache) saw it as null and counted nothing.
  *
  * @param \Nata\ORM\Entity $sourceEntity Source entity
  * @param \Nata\ORM\Entity|array $targetEntity Related data
@@ -156,7 +159,6 @@ class BelongsTo extends Association {
  * @return \Nata\ORM\Entity Target entity
  */
     public function afterSave(Entity $sourceEntity, $targetEntity, $options) {
-        $sourceEntity->unsetProperty($this->foreignKey());
         return $targetEntity;
     }
 

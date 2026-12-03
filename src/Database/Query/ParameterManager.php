@@ -105,7 +105,9 @@ class ParameterManager {
         }
 
         $params = [];
-        foreach ($this->_paramsMap[$clause] as $key) {
+        $keys = $this->_paramsMap[$clause];
+        sort($keys);
+        foreach ($keys as $key) {
             $params[] = $this->_params[$key];
         }
 
@@ -256,6 +258,10 @@ class ParameterManager {
         if ($this->_prepared === null) {
             $this->_prepared = $this->_namedParams;
             foreach ($this->_paramsMap as $keys) {
+                // In the order of the placeholders: a position reserved by where('x = ?')
+                // joins the map only when it is filled, after the parameters of the
+                // conditions added after it ([1, 'b'] instead of ['b', 1])
+                sort($keys);
                 foreach ($keys as $key) {
                     $this->_prepared[] = $this->_params[$key];
                 }

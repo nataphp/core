@@ -624,6 +624,25 @@ class Query {
     }
 
 /**
+ * Whether the query is SELECT DISTINCT.
+ *
+ * @return bool
+ */
+    public function isDistinct(): bool {
+        return (bool)$this->_dbalGetPrivate($this->_loadBuilder(), 'distinct');
+    }
+
+/**
+ * Whether the query returns groups rather than rows (GROUP BY, HAVING or
+ * DISTINCT): counting it needs a subquery.
+ *
+ * @return bool
+ */
+    public function isAggregated(): bool {
+        return !empty($this->clause('groupBy')) || $this->clause('having') !== '' || $this->isDistinct();
+    }
+
+/**
  * Additional SELECT parameter for Query Builder.
  *
  * @param array|string $fields SELECT fields

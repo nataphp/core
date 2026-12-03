@@ -27,6 +27,21 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   true after a login whose stored hash uses an older algorithm or cost (the
   `Php` hasher now also compares `hashOptions`). Saving the new hash is up to
   the app: `$this->Auth->authenticationProvider()->needsPasswordRehash()`.
+- `Query::count()` with GROUP BY, HAVING or DISTINCT returned the size of the
+  first group; it counts the rows (the Paginator's totals were wrong).
+- `Table::get()` with a cache and no `key` cached by the primary key only, so a
+  `get()` with other `conditions`, `contain` or `finder` (an account scope)
+  read the row cached without them. The key now includes them; with a closure
+  in the options give the `key`.
+- A hasMany or hasOne `contain` whose builder selected fields without the
+  foreign key loaded no children. The foreign key is selected.
+- `Association::deleteAll()` and `updateAll()` gave a TypeError.
+- A `?` reserved by `where('x = ?')` and filled later by `addParams()` was
+  sent after the parameters of the conditions added in between.
+- Saving with a nested belongsTo removed the foreign key from the saved
+  entity, so CounterCache did not count it.
+- Saving a single record to a hasMany or belongsToMany turned off the
+  association's save strategy for the rest of the request.
 
 ## 1.5.0 (2026-12-05)
 
