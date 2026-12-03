@@ -9,6 +9,8 @@
 
 namespace Nata\Cache;
 
+use RuntimeException;
+
 /**
  * Sliding-window rate limiter backed by the cache.
  *
@@ -79,7 +81,9 @@ class RateLimiter {
         }
 
         $hits[] = $now;
-        Cache::write($this->_key($bucket), $hits, $this->_cacheConfig);
+        if (!Cache::write($this->_key($bucket), $hits, $this->_cacheConfig)) {
+            throw new RuntimeException(sprintf('Rate limiter could not store the hit in the "%s" cache.', $this->_cacheConfig));
+        }
 
         return true;
     }
@@ -116,6 +120,12 @@ class RateLimiter {
  * @return int[] Timestamps.
  */
     protected function _hits(string $bucket, int $now, int $windowSeconds): array {
+        // Without the cache every bucket read as empty and every hit was allowed,
+        // silently: an unconfigured or unreachable cache is an error, not "no limit"
+        if (Cache::settings($this->_cacheConfig) === null) {
+            throw new RuntimeException(sprintf('Rate limiter cache "%s" is not configured or cannot be used.', $this->_cacheConfig));
+        }
+
         $hits = Cache::read($this->_key($bucket), $this->_cacheConfig);
         if (!is_array($hits)) {
             return [];

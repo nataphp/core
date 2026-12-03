@@ -3,6 +3,31 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Breaking
+
+- **Form login matches the username OR the email.** The `fields.username` list
+  was joined by AND, so a login only worked with a value that was both. With
+  none of those fields in the table no user is found (it was the first user).
+- **`RateLimiter` throws a `RuntimeException` when its cache is not configured,
+  cannot be used or does not store the hit.** It used to allow every hit.
+
+### Security
+
+- The session cookie is `SameSite=Lax` unless `session.cookie_samesite` is set
+  (in php.ini or in `Session.ini`).
+
+### Fixes
+
+- A session `timeout` given as a string (`'2 hours'`, also `'30'`) was 0
+  seconds. Numbers and numeric strings are minutes; other strings are relative
+  times; an invalid one throws.
+- `needsPasswordRehash()` of the authenticate objects was always false. It is
+  true after a login whose stored hash uses an older algorithm or cost (the
+  `Php` hasher now also compares `hashOptions`). Saving the new hash is up to
+  the app: `$this->Auth->authenticationProvider()->needsPasswordRehash()`.
+
 ## 1.5.0 (2026-12-05)
 
 ### Features

@@ -142,4 +142,24 @@ class RateLimiterTest extends TestCase {
         $this->assertFalse($this->_limiter->hit('login maria@exemplo.pt 2001:db8::1/ç', 1, 60));
     }
 
+/**
+ * Without its cache the limiter does not let everything through (v1.4.0: every
+ * hit was allowed, silently).
+ *
+ * @return void
+ */
+    public function testUnconfiguredCacheIsAnError(): void {
+        $limiter = new RateLimiter('rate_limit_not_configured', fn () => $this->_now);
+
+        try {
+            $limiter->hit('ip_1', 1, 60);
+            $this->fail('hit() allowed a request without a cache');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('rate_limit_not_configured', $e->getMessage());
+        }
+
+        $this->expectException(\RuntimeException::class);
+        $limiter->remaining('ip_1', 1, 60);
+    }
+
 }

@@ -133,6 +133,11 @@ class Session {
             $sessionConfig['ini']['session.cookie_httponly'] = 1;
         }
 
+        // Without SameSite the session cookie went with cross-site POSTs (CSRF)
+        if (!isset($sessionConfig['ini']['session.cookie_samesite']) && !ini_get('session.cookie_samesite')) {
+            $sessionConfig['ini']['session.cookie_samesite'] = 'Lax';
+        }
+
         return new static($sessionConfig);
     }
 
@@ -265,10 +270,19 @@ class Session {
  * @return int Timeout in seconds
  */
     protected function _getTimeoutInSeconds($timeout) {
-        if (is_string($timeout)) {
-            return (new Time())->inSeconds($timeout);
+        if (is_numeric($timeout)) {
+            return (int)(60 * $timeout);
         }
-        return 60 * $timeout;
+
+        // inSeconds() takes no argument: (new Time())->inSeconds('2 hours') was the
+        // distance from now to now, 0 seconds (a session cookie and no GC lifetime)
+        $now = time();
+        $time = strtotime((string)$timeout, $now);
+        if ($time === false) {
+            throw new InvalidArgumentException(sprintf('Invalid session timeout "%s".', $timeout));
+        }
+
+        return max(0, $time - $now);
     }
 
 /**
@@ -664,15 +678,14 @@ class Session {
 
         $this->start();
         $params = session_get_cookie_params();
-        setcookie(
-            session_name(),
-            '',
-            time() - 42000,
-            $params['path'],
-            $params['domain'],
-            $params['secure'],
-            $params['httponly']
-        );
+        setcookie(session_name(), '', [
+            'expires' => time() - 42000,
+            'path' => $params['path'],
+            'domain' => $params['domain'],
+            'secure' => $params['secure'],
+            'httponly' => $params['httponly'],
+            'samesite' => $params['samesite'] ?? '',
+        ]);
 
         if (session_id()) {
             session_regenerate_id(true);

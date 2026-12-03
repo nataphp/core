@@ -94,7 +94,11 @@ abstract class Base extends NataObject {
         $result = $this->_query($username);
 
         $passwordHasher = $this->passwordHasher();
-        if ($result && $passwordHasher->check($password, $result->get($passwordFieldName))) {
+        $this->_needsPasswordRehash = false;
+        $hash = $result ? $result->get($passwordFieldName) : null;
+        if ($result && is_string($hash) && $passwordHasher->check((string)$password, $hash)) {
+            // Never set before: needsPasswordRehash() was always false
+            $this->_needsPasswordRehash = $passwordHasher->needsRehash($hash);
             $result->unsetProperty($passwordFieldName);
             $data = $result->toArray();
             $data['model'] = $this->_config['userModel'];
@@ -114,12 +118,21 @@ abstract class Base extends NataObject {
         $conditions = [];
         $table = $this->_getTable();
 
-        $fields = (array)$this->_config['fields']['username'];
-        foreach ($fields as $field) {
+        // Any of the username fields (username OR email): joined by AND, the user
+        // had to type a value that was both their username and their email
+        $fields = [];
+        foreach ((array)$this->_config['fields']['username'] as $field) {
             if ($table->hasField($field)) {
-                $conditions[$field] = $username;
+                $fields[$field] = $username;
             }
         }
+
+        // No field to match: without conditions the query returned the first user
+        if (empty($fields)) {
+            return null;
+        }
+
+        $conditions[] = count($fields) === 1 ? $fields : ['OR' => $fields];
 
         if (!empty($this->_config['scope'])) {
             $conditions = array_merge(
