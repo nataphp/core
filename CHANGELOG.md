@@ -52,6 +52,16 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   `..` wrote and read outside the store, and `read()`, `info()`, `exists()` and
   `get()` took any full path of the server (on Windows, any key with `:/`).
   A full path is accepted only inside the root, as `put()` returns it.
+- **The JsonWebToken service refuses to sign without a secret.** With no
+  `secret` (the default), tokens were signed with an empty key and anyone
+  could forge one. A secret of at least 32 bytes is now required. `valid()`
+  also checks the expiration (a token expired a year ago was valid; a token
+  without `exp` is valid only with no `expirationTime`), compares the
+  signature with `hash_equals()`, uses the configured algorithm instead of the
+  one the token names, and checks the audience, which was never written when
+  an issuer was configured. `refresh()` works (it called a method that does
+  not exist) and the service has `decodePayload()`, which the component
+  called.
 
 ### Fixes
 
@@ -78,6 +88,15 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   configurations with the same number shared the connection opened first.
   The name now comes from the settings. `ConnectionManager::config()` drops the
   open connection of a name whose settings change.
+- **The Redis cache engine has a prefix of its own and falls back when the
+  server is down.** Its default prefix was null, so `Cache::clear()` deleted
+  every key of the Redis database (other apps', sessions); it now uses the
+  automatic prefix of the other engines (existing entries are missed once) and
+  clears with SCAN only its own keys. A connection error was caught as a class
+  that does not exist, so a server down threw instead of falling back to the
+  next engine. A missing key reads as null, so `Cache::remember()` computes it
+  (it returned false). `delete()` uses `del()`, as phpredis 6 removed
+  `delete()` and `getKeys()`.
 
 ## 1.3.0 (2026-12-03)
 

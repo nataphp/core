@@ -84,7 +84,7 @@ class JsonWebToken extends Component {
  * @param integer|string $timeout Time out for when the data being writen should be deleted
  * @return boolean Success
  */
-    public function refresh(string $token): string {
+    public function refresh(string $token): ?string {
         return $this->_loadService()->refresh($token);
     }
 

@@ -147,58 +147,120 @@ class JsonWebToken extends Service {
     }
 
 /**
- * Check if given token is valid.
+ * Check if given token is valid: signed with the secret and the configured
+ * algorithm, from the configured issuer and audience, and not expired.
+ *
+ * An expired token is not valid (it was, if its signature matched). A token
+ * without `exp` is valid only when no `expirationTime` is configured.
  *
  * @param string $token Token
  * @return bool True if valid, false otherwise
  */
     public function valid($token) {
-        [$header, $payload, $signature] = splitter($token, '.', 3);
-        return $this->_generateSignature($header, $payload) === $signature && $this->_checkIssuer($token);
+        if (!$this->_authentic($token)) {
+            return false;
+        }
+
+        $payload = $this->decodePayload($token);
+        if (!isset($payload['exp'])) {
+            return !$this->config('expirationTime');
+        }
+
+        return !$this->_isPast($payload['exp']);
     }
 
 /**
- * Refresh/renew token.
+ * Refresh/renew token: the same payload with a new issue and expiration time.
  * Only possible if has not expired yet.
  *
  * @param string $token Token
- * @return string Refreshed token
+ * @return string|null Refreshed token, or null if the token is not valid
  */
     public function refresh($token) {
-        if (!$this->valid($token) || $this->expired($token)) {
+        if (!$this->valid($token)) {
             return null;
         }
 
-        [$h, $payload, $s] = splitter($token, '.', 3);
-        $payload = $this->_decode($payload);
-        return $this->get($payload);
+        $payload = $this->decodePayload($token);
+        unset($payload['iat'], $payload['exp']);
+
+        return $this->payload($payload)->generate();
     }
 
 /**
  * Check if given token needs renewal/refresh
- * because it's valid, but has expired.
+ * because it's authentic, but has expired.
  *
  * @param string $token Token
  * @return bool True if needs renewal, false otherwise
  */
     public function needsRenewal($token) {
-        return $this->valid($token) && $this->expired($token);
+        return $this->_authentic($token) && $this->expired($token);
     }
 
 /**
  * Check if given token has expired.
  *
  * @param string $token Token
- * @return bool True if expired, false otherwise
+ * @return bool True if expired, false otherwise (also when not authentic)
  */
     public function expired($token) {
-        if (!$this->valid($token)) {
+        if (!$this->_authentic($token)) {
             return false;
         }
 
-        [$h, $payload, $s] = splitter($token, '.', 3);
-        $payload = $this->_decode($payload);
-        return (new Time($payload['exp']))->isPast();
+        $payload = $this->decodePayload($token);
+        return isset($payload['exp']) && $this->_isPast($payload['exp']);
+    }
+
+/**
+ * Payload of a token, without checking it (use valid() first).
+ *
+ * @param string $token Token
+ * @return array Payload ([] if it cannot be decoded)
+ */
+    public function decodePayload(string $token): array {
+        return $this->_decodePayload($token);
+    }
+
+/**
+ * Whether the token is signed with the secret and the configured algorithm, and
+ * comes from the configured issuer and audience. Expiration is not checked.
+ *
+ * @param mixed $token Token
+ * @return bool
+ */
+    protected function _authentic($token): bool {
+        if (!is_string($token) || substr_count($token, '.') !== 2) {
+            return false;
+        }
+        [$header, $payload, $signature] = explode('.', $token);
+
+        // The algorithm is the configured one, not the one the token names
+        $decodedHeader = $this->_decode($header);
+        if (!is_array($decodedHeader) || strtoupper((string)($decodedHeader['alg'] ?? '')) !== strtoupper((string)$this->config('algo'))) {
+            return false;
+        }
+
+        $expected = $this->_generateSignature($header, $payload);
+        if (!is_string($expected) || !hash_equals($expected, $signature)) {
+            return false;
+        }
+
+        return $this->_checkIssuer($token) && $this->_checkAudience($token);
+    }
+
+/**
+ * Whether a timestamp (or date) is in the past.
+ *
+ * @param mixed $time Timestamp or date
+ * @return bool
+ */
+    protected function _isPast($time): bool {
+        if (is_numeric($time)) {
+            return (int)$time <= time();
+        }
+        return (new Time($time))->isPast();
     }
 
 /**
@@ -256,8 +318,8 @@ class JsonWebToken extends Service {
             $payload['exp'] = $expirationTime;
         }
 
-        // Audience by...
-        if (!isset($payload['iss']) && $audience = $this->config('audience')) {
+        // Audience by... (tested 'iss': with an issuer, the audience was never written)
+        if (!isset($payload['aud']) && $audience = $this->config('audience')) {
             $payload['aud'] = $audience;
         }
 
@@ -274,7 +336,29 @@ class JsonWebToken extends Service {
  */
     protected function _decodePayload(string $token) {
         [$h, $payload, $s] = splitter($token, '.', 3);
-        return $this->_decode($payload);
+        $payload = is_string($payload) ? $this->_decode($payload) : null;
+        return is_array($payload) ? $payload : [];
+    }
+
+/**
+ * Check the audience: with one configured, the token's `aud` must be it (or,
+ * when `aud` is a list, include it).
+ *
+ * @param string $token Token
+ * @return bool
+ */
+    protected function _checkAudience($token) {
+        $audience = $this->config('audience');
+        if (!$audience) {
+            return true;
+        }
+
+        $tokenAudience = $this->_decodePayload($token)['aud'] ?? null;
+        if (is_array($tokenAudience)) {
+            return in_array($audience, $tokenAudience, true);
+        }
+
+        return $tokenAudience === $audience;
     }
 
 /**
@@ -320,7 +404,13 @@ class JsonWebToken extends Service {
             $payload = $this->_encode($payload);
         }
 
-        $signature = hash_hmac($algo, $header . '.' . $payload, $this->config('secret'), true);
+        // Without a secret, hash_hmac() signs with an empty key and anyone can forge a token
+        $secret = (string)$this->config('secret');
+        if (strlen($secret) < 32) {
+            throw new Exception('JWT secret must be set, with at least 32 bytes (config "secret").');
+        }
+
+        $signature = hash_hmac($algo, $header . '.' . $payload, $secret, true);
 
         return base64url_encode($signature);
     }
@@ -370,7 +460,7 @@ class JsonWebToken extends Service {
  * @return array Decoded data
  */
     protected function _decode($data) {
-        return json_decode(base64url_decode($data), true);
+        return json_decode((string)base64url_decode((string)$data), true);
     }
 
 }

@@ -30,7 +30,7 @@ class Redis extends Engine {
 /**
  * Redis wrapper.
  *
- * @var Redis
+ * @var \Redis
  */
     protected $_Redis = null;
 
@@ -60,6 +60,12 @@ class Redis extends Engine {
             return false;
         }
 
+        // A prefix of its own, like the other engines: without one, clear() deleted
+        // every key of the Redis database (other apps', sessions)
+        if (!isset($settings['prefix'])) {
+            $settings['prefix'] = $this->_getAutoPrefix();
+        }
+
         parent::init(array_merge(array(
             'engine' => 'Redis',
             'prefix' => null,
@@ -87,7 +93,9 @@ class Redis extends Engine {
             } else {
                 $return = $this->_Redis->pconnect($this->_settings['server'], $this->_settings['port'], $this->_settings['timeout']);
             }
-        } catch (RedisException $e) {
+        } catch (\RedisException $e) {
+            // The global class: "RedisException" resolved to Nata\Cache\Engine\RedisException,
+            // so a server down threw instead of falling back to the next engine
             return false;
         }
         return $return;
@@ -130,10 +138,15 @@ class Redis extends Engine {
  */
     public function read($key) {
         $value = $this->_Redis->get($key);
-        if (ctype_digit($value)) {
-            $value = (int)$value;
+        // A missing key is null, as in the other engines: Cache::remember() tests for
+        // null, and with false it never called its callable
+        if ($value === false || $value === null) {
+            return null;
         }
-        if ($value !== false && is_string($value)) {
+        if (is_string($value) && ctype_digit($value)) {
+            return (int)$value;
+        }
+        if (is_string($value)) {
             $value = unserialize($value);
         }
         return $value;
@@ -180,7 +193,8 @@ class Redis extends Engine {
  * @return boolean True if the value was successfully deleted, false if it didn't exist or couldn't be removed
  */
     public function delete($key) {
-        return $this->_Redis->delete($key) > 0;
+        // del(): delete() is an alias that phpredis 6 removed
+        return $this->_Redis->del($key) > 0;
     }
 
 /**
@@ -193,8 +207,20 @@ class Redis extends Engine {
         if ($check) {
             return true;
         }
-        $keys = $this->_Redis->getKeys($this->_settings['prefix'] . '*');
-        $this->_Redis->del($keys);
+        // Never the whole database: only the keys of this configuration's prefix
+        $prefix = (string)$this->_settings['prefix'];
+        if ($prefix === '') {
+            return false;
+        }
+
+        // SCAN, not KEYS (which blocks the server, and getKeys() is gone in phpredis 6)
+        $iterator = null;
+        do {
+            $keys = $this->_Redis->scan($iterator, $prefix . '*', 1000);
+            if (!empty($keys)) {
+                $this->_Redis->del($keys);
+            }
+        } while ($iterator > 0);
 
         return true;
     }
