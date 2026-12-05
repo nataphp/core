@@ -131,6 +131,31 @@ class ComposerPlugins {
             return $cached['plugins'];
         }
 
+        $result = static::descriptors($vendorDir);
+        Cache::write(static::CACHE_KEY, ['mtime' => $mtime, 'plugins' => $result], static::CACHE_CONFIG);
+
+        return $result;
+    }
+
+/**
+ * Parse the plugin descriptors from installed.json, without the cache.
+ *
+ * Needs no application, only the DS constant and the autoloader, so Composer
+ * scripts can use it (PluginAssets).
+ *
+ * Each descriptor: [name, path, package, bootstrap, routes, public]
+ *
+ * @param string $vendorDir Vendor dir.
+ * @return array<int, array>
+ */
+    public static function descriptors(string $vendorDir): array {
+        $composerDir = static::_vendorDir($vendorDir) . 'composer' . DS;
+        $installedJsonPath = $composerDir . 'installed.json';
+
+        if (!is_file($installedJsonPath)) {
+            return [];
+        }
+
         $packages = static::_parseInstalledJson($installedJsonPath);
         $plugins = [];
 
@@ -170,10 +195,7 @@ class ComposerPlugins {
             ];
         }
 
-        $result = array_values($plugins);
-        Cache::write(static::CACHE_KEY, ['mtime' => $mtime, 'plugins' => $result], static::CACHE_CONFIG);
-
-        return $result;
+        return array_values($plugins);
     }
 
 /**

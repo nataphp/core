@@ -3,6 +3,23 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 1.5.0 (2026-12-05)
+
+### Features
+
+- **The public files of plugins installed with Composer are copied at install
+  time.** The new Composer script `scripts/sync-plugin-assets.php` (in the app's
+  `post-install-cmd` and `post-update-cmd`, after `sync-nata-assets.php`)
+  copies the `public/` folder of every installed `nataphp-plugin` with
+  `"extra.nataphp.public": true` to `public/plugin/<plugin-name>/`, whether the
+  app loads the plugin or not. It does not boot the app, so it needs no `.env`,
+  database or cache and also runs on a build server. Until now an external
+  prefix needed `plugin assets <Plugin>` by hand, or an app command that
+  depended on the app's configuration.
+- `ComposerPlugins::descriptors($vendorDir)` reads the plugin descriptors from
+  `installed.json` without the cache; `getPlugins()` caches its result.
+  `Nata\Core\PluginAssets::sync($projectRoot)` does the copy.
+
 ## 1.4.0 (2026-12-03)
 
 ### Breaking

@@ -5,7 +5,7 @@
             "type": "nataphp-plugin",
             "install-path": "../acme/site",
             "autoload": { "psr-4": { "Site\\": "src/" } },
-            "extra": { "nataphp": { "name": "Site", "bootstrap": false, "routes": false } }
+            "extra": { "nataphp": { "name": "Site", "bootstrap": false, "routes": false, "public": true } }
         },
         {
             "name": "acme/other-plugin",

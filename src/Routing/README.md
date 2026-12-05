@@ -205,7 +205,16 @@ Router::scope((string)Configure::read('Site.host'), ['plugin' => 'Site'], functi
 - **Controllers** are the package's (`Site\Controller\Pages`): the route sets `plugin`, not `prefix`. `['prefix' => 'Site']` would look for `App\Controller\Site\Pages`.
 - **Other hosts** don't answer these paths, and `Router::url(['plugin' => 'Site', 'controller' => 'pages', 'action' => 'home'])` gives `/` on the area's host.
 - **Templates** come from the package's `templates/`; the app overrides any of them in `templates/plugin/Site/{channel}/{folder}/` without touching the package.
-- **Public files** are copied to `public/plugin/site/` by `php bin/nata.php plugin assets Site -c vendor/acme/site` (run it after `composer install`/`update`). Don't load the plugin with `'public' => true`: `Plugin::load()` would copy them on every request.
+- **Public files** (`"public": true` in the package) are copied to `public/plugin/site/` when the package is installed or updated, by the Composer script `scripts/sync-plugin-assets.php` in the app's `composer.json`:
+
+  ```json
+  "scripts": {
+      "post-install-cmd": ["@php vendor/nataphp/core/scripts/sync-nata-assets.php", "@php vendor/nataphp/core/scripts/sync-plugin-assets.php"],
+      "post-update-cmd": ["@php vendor/nataphp/core/scripts/sync-nata-assets.php", "@php vendor/nataphp/core/scripts/sync-plugin-assets.php"]
+  }
+  ```
+
+  It does the same for every plugin installed with Composer that declares `"public": true`, loaded or not, without booting the app (no `.env`, database or cache: it also runs on a build server). By hand: `php bin/nata.php plugin assets Site -c vendor/acme/site`. Don't load the plugin with `'public' => true`: `Plugin::load()` would copy them on every request.
 - **Controller names:** when the package has no controller of the routed name, the dispatcher falls back to the app's controller of that name. Connect only the routes of controllers the package has.
 
 ### Choosing which discovered plugins load
