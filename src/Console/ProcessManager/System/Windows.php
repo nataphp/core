@@ -31,7 +31,9 @@ class Windows extends System {
  * @return Process
  */
     public function get(int $pid): ?Process {
-        return $this->find($pid)->first();
+        return $this->find((string)$pid)->filter(function ($process) use ($pid) {
+            return $process->getId() === $pid;
+        })->first();
     }
 
 /**
@@ -54,13 +56,18 @@ class Windows extends System {
         $found = [];
         foreach ((array)$keywords as $keyword) {
             foreach ($runningProcesses as $process) {
-                if (is_numeric($keyword) && ($process->getId() != $keyword && $process->getPpid() != $keyword)) {
-                    continue;
-                } elseif (!str_contains($process->getCommand(), $keyword)) {
-                    continue;
+                // A number is a PID or PPID (it used to go on to the command
+                // check too, so a PID was never found); anything else is
+                // part of the command
+                if (is_numeric($keyword)) {
+                    $matches = $process->getId() == $keyword || $process->getPpid() == $keyword;
+                } else {
+                    $matches = stripos($process->getCommand(), (string)$keyword) !== false;
                 }
 
-                $found[] = $process;
+                if ($matches) {
+                    $found[] = $process;
+                }
             }
         }
 
@@ -73,7 +80,7 @@ class Windows extends System {
  * @param int|Process
  * @return bool
  */
-    public function isRunning($process): bool {
+    public function isRunning(int|Process $process): bool {
         if ($process instanceof Process) {
             $process = $process->getId();
         }
@@ -82,34 +89,90 @@ class Windows extends System {
             return false;
         }
 
-        return $this->get($process) instanceof Process;
+        // tasklist is quick; its CSV has the PID quoted in the second column
+        exec(sprintf('tasklist /FI "PID eq %d" /FO CSV /NH', $process), $output);
+
+        return str_contains(implode("\n", $output), sprintf(',"%d",', $process));
     }
 
 /**
- * List processes.
+ * Kill given process instance or PID.
  *
- * @return array
+ * @param int|Process $process Process
+ * @return bool
  */
-    public function getId(): ?int {
-        return null;
+    public function kill(int|Process $process): bool {
+        if ($process instanceof Process) {
+            $process = $process->getId();
+        }
+
+        if (!($process > 0)) {
+            return false;
+        }
+
+        exec(sprintf('taskkill /PID %d /F 2>NUL', $process), $output, $code);
+
+        return $code === 0;
     }
 
 /**
- * List processes.
+ * Running processes.
  *
- * @return array
- */
-    public function kill($process): bool {
-        return false;
-    }
-
-/**
- * List processes.
+ * wmic, the only source before, is not in recent Windows (11 24H2 and
+ * later): the list was always empty, so the cron lock never saw a running
+ * job. The processes come from CIM (PowerShell), and from wmic if there is
+ * no PowerShell.
  *
  * @return Collection
  */
     protected function _getProcesses(): Collection {
-        exec('wmic process get commandline,creationdate,processid,parentprocessid,workingsetsize /format:csv', $output);
+        $processes = $this->_getCimProcesses();
+        if ($processes === null) {
+            $processes = $this->_getWmicProcesses();
+        }
+
+        return new Collection($processes);
+    }
+
+/**
+ * Processes from Get-CimInstance Win32_Process.
+ *
+ * @return array|null Processes, or null when PowerShell gave nothing
+ */
+    protected function _getCimProcesses(): ?array {
+        $script = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,CommandLine,"
+            . "@{n='Start';e={if(\$_.CreationDate){\$_.CreationDate.ToString('yyyy-MM-dd HH:mm:ss')}}} | ConvertTo-Json -Compress";
+        exec('powershell -NoProfile -NonInteractive -Command "' . $script . '" 2>NUL', $output, $code);
+
+        $rows = $code === 0 ? json_decode(implode('', $output), true) : null;
+        if (!is_array($rows)) {
+            return null;
+        }
+        if (isset($rows['ProcessId'])) {
+            $rows = [$rows];
+        }
+
+        $processes = [];
+        foreach ($rows as $row) {
+            $processes[] = new Process([
+                'command' => (string)($row['CommandLine'] ?? ''),
+                'pid' => (int)$row['ProcessId'],
+                'ppid' => (int)$row['ParentProcessId'],
+                'memory' => $row['WorkingSetSize'] ?? null,
+                'startTime' => !empty($row['Start']) ? new Time($row['Start']) : null
+            ]);
+        }
+
+        return $processes;
+    }
+
+/**
+ * Processes from wmic (older Windows).
+ *
+ * @return array Processes
+ */
+    protected function _getWmicProcesses(): array {
+        exec('wmic process get commandline,creationdate,processid,parentprocessid,workingsetsize /format:csv 2>NUL', $output);
 
         $processes = [];
         foreach ($output as $line) {
@@ -119,28 +182,26 @@ class Windows extends System {
                 continue;
             }
 
-            // Extract the process information
-            [$_node, $_cmd, $_creationDate, $_pid, $_parentId, $_memory] = explode(',', $line);
-
+            // Node,CommandLine,CreationDate,ProcessId,ParentProcessId,WorkingSetSize:
+            // the command may have commas, so the columns are read from the end
             $columns = array_reverse(explode(',', $line));
             $memory = array_shift($columns);
             $parentId = array_shift($columns);
             $pid = array_shift($columns);
             $creationDate = array_shift($columns);
-            $node = array_pop($columns);
+            array_pop($columns);
             $cmd = implode(',', array_reverse($columns));
 
             $processes[] = new Process([
                 'command' => $cmd,
-                'pid' => $pid,
-                'ppid' => $parentId,
+                'pid' => (int)$pid,
+                'ppid' => (int)$parentId,
                 'memory' => $memory,
                 'startTime' => $this->_parseStartTime($creationDate)
             ]);
-
         }
 
-        return new Collection($processes);
+        return $processes;
     }
 
 /**
@@ -166,7 +227,7 @@ class Windows extends System {
 
         // Construct a DateTime object
         $date = DateTime::createFromFormat('YmdHis.uO', $year . $month . $day . $hour . $minute . $second . '.' . $microsecond . $offset);
-        return new Time($date->format('Y-m-d H:i:s.uO'));
+        return $date ? new Time($date->format('Y-m-d H:i:s.uO')) : null;
     }
 
 }

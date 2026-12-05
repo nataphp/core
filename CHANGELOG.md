@@ -21,6 +21,16 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   on each language's value.
 - **Number without `decimals` refuses a fraction** ("Must be a whole
   number."): `3.7` was saved as `3`.
+- **The cron dispatcher passes the arguments as given.** Every argument went
+  through `Inflector::dasherize()` (`2026-12-03` arrived as `20261203`,
+  `ABC` as `a-b-c`, option values too); now only the job and the command are
+  normalised. A command with `_` (`send_emails`) is the method `sendEmails()`;
+  it was turned into `send.emails`, which no job has.
+- **`Service`'s daemon methods are `start()`, `stop()`, `status()` and
+  `isRunning()`** (they were `__start()`, `__stop()`...: the `service` console command
+  called `start()` and `stop()`, which did not exist). A subclass that overrode the
+  `__` names must rename them; the loop calls `_execute()`, which a daemon
+  service implements.
 
 ### Security
 
@@ -38,6 +48,20 @@ This file starts at 1.1.5; earlier versions are described by their commits.
 
 ### Fixes
 
+- `Cache::set()`'s temporary settings were never reset: the write operations
+  reset `'default'` instead of their config. They now last until the next
+  write, delete or clear of that config, as documented.
+- The File cache's `clear()` deleted nothing with `groups` (the files are in
+  the groups' folder).
+- `Local::delete()` was not implemented (always false), so
+  `FileStorage::delete()` did nothing and `FileStorage::move()` left the
+  original; `copy()` also kept the source open, which on Windows kept a moved
+  file on disk until the end of the request.
+- The cron lock did not work on Windows: processes were listed with `wmic`,
+  which recent Windows no longer has, and a PID was never found. They now
+  come from CIM (PowerShell), `isRunning()` uses `tasklist` and `kill()`
+  `taskkill`. `ProcessManager::isRunning()` was always a TypeError.
+- `Configure::load('app')` looked for `.app.php`.
 - `Message::to()`, `addTo()`, `cc()`, `bcc()`, `replyTo()` and their `add*`
   forms lost the name (`to('a@example.com', 'Ana')` sent only the address).
 - `AddressCollection`'s `strict` option was ignored, and `count()` of a

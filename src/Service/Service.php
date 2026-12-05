@@ -107,7 +107,7 @@ class Service extends NataObject implements Listener {
  * @param string $method Method name
  * @return void
  */
-    public function __start() {
+    public function start() {
         if (!env('CLI_MODE')) {
             throw new Exception('Daemon mode can only be run on the Console.');
         }
@@ -132,7 +132,7 @@ class Service extends NataObject implements Listener {
  *
  * @return bool True if started running, false otherwise
  */
-    public function __stop() {
+    public function stop() {
         $state = $this->_pidState();
         $pidFile = $this->_getPidFile();
         if ($state['pid']) {
@@ -151,7 +151,7 @@ class Service extends NataObject implements Listener {
  * @param string $method Method name
  * @return bool True if started running, false otherwise
  */
-    public function __status() {
+    public function status() {
         $state = $this->_pidState();
         return $state['pid'] > 0 ? $state : null;
     }
@@ -162,7 +162,7 @@ class Service extends NataObject implements Listener {
  * @param string $method Method name
  * @return bool True if started running, false otherwise
  */
-    public function __isRunning() {
+    public function isRunning() {
         return $this->_getPid() && $this->_processIsRunning($this->_getPid());
     }
 
@@ -172,7 +172,7 @@ class Service extends NataObject implements Listener {
  * @param string $method Method name
  * @return array True if started running, false otherwise
  */
-    protected function __getPid() {
+    protected function _getPid() {
         $state = $this->_pidState();
         return $state['pid'];
     }
@@ -183,7 +183,7 @@ class Service extends NataObject implements Listener {
  * @param string $method Method name
  * @return array True if started running, false otherwise
  */
-    protected function __pidState($pid = null) {
+    protected function _pidState($pid = null) {
         $stateFile = $this->_getPidFile();
         $state = ['pid' => null, 'time' => null];
         if ($stateFile->exists()) {
@@ -226,11 +226,11 @@ class Service extends NataObject implements Listener {
  * @param string $method Method name
  * @return File Daemon file with state
  */
-    protected function __getPidFile() {
+    protected function _getPidFile() {
         if ($this->_pidFile === null) {
             $this->_pidFile = new File(TMP . 'cache' . DS . sprintf(
                 '%s.pid',
-                Inflector::slug($this->config('registryAlias'))
+                Inflector::slug($this->config('registryAlias') ?: $this->_getServiceName())
             ));
         }
         return $this->_pidFile;
@@ -242,7 +242,7 @@ class Service extends NataObject implements Listener {
  * @param int $pid Process ID
  * @return bool True if running, false otherwise
  */
-    protected function __processIsRunning($pid) {
+    protected function _processIsRunning($pid) {
         if (getmypid() === $pid) {
             return true;
         }
@@ -269,8 +269,19 @@ class Service extends NataObject implements Listener {
  * @param int $pid Process ID
  * @return bool True if killed, false otherwise
  */
-    protected function __killProcess($pid) {
+    protected function _killProcess($pid) {
         return $this->_isWindows() ? exec("taskkill /F /PID $pid") : exec("kill -9 $pid");
+    }
+
+/**
+ * One run of the daemon's loop (see start()): a service run as a daemon
+ * implements it.
+ *
+ * @return void
+ * @throws \BadMethodCallException
+ */
+    protected function _execute() {
+        throw new \BadMethodCallException(sprintf('Service "%s" does not implement _execute(), the daemon loop.', get_class($this)));
     }
 
 /**

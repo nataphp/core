@@ -355,6 +355,9 @@ class FileStorage {
         }
 
         $contents = $file->read();
+        // Closed now: an open handle kept move()'s source on disk on Windows
+        // until the end of the request
+        $file->close();
         $putOptions = $options;
         $putOptions['mimeFallback'] = $options['mimeFallback'] ?? $file->mime();
         $putOptions['name'] = $options['name'] ?? $file->basename();

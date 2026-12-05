@@ -143,7 +143,24 @@ class Local extends Adapter {
  * @return bool
  */
     public function delete($file): bool {
-        return false;
+        // It always returned false: FileStorage::delete() did nothing and
+        // move() left the original behind
+        $path = $file instanceof \Nata\FilesystemManager\File ? $file->pwd() : (string)$file;
+
+        $fullPath = $this->_fullPathOf($path);
+        if ($fullPath === null) {
+            $this->_setError(sprintf("Invalid path '%s': outside the store.", $path));
+            return false;
+        }
+        if (!is_file($fullPath)) {
+            return false;
+        }
+        if (!@unlink($fullPath)) {
+            $this->_setError(sprintf("Error deleting file '%s'.", $fullPath));
+            return false;
+        }
+
+        return true;
     }
 
 /**

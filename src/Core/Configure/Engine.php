@@ -75,7 +75,9 @@ abstract class Engine {
         if (strpos($key, '..') !== false) {
             throw new Exception('Cannot load/dump configuration files with ../ in them.');
         }
-        $file = $this->_path . DS . '.' . $key;
+        // The path's own separator is dropped (App::path() ends with one); it
+        // was DS . '.' . $key, which looked for ".app.php"
+        $file = rtrim($this->_path, '/\\') . DS . $key;
         [$plugin, $key] = pluginSplit($key);
         if ($plugin) {
             $file = App::path('Config', $plugin) . DS . $key;

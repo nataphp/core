@@ -331,18 +331,15 @@ class Dispatcher {
  * @return array
  */
     protected static function _normalizeArguments(array $args) {
-        if (isset($args[1]) && strpos($args[1], '_') !== false) {
-            $args[1] = str_replace('_', '.', $args[1]);
-        }
-
-        foreach ($args as $key => $arg) {
-            if (strpos($arg, '--') === 0) {
-                continue;
-            } elseif (str_contains($arg, ' ')) {
-                $args[$key] = $arg;
+        // Only the job and the command are names: the arguments and option
+        // values go to the job as given (dasherize() made "2026-12-03"
+        // "20261203"). A command with "_" is a method name ("send_emails" is
+        // sendEmails()), not a dotted plugin name, which is the job's.
+        foreach ([0, 1] as $key) {
+            if (!isset($args[$key]) || strpos($args[$key], '--') === 0 || str_contains($args[$key], ' ')) {
                 continue;
             }
-            $args[$key] = Inflector::dasherize($arg);
+            $args[$key] = Inflector::dasherize($args[$key]);
         }
 
         return $args;

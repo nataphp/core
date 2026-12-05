@@ -70,7 +70,7 @@ class ProcessManager {
  * @param int $pid Process ID
  * @return Process
  */
-    public function get(int $pid): Process {
+    public function get(int $pid): ?Process {
         $system = $this->_loadSystem();
         return $system->get($pid);
     }
@@ -118,8 +118,8 @@ class ProcessManager {
  * @return bool
  */
     public function isRunning($process): bool {
-        $system = $this->_loadSystem();
-        return $system->find($process);
+        // find() gives a Collection: returned as bool, a TypeError
+        return $this->_loadSystem()->isRunning($process);
     }
 
 /**

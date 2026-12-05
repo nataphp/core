@@ -254,7 +254,16 @@ class File extends Engine {
             return false;
         }
 
-        $dir = dir($this->_settings['path']);
+        // With groups the files are in the groups' folder (see _setKey()),
+        // not in the path: reading the path found none to delete
+        $folder = $this->_settings['path'];
+        if (!empty($this->_groupPrefix)) {
+            $folder .= vsprintf($this->_groupPrefix, $this->groups());
+        }
+        if (!is_dir($folder)) {
+            return true;
+        }
+        $dir = dir($folder);
 
         if ($check) {
             $now = time();

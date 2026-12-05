@@ -65,11 +65,12 @@ class Cache {
     protected static $_config = [];
 
 /**
- * Whether to reset the settings with the next call to Cache::set();
+ * Configs with temporary settings (Cache::set()), reset with the next call
+ * to Cache::set(null, $config), done by every write operation.
  *
- * @var array
+ * @var array<string, bool>
  */
-    protected static $_reset = false;
+    protected static $_reset = [];
 
 /**
  * Engine instances keyed by configuration name.
@@ -275,7 +276,10 @@ class Cache {
  * @return array Array of settings.
  */
     public static function set($settings = [], $value = null, $config = 'default') {
-        if (is_array($settings) && $value !== null) {
+        // set($settings, $config) and set(null, $config): the config is the
+        // second argument (it was read only with an array, so the write
+        // operations' set(null, $config) reset 'default' instead)
+        if (!is_string($settings) && $value !== null) {
             $config = $value;
         }
 
@@ -284,13 +288,14 @@ class Cache {
         }
 
         if (!empty($settings)) {
-            static::$_reset = true;
+            static::$_reset[$config] = true;
         }
 
-        if (static::$_reset === true) {
+        // One flag per config: a write to another config does not end it
+        if (!empty(static::$_reset[$config])) {
 
             if (empty($settings)) {
-                static::$_reset = false;
+                unset(static::$_reset[$config]);
                 $settings = static::$_config[$config];
             } else {
 
