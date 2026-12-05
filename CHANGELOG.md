@@ -16,6 +16,25 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   has one, is still read afterwards and wins, so existing apps behave as
   before. Note that `APP_DEBUG=true` in a `.env` without a `local.inc.php`
   now turns debug on (it was ignored).
+- **New debug error page.** With `debug` on, the error page now shows the
+  exception and its causes; each frame of the stack with its code, the
+  function and its arguments (app frames first, framework and vendor
+  frames behind a switch); the SQL and parameters of a database error;
+  the request (headers, query, body, cookies, files), the route, the
+  session and the environment. A button copies everything as plain text.
+  The page uses the NataPHP colours, has light and dark modes, and loads
+  nothing from outside (it used Bootstrap and jQuery from a CDN). Values
+  whose name looks secret (passwords, tokens, keys, cookies, the
+  `Authorization` header...) are masked. Child templates keep the
+  `heading`, `error`, `solution` and `footer` blocks, and the production
+  pages, the app's own error templates and JSON errors do not change. The
+  data comes from the new `Nata\Error\DebugReport` class.
+
+### Fixes
+
+- The debug page for a missing template failed to render (it used
+  `print_r()`, which Smarty 5 does not allow), so the generic page was
+  shown in its place.
 
 ## 1.7.0 (2026-12-05)
 

@@ -12,7 +12,7 @@
 
     <h4>Example code</h4>
 
-<code><pre>
+<pre><code>
 
 /**
  * Action.
@@ -21,5 +21,5 @@
         // Action code here
     {rdelim}
 
-</pre></code>
+</code></pre>
 {/block}

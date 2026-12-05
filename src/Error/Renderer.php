@@ -294,11 +294,27 @@ class Renderer {
                 'line' => $exception->getLine(),
                 'error' => $exception,
                 'trace' => nl2br($exception->getTraceAsString()),
+                'debugReport' => $this->_debugReport($exception),
                 '_serialize' => ['name', 'url', 'message']
              ] + $viewVars;
         }
 
         return $viewVars;
+    }
+
+/**
+ * What the debug page shows (see DebugReport), or null if it could not be
+ * built: the error page is shown anyway.
+ *
+ * @param \Throwable $exception Exception
+ * @return array|null
+ */
+    protected function _debugReport($exception) {
+        try {
+            return (new DebugReport($exception, $this->_controller->request ?? null))->toArray();
+        } catch (Throwable $error) {
+            return null;
+        }
     }
 
 /**

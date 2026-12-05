@@ -1,16 +1,18 @@
 
 {block name='error'}
-    <p class="error">
-        <strong>Error: </strong>
-        {$message|nl2br}
-    </p>
-    {if $error->getConfig()}
+    {if empty($debugReport)}
         <p class="error">
-            <strong>Configuration: </strong>
-            {*<p><pre><code>{print_r($error->getConfig(), true)}</code></pre></p>*}
+            <strong>Error: </strong>
+            {$message|escape|nl2br}
         </p>
     {/if}
-    {if $trace}
+    {if $error->getConfig()}
+        <div class="error">
+            <strong>Configuration: </strong>
+            {call name=nataTable rows=$error->getConfig()}
+        </div>
+    {/if}
+    {if $trace && empty($debugReport)}
         <p class="error">
             <strong>Trace: </strong>
             <p><code>{$trace}</code></p>

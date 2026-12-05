@@ -12,7 +12,7 @@
 
     <h4>Example code</h4>
 
-<code><pre>&lt;?php
+<pre><code>&lt;?php
 
 namespace {$namespace};
 
@@ -26,5 +26,5 @@ class {$controller} extends App {ldelim}
     {rdelim}
 
 {rdelim}
-?&gt;</pre></code>
+?&gt;</code></pre>
 {/block}
