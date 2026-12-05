@@ -3,6 +3,33 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Security
+
+- **A controller name from the URL is a plain name.** With the app's
+  `/:controller/:action/*`, `/Site.Pages/home` reached the Site plugin's
+  `Pages` controller on any host (bypassing a host-mounted area), and a name
+  with a backslash was taken as a class name. A controller or prefix with
+  other characters than letters, digits and `_` is a missing controller.
+
+### Fixes
+
+- `Router::redirect('/old/*', 'https://...')` (a URL string, the documented
+  form) was a TypeError that broke the whole routes file.
+- A route with keys that start the same (`/p/:id/:idx`) wrote `:id` inside
+  `:idx` when building URLs (`/p/5/5x`).
+- A host scope with a port (`localhost:8765`, `site.local:8080/blog`) never
+  matched; the port is now dropped, like `Router::host()` does.
+- The Response an action returns (`return (new Response())->json(...)`) was
+  not the one sent: the application sent the original, empty one.
+- `Response::file()` with a Range header sent the whole file with a 206
+  (resumed downloads were corrupted); `bytes=-5` was a TypeError and a range
+  past the file a 206. Now the range is sent, a suffix works, an unsatisfiable
+  range is a 416, and an invalid or multiple range sends the whole file.
+- `Response::file()` and `compress()` raised PHP 8.2 deprecations when the
+  request had no User-Agent or Accept-Encoding.
+
 ## 1.6.0 (2026-12-05)
 
 ### Breaking

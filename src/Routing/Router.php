@@ -477,10 +477,6 @@ class Router {
             unset($options['routeClass']);
         }
 
-        if ($routeClass == 'Nata\Routing\Route\Redirect' && isset($defaults['redirect'])) {
-            $defaults = $defaults['redirect'];
-        }
-
         // Language is persistent by default for any route that has :language or a language default
         if (strpos($route, ':language') !== false || array_key_exists('language', $defaults)) {
             $options['persist'] = array_merge($options['persist'] ?? [], ['language']);
@@ -585,18 +581,20 @@ class Router {
 
         // Parse domain from path if present
         // Pattern 1: domain.com/path or subdomain.domain.com/path
-        if (preg_match('#^([a-z0-9*][-a-z0-9.]*\.[a-z0-9][-a-z0-9.]+)(/.*)$#i', $path, $matches)) {
+        // The port is matched and dropped: Router::host() (what [host] is checked
+        // against) has no port, so 'localhost:8765' never matched.
+        if (preg_match('#^([a-z0-9*][-a-z0-9.]*\.[a-z0-9][-a-z0-9.]+)(?::[0-9]+)?(/.*)$#i', $path, $matches)) {
             $scopeHost = $matches[1];
             $scopePath = rtrim($matches[2], '/');
         }
         // Pattern 2: domain.com or subdomain.domain.com (no trailing path)
-        elseif (preg_match('#^([a-z0-9*][-a-z0-9.]*\.[a-z0-9][-a-z0-9.]+)$#i', $path, $matches)) {
+        elseif (preg_match('#^([a-z0-9*][-a-z0-9.]*\.[a-z0-9][-a-z0-9.]+)(?::[0-9]+)?$#i', $path, $matches)) {
             $scopeHost = $matches[1];
             $scopePath = '';
         }
         // Pattern 3: localhost or IP addresses with optional path
         elseif (preg_match('#^(localhost|127\.0\.0\.1|\[::1\]|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})(:[0-9]+)?(/.*)?$#i', $path, $matches)) {
-            $scopeHost = $matches[1] . ($matches[2] ?? '');
+            $scopeHost = $matches[1];
             $scopePath = isset($matches[3]) ? rtrim($matches[3], '/') : '';
         }
         // Pattern 3b: host-like with wildcard (e.g. maismls.*) - treat as host only so no path prefix is added

@@ -613,9 +613,11 @@ class Route {
                 $searchKey = $key . '/';
             }
             $search[] = ':' . $searchKey;
-            $replace[] = $string;
+            $replace[] = (string)$string;
         }
-        $out = str_replace($search, $replace, $out);
+        // strtr() tries the longest key first: str_replace() wrote ":id" inside
+        // ":idx" (/p/:id/:idx gave /p/5/5x)
+        $out = strtr($out, array_combine($search, $replace));
 
         if (strpos($this->template, '*')) {
             $out = str_replace('*', $params['pass'], $out);

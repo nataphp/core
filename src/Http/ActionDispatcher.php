@@ -159,7 +159,18 @@ class ActionDispatcher extends NataObject  {
         }
 
         if ($prefix = $request->prefix) {
-            $namespace .= '/' . Inflector::camelize($prefix);
+            $prefix = Inflector::camelize($prefix);
+            $namespace .= '/' . $prefix;
+        }
+
+        // The controller usually comes from the URL (/:controller): a plain name only.
+        // "Site.Pages" was read as the Site plugin's Pages controller, so a plugin's
+        // controllers answered /Site.Pages/home on any host; a name with a backslash
+        // was taken as a class name.
+        foreach ([$controller, $prefix] as $name) {
+            if ($name !== null && !preg_match('/^[A-Za-z0-9_]+$/', (string)$name)) {
+                return false;
+            }
         }
 
         if ($pluginPath . $controller) {

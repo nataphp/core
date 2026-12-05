@@ -159,6 +159,13 @@ class Response {
     protected $_file;
 
 /**
+ * Range of the file to send: [start, length], or null for the whole file.
+ *
+ * @var array|null
+ */
+    protected $_fileRange = null;
+
+/**
  * The charset the response body is encoded with.
  *
  * @var string
@@ -933,7 +940,7 @@ class Response {
     public function compress() {
         $compressionEnabled = ini_get("zlib.output_compression") !== '1' &&
             extension_loaded("zlib") &&
-            (strpos(env('HTTP_ACCEPT_ENCODING'), 'gzip') !== false);
+            (strpos((string)env('HTTP_ACCEPT_ENCODING'), 'gzip') !== false);
         return $compressionEnabled && ob_start('ob_gzhandler');
     }
 
@@ -943,7 +950,7 @@ class Response {
  * @return boolean
  */
     public function outputCompressed() {
-        return strpos(env('HTTP_ACCEPT_ENCODING'), 'gzip') !== false
+        return strpos((string)env('HTTP_ACCEPT_ENCODING'), 'gzip') !== false
             && (ini_get("zlib.output_compression") === '1' || in_array('ob_gzhandler', ob_list_handlers()));
     }
 
@@ -1147,7 +1154,7 @@ class Response {
 
         $download = $options['download'];
         if ($download) {
-            $agent = env('HTTP_USER_AGENT');
+            $agent = (string)env('HTTP_USER_AGENT');
             $contentType = null;
             if (preg_match('%Opera(/| )([0-9].[0-9]{1,2})%', $agent)) {
                 $contentType = 'application/octetstream';
@@ -1164,24 +1171,26 @@ class Response {
             $this->header('Accept-Ranges', 'bytes');
 
             $httpRange = env('HTTP_RANGE');
-            if (isset($httpRange)) {
-                [$d, $range] = explode('=', $httpRange);
-                [$start, $end] = explode('-', $range);
-
-                // Handle case where end is empty (requesting to the end of file)
-                if ($end === '') {
-                    $end = $fileSize - 1;
-                }
-
-                $length = $end - $start + 1;
+            $range = is_string($httpRange) ? $this->_parseRange($httpRange, (int)$fileSize) : null;
+            if ($range === false) {
+                // Nothing of the file is in the range (bytes=50-60 of 20 bytes)
+                $this->statusCode(416);
                 $this->header([
-                    'Content-Length' => $length,
+                    'Content-Length' => 0,
+                    'Content-Range' => "bytes */{$fileSize}"
+                ]);
+                $this->body('');
+                return $this;
+            }
+
+            if ($range !== null) {
+                [$start, $end] = $range;
+                $this->header([
+                    'Content-Length' => $end - $start + 1,
                     'Content-Range' => "bytes {$start}-{$end}/{$fileSize}"
                 ]);
-
                 $this->statusCode(206);
-                $file->open('rb', true);
-                $file->offset($start);
+                $this->_fileRange = [$start, $end - $start + 1];
             } else {
                 $this->header('Content-Length', $fileSize);
             }
@@ -1230,7 +1239,17 @@ class Response {
             return false;
         }
 
-        $this->_body = $file->read();
+        if ($this->_fileRange !== null) {
+            // Only the range: read() without a length rewinds and reads the whole
+            // file, so a 206 sent the file from the start (resumed downloads broke)
+            [$start, $length] = $this->_fileRange;
+            $this->_fileRange = null;
+            $file->open('rb', true);
+            $file->offset($start);
+            $this->_body = $file->read($length);
+        } else {
+            $this->_body = $file->read();
+        }
 
         $compress = $this->outputCompressed();
         if (!$compress) {
@@ -1238,6 +1257,50 @@ class Response {
         }
 
         return true;
+    }
+
+/**
+ * Parse a Range header for a file (RFC 7233), one range only.
+ *
+ * `bytes=10-14`, `bytes=10-` (to the end) and `bytes=-5` (the last 5 bytes);
+ * an end past the file stops at its last byte. `bytes=-5` was a TypeError and
+ * a range past the file was a 206.
+ *
+ * @param string $header Range header
+ * @param int $size File size in bytes
+ * @return array|false|null [start, end], false when no byte is in the range
+ *   (416), null to ignore the header and send the whole file (an invalid
+ *   header, another unit or several ranges)
+ */
+    protected function _parseRange(string $header, int $size) {
+        if (!preg_match('/^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$/i', $header, $matches)) {
+            return null;
+        }
+        [, $first, $last] = $matches;
+
+        if ($first === '' && $last === '') {
+            return null;
+        }
+
+        // Suffix: the last N bytes
+        if ($first === '') {
+            $suffix = (int)$last;
+            if ($suffix === 0 || $size === 0) {
+                return false;
+            }
+            return [max(0, $size - $suffix), $size - 1];
+        }
+
+        $start = (int)$first;
+        $end = $last === '' ? $size - 1 : min((int)$last, $size - 1);
+        if ($last !== '' && (int)$last < $start) {
+            return null;
+        }
+        if ($start >= $size) {
+            return false;
+        }
+
+        return [$start, $end];
     }
 
 /**

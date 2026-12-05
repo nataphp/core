@@ -170,7 +170,12 @@ class BaseApplication extends NataObject implements MiddlewareInterface {
  */
     public function process(Request $request, Response $response, Runner $next) {
         $dispatcher = new ActionDispatcher($this->_eventManager);
-        $dispatcher->dispatch($request, $response);
+        // The action may return another Response (return (new Response())->json(...)):
+        // the one it gives is the one sent, not the original, which stayed empty
+        $result = $dispatcher->dispatch($request, $response);
+        if ($result instanceof Response) {
+            $response = $result;
+        }
         return $next->process($request, $response);
     }
 

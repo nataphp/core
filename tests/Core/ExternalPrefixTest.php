@@ -303,4 +303,27 @@ class ExternalPrefixTest extends TestCase {
         Plugin::load('Nope', ['package' => 'acme/nope', 'vendor' => $this->_vendor]);
     }
 
+/**
+ * The app's generic route does not reach a plugin's controller by its name:
+ * /Site.Pages/home gave controller "Site.Pages", which App::className() read as
+ * the Site plugin's Pages controller, on any host. A name with a backslash was
+ * taken as a class name.
+ *
+ * @return void
+ */
+    public function testAPluginControllerIsNotReachableByName(): void {
+        ComposerPlugins::load($this->_vendor);
+        $this->_mount();
+        Router::connect('/:controller/:action/*');
+        $this->_host('freguesia.test');
+
+        $params = Router::parse('/Site.Pages/home');
+        $this->assertSame('Site.Pages', $params['controller']);
+        $this->assertFalse($this->_controller($params)); // v1.6.0: Site\Controller\Pages
+
+        $this->assertFalse($this->_controller(['controller' => 'App\Controller\Conversations']));
+        $this->assertFalse($this->_controller(['prefix' => 'a.b', 'controller' => 'conversations']));
+        $this->assertSame('App\Controller\Conversations', ltrim((string)$this->_controller(['controller' => 'conversations']), '\\'));
+    }
+
 }

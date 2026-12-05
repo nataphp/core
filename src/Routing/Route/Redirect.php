@@ -59,7 +59,10 @@ class Redirect extends Route {
  */
     public function __construct($template, $defaults = [], $options = []) {
         parent::__construct($template, $defaults, $options);
-        $this->redirect = (array)$defaults;
+        // Router::redirect() gives a URL string as ['redirect' => $url]. connect()
+        // used to replace the defaults with the string, a TypeError that broke the
+        // whole routes file (the documented Router::redirect('/posts/*', 'http://...')).
+        $this->redirect = isset($defaults['redirect']) ? (array)$defaults['redirect'] : (array)$defaults;
     }
 
 /**
