@@ -20,4 +20,15 @@ use Nata\Form\Element;
 /**
  * Search form element.
  */
-class Search extends Input {}
+class Search extends Input {
+
+/**
+ * An array only with multiple values.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return (bool)$this->_multiple;
+    }
+
+}

@@ -237,6 +237,14 @@ class Element extends NataObject implements Listener {
     protected $_maxLength;
 
 /**
+ * Accept only the values of the options (Select, Radio, Checkbox). False for
+ * options that change in the browser (e.g. filled by JavaScript).
+ *
+ * @var bool
+ */
+    protected $_onlyOptions = true;
+
+/**
  * Minimum string length.
  *
  * @var int
@@ -392,6 +400,7 @@ class Element extends NataObject implements Listener {
             'length' => null,
             'minLength' => null,
             'maxLength' => null,
+            'onlyOptions' => null,
             'between' => null,
             'match' => null,
             'validation' => null,
@@ -468,6 +477,9 @@ class Element extends NataObject implements Listener {
         if ($config['maxLength']) {
             $this->maxLength($config['maxLength']);
         }
+        if ($config['onlyOptions'] !== null) {
+            $this->onlyOptions((bool)$config['onlyOptions']);
+        }
         if ($config['minLength']) {
             $this->minLength($config['minLength']);
         }
@@ -528,6 +540,47 @@ class Element extends NataObject implements Listener {
  * @return bool
  */
     protected function _valid($data) {
+        return true;
+    }
+
+/**
+ * Whether the element takes an array as value (multiple values, files,
+ * translations). Fields of one value (text, email...) say no, and an array
+ * posted to them is an error.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return true;
+    }
+
+/**
+ * Check that every submitted value is one of the element's options (Select,
+ * Radio, Checkbox): a value the form does not offer is an error, not data.
+ *
+ * Elements whose options are loaded only when rendering (Gender, Yesno) have
+ * none at validation time, and are not checked; nor is one with
+ * onlyOptions false.
+ *
+ * @param mixed $data Submitted value(s)
+ * @return bool True if valid, false otherwise
+ */
+    protected function _validOptions($data): bool {
+        $options = $this->options();
+        if (!$this->_onlyOptions || $options->count() === 0) {
+            return true;
+        }
+
+        foreach ((array)$data as $value) {
+            if (is_scalar($value) && (string)$value === '') {
+                continue;
+            }
+            if (!is_scalar($value) || !$options->has(is_bool($value) ? (int)$value : $value)) {
+                $this->_error = __('Choose one of the options.');
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -809,6 +862,16 @@ class Element extends NataObject implements Listener {
  */
     public function maxLength($maxLength = null) {
         return $this->_property('_maxLength', $maxLength);
+    }
+
+/**
+ * Get/set whether only the values of the options are accepted.
+ *
+ * @param bool $onlyOptions Only the options' values
+ * @return $this|bool
+ */
+    public function onlyOptions($onlyOptions = null) {
+        return $this->_property('_onlyOptions', $onlyOptions);
     }
 
 /**
@@ -1146,30 +1209,57 @@ class Element extends NataObject implements Listener {
             return true;
         }
 
+        // A field of one value (text, email...) posted as name[]=...: an
+        // error, not an array saved in its place
+        if (is_array($data) && !$this->_acceptsArray()) {
+            $this->_error = __('Invalid value.');
+            return false;
+        }
+
         // Check first if data is not empty.
         // No need to check length of number if/when is not even one.
         if (!$this->_valid($data)) {
             return false;
         }
 
-        if ($this->_length && !$this->hasLength($data)) {
-            return false;
+        $hasRules = $this->_length || $this->_minLength || $this->_maxLength || $this->_between || $this->_match;
+        if (!$hasRules) {
+            return $this->_error === null;
         }
 
-        if ($this->_minLength && !$this->hasMinLength($data)) {
-            return false;
-        }
+        // The length and match rules apply to each value of an array (a
+        // translatable field), instead of throwing a FormException
+        foreach (is_array($data) ? $data : [$data] as $value) {
+            if (is_array($data)) {
+                if (is_array($value) || is_object($value)) {
+                    $this->_error = __('Invalid value.');
+                    return false;
+                }
+                $value = (string)$value;
+                if ($value === '') {
+                    continue; // as an empty field, which is not checked either
+                }
+            }
 
-        if ($this->_maxLength && !$this->hasMaxLength($data)) {
-            return false;
-        }
+            if ($this->_length && !$this->hasLength($value)) {
+                return false;
+            }
 
-        if ($this->_between && !$this->isBetween($data)) {
-            return false;
-        }
+            if ($this->_minLength && !$this->hasMinLength($value)) {
+                return false;
+            }
 
-        if ($this->_match && !$this->matches($data)) {
-            return false;
+            if ($this->_maxLength && !$this->hasMaxLength($value)) {
+                return false;
+            }
+
+            if ($this->_between && !$this->isBetween($value)) {
+                return false;
+            }
+
+            if ($this->_match && !$this->matches($value)) {
+                return false;
+            }
         }
 
         return $this->_error === null;

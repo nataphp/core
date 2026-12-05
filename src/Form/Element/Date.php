@@ -40,10 +40,7 @@ class Date extends BaseTime {
     public function beforeRender($event) {
         $value = $this->value();
         if ($value) {
-            if (!($value instanceof Time)) {
-                $value = new Time($value, 'UTC');
-            }
-            $value = $value->format($this->_format);
+            $value = $this->_formatValue($value, $this->_format);
         }
 
         $this->_value = $value;
@@ -80,6 +77,7 @@ class Date extends BaseTime {
     protected function _valid($data) {
         if (!Validation::date($data, $this->_format, $this->_regex)) {
             $this->_error = __('Must be a valid date in format %s.', [$this->_format]);
+            return false; // new Time() of an invalid date throws
         }
 
         $time = new Time($data, $this->timezone());

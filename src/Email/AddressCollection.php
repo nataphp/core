@@ -67,6 +67,7 @@ class AddressCollection extends ArrayIterator implements JsonSerializable {
         $options += [
             'strict' => false
         ];
+        $this->_strict = (bool)$options['strict'];
 
         $this->_appendAddresses($addresses);
     }
@@ -80,6 +81,16 @@ class AddressCollection extends ArrayIterator implements JsonSerializable {
     public function add($addresses) {
         $this->_appendAddresses($addresses);
         return $this;
+    }
+
+/**
+ * Number of addresses (the ArrayIterator storage is not used, its count()
+ * was always 0).
+ *
+ * @return int
+ */
+    public function count(): int {
+        return count($this->_addresses);
     }
 
 /**

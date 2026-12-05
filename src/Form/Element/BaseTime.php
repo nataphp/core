@@ -392,6 +392,31 @@ class BaseTime extends Input {
     }
 
 /**
+ * Value of the field in the given format.
+ *
+ * @param \Nata\I18n\Time|string $value Value
+ * @param string $format Format
+ * @param string|null $timezone Timezone to show it in
+ * @return string Formatted value, or the value as typed if it is not a date
+ */
+    protected function _formatValue($value, string $format, $timezone = null) {
+        if (!($value instanceof Time)) {
+            try {
+                $value = new Time($value, 'UTC');
+            } catch (\Exception $e) {
+                // A submitted value that is not a date comes back as typed,
+                // next to its error
+                return is_scalar($value) ? (string)$value : '';
+            }
+        }
+        if ($timezone) {
+            $value->timezone($timezone);
+        }
+
+        return $value->format($format);
+    }
+
+/**
  * Get Time instance.
  *
  * @param string $time Time/Date

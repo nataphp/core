@@ -439,7 +439,12 @@ class Message {
             $this->{$varName} = new AddressCollection();
         }
 
-        $this->{$varName}->add($email, $name);
+        // AddressCollection::add() takes only the addresses: the name goes
+        // with its address
+        if ($name !== null && is_string($email)) {
+            $email = new Address($email, $name);
+        }
+        $this->{$varName}->add($email);
 
         return $this;
     }

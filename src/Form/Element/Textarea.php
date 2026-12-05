@@ -25,6 +25,15 @@ use Nata\Utility\Validation;
 class Textarea extends Element {
 
 /**
+ * An array only with translations.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return (bool)$this->_translate;
+    }
+
+/**
  * Number of rows.
  *
  * @var int

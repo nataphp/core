@@ -23,6 +23,15 @@ use Nata\Utility\Validation;
 class Email extends Input {
 
 /**
+ * An array only with multiple values.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return (bool)$this->_multiple;
+    }
+
+/**
  * Preset email host.
  *
  * @var string

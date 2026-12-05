@@ -281,10 +281,17 @@ class Number extends Input {
             return false;
         }
 
-        if ($this->min() && $value < $this->_min) {
+        // Without decimals a fractional number is an error, not cut to an integer
+        if (!$this->_decimals && is_float($value) && floor($value) != $value) {
+            $this->_error = __('Must be a whole number.');
+            return false;
+        }
+
+        // A min or max of 0 is a limit too
+        if ($this->_min !== null && $value < $this->_min) {
             $this->_error = __('Must be equal or greater than %s.', $this->_numberFormat($this->_min));
             return false;
-        } elseif ($this->max() && $value > $this->_max) {
+        } elseif ($this->_max !== null && $value > $this->_max) {
             $this->_error = __('Must be equal or lower than %s.', $this->_numberFormat($this->_max));
             return false;
         }
@@ -309,7 +316,8 @@ class Number extends Input {
         $value = str_replace($this->_decimalPoint, '.', $value);
 
         if (is_numeric($value) && is_string($value)) {
-            $value = ($this->_decimals > 0 ? (float)$value : (int)$value);
+            $isInteger = preg_match('/^\s*[+-]?\d+\s*$/', $value) === 1;
+            $value = ($this->_decimals > 0 || !$isInteger ? (float)$value : (int)$value);
         }
 
         return $value;

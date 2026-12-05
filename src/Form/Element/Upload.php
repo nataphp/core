@@ -962,7 +962,8 @@ class Upload extends Element {
         $attrs->hidden('name');
 
         if ($this->files()) {
-            if (!is_array($this->_files)) {
+            // One file (an entity or an array with its path) or a list of files
+            if (!is_array($this->_files) || isset($this->_files['path'])) {
                 $this->_files = $this->_getPreview($this->_files);
             } else {
                 foreach ($this->_files as $index => $file) {

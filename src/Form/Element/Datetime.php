@@ -60,13 +60,7 @@ class Datetime extends BaseTime {
     public function beforeRender($event) {
         $value = $this->value();
         if ($value) {
-            if (!($value instanceof Time)) {
-                $value = new Time($value, 'UTC');
-            }
-            if ($this->_timezone) {
-                $value->timezone($this->_timezone);
-            }
-            $value = $value->format($this->_format);
+            $value = $this->_formatValue($value, $this->_format, $this->_timezone);
         }
 
         // Check if is empty/format to datepicker plugin

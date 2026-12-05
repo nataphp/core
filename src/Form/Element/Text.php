@@ -24,6 +24,15 @@ use Nata\I18n\I18n;
 class Text extends Input {
 
 /**
+ * An array only with multiple values or translations.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return $this->_multiple || (bool)$this->_translate;
+    }
+
+/**
  * Translate-able field.
  *
  * @var bool

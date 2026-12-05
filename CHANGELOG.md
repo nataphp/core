@@ -5,6 +5,23 @@ This file starts at 1.1.5; earlier versions are described by their commits.
 
 ## Unreleased
 
+### Breaking
+
+- **Select, Radio, Checkbox and Year accept only the values of their
+  options.** Any posted value was valid, also one the form does not offer;
+  now it is the error "Choose one of the options." (Year: a year between
+  `start` and `end`). For options that change in the browser (filled by
+  JavaScript), set `'onlyOptions' => false` on the element. Elements whose
+  options are loaded only when rendering (Gender, Yesno) are not checked.
+- **An array posted to a field of one value is an error.** `name[]=x` on a
+  text, textarea, email, url, password or search field was saved as an array
+  or, with `length`/`minLength`/`maxLength`/`between`/`match`, threw a
+  `FormException` (a 500). Now it is the error "Invalid value.", unless the
+  field is `multiple` or `translate`; a translatable field checks those rules
+  on each language's value.
+- **Number without `decimals` refuses a fraction** ("Must be a whole
+  number."): `3.7` was saved as `3`.
+
 ### Security
 
 - **A controller name from the URL is a plain name.** With the app's
@@ -12,8 +29,27 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   `Pages` controller on any host (bypassing a host-mounted area), and a name
   with a backslash was taken as a class name. A controller or prefix with
   other characters than letters, digits and `_` is a missing controller.
+- **Line breaks in email addresses and names are removed.** An address given
+  to `to()`, `cc()`, `bcc()` or `replyTo()` (only `from()` was validated)
+  went into the SMTP `RCPT TO` with its `\r\n`, adding commands, and a name
+  with a line break added headers (e.g. a `Bcc`). `Address` now drops control
+  characters from the address, mailbox, host and name (on Linux only `\n`
+  was removed before, as `PHP_EOL`).
 
 ### Fixes
+
+- `Message::to()`, `addTo()`, `cc()`, `bcc()`, `replyTo()` and their `add*`
+  forms lost the name (`to('a@example.com', 'Ana')` sent only the address).
+- `AddressCollection`'s `strict` option was ignored, and `count()` of a
+  collection was always 0.
+- `Address::email()` of a value without `@` raised a warning; it is now an
+  empty address.
+- Number ignored a `min` or `max` of 0.
+- Date with an invalid value set the error and then threw on `new Time()`;
+  Date and Datetime threw when rendering an invalid submitted value, which now
+  comes back as typed, next to its error.
+- An Upload with a single file given as an array (path, name...) was a
+  TypeError when rendering.
 
 - `Router::redirect('/old/*', 'https://...')` (a URL string, the documented
   form) was a TypeError that broke the whole routes file.

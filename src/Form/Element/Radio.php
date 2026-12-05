@@ -47,6 +47,16 @@ class Radio extends Element {
     }
 
 /**
+ * Validation: only the values of the options.
+ *
+ * @param mixed $data Data to be validated
+ * @return bool True if valid, false otherwise
+ */
+    protected function _valid($data) {
+        return $this->_validOptions($data);
+    }
+
+/**
  * Before render.
  *
  * @param \Nata\Event\Event $event Event instance

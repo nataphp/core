@@ -24,6 +24,15 @@ class Url extends Input {
     
 
 /**
+ * An array only with multiple values.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return (bool)$this->_multiple;
+    }
+
+/**
  * Validation.
  *
  * @param string $data Data to be validated

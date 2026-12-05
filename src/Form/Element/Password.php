@@ -24,6 +24,15 @@ use Nata\Utility\Validation;
 class Password extends Input {
 
 /**
+ * Never an array.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return false;
+    }
+
+/**
  * Allow to show password.
  *
  * @var bool

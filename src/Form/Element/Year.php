@@ -79,6 +79,28 @@ class Year extends Select {
     }
 
 /**
+ * Validation: a year between start and end (the options are built only when
+ * rendering).
+ *
+ * @param mixed $data Data to be validated
+ * @return bool True if valid, false otherwise
+ */
+    protected function _valid($data) {
+        if (!$this->_onlyOptions) {
+            return true;
+        }
+        foreach ((array)$data as $year) {
+            if (!is_scalar($year) || !preg_match('/^\d+$/', trim((string)$year))
+                || (int)$year < (int)$this->_start || (int)$year > (int)$this->end()) {
+                $this->_error = __('Choose one of the options.');
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+/**
  * Before render.
  *
  * @param \Nata\Event\Event $event Event instance

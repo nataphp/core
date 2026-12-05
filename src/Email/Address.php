@@ -88,8 +88,24 @@ class Address implements JsonSerializable {
  * @return void
  */
     public function __construct($address = null, string $personal = null) {
-        $this->_personal = $personal;
+        if ($personal !== null) {
+            $this->personal($personal);
+        }
         $this->_prepareAddress($address);
+    }
+
+/**
+ * Value without control characters (CR, LF, NUL...): an address or a name
+ * goes into SMTP commands and headers, where a line break would add a
+ * command or a header (e.g. a Bcc).
+ *
+ * @param string $value Value
+ * @param string $replacement What a run of control characters becomes
+ * @return string Clean value
+ */
+    protected static function _withoutControlCharacters(string $value, string $replacement = ''): string {
+        // With the spaces around it: a folded "Ana\r\n Silva" is "Ana Silva"
+        return preg_replace('/\s*[\x00-\x1F\x7F]+\s*/', $replacement, $value);
     }
 
 /**
@@ -105,8 +121,7 @@ class Address implements JsonSerializable {
 
         $address = $this->_jsonDecode($address);
         if (is_string($address)) {
-            $address = str_replace(PHP_EOL, '', $address);
-            $address = trim($address);
+            $address = trim(static::_withoutControlCharacters($address, ' '));
 
             if (str_contains($address, '=?')) {
                 $address = $this->_decodeMime($address);
@@ -136,8 +151,8 @@ class Address implements JsonSerializable {
         }
 
         if (is_object($address) && isset($address->host)) {
-            $this->_mailbox = $address->mailbox;
-            $this->_host = $address->host;
+            $this->mailbox((string)$address->mailbox);
+            $this->host((string)$address->host);
             if (isset($address->personal)) {
                 $this->personal($address->personal);
             }
@@ -242,7 +257,7 @@ class Address implements JsonSerializable {
         }
 
         $personal = str_replace(['"', '\\', "'"], '', $personal);
-        $this->_personal = trim($personal);
+        $this->_personal = trim(static::_withoutControlCharacters($personal, ' '));
 
         return $this;
     }
@@ -267,7 +282,7 @@ class Address implements JsonSerializable {
         if ($mailbox === null) {
             return $this->_mailbox;
         }
-        $this->_mailbox = $mailbox;
+        $this->_mailbox = static::_withoutControlCharacters($mailbox);
         return $this;
     }
 
@@ -281,7 +296,7 @@ class Address implements JsonSerializable {
         if ($host === null) {
             return $this->_host;
         }
-        $this->_host = $host;
+        $this->_host = static::_withoutControlCharacters($host);
         return $this;
     }
 
@@ -296,9 +311,16 @@ class Address implements JsonSerializable {
             return $this->_mailbox && $this->_host ? $this->_mailbox . '@' . $this->_host : null;
         }
 
-        $email = trim($email);
-        $email = strtolower($email);
-        [$this->_mailbox, $this->_host] = explode('@', $email);
+        $email = strtolower(trim(static::_withoutControlCharacters($email)));
+        $at = strrpos($email, '@');
+        if ($at === false) {
+            // Not an address: no host, so email() is null and the address empty
+            $this->_mailbox = $email;
+            $this->_host = null;
+            return $this;
+        }
+        $this->_mailbox = substr($email, 0, $at);
+        $this->_host = substr($email, $at + 1);
 
         return $this;
     }
