@@ -59,6 +59,25 @@ class RouterFixesTest extends TestCase {
         $this->assertSame('/p/5/7', Router::url(['controller' => 'posts', 'action' => 'view', 'id' => 5, 'idx' => 7]));
     }
 
+    // Documented in src/Routing/README.md ("Which route answers: scopes
+    // first"): a matching scope is tried before routes declared outside it;
+    // a route declared inside the scope, before its catch-all, wins
+    public function testAMatchingScopeIsTriedFirst(): void {
+        Router::connect('/admin/login', ['controller' => 'users', 'action' => 'login']);
+        Router::scope('/admin', ['prefix' => 'admin'], function () {
+            Router::connect('/*', ['controller' => 'pages', 'action' => 'display']);
+        });
+        $this->assertSame('pages', Router::parse('/admin/login')['controller']);
+
+        Router::reload();
+        Router::scope('/admin', ['prefix' => 'admin'], function () {
+            Router::connect('/login', ['controller' => 'users', 'action' => 'login']);
+            Router::connect('/*', ['controller' => 'pages', 'action' => 'display']);
+        });
+        $this->assertSame('users', Router::parse('/admin/login')['controller']);
+        $this->assertSame('pages', Router::parse('/admin/other')['controller']);
+    }
+
     // The scope kept the port ("localhost:8765"), Router::host() has none
     public function testHostScopeWithAPort(): void {
         Router::scope('localhost:8765', function () {

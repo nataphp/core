@@ -94,6 +94,22 @@ Router::scope('api.example.com/v1', ['version' => 1], function () {
 // Matches api.example.com/v1/search
 ```
 
+A host can have a port (`localhost:8765`, `site.local:8080/blog`): it is dropped, as the request host is matched without it.
+
+### Which route answers: scopes first
+
+Routes outside scopes are tried in the order they were declared. Scopes are not: on a request that matches a scope (its host, its path prefix or both), the routes of the scopes it matches are tried **before** every other route, wherever they were declared, and among those scopes the one with the longest path prefix goes first.
+
+```php
+Router::connect('/admin/login', ['controller' => 'users', 'action' => 'login']);
+Router::scope('/admin', ['prefix' => 'admin'], function () {
+    Router::connect('/*', ['controller' => 'pages', 'action' => 'display']);
+});
+// /admin/login gives pages::display: the scope's /* is tried first
+```
+
+This is what lets an area mounted on a host (an external prefix) answer on its host before the app's own routes. To keep a route ahead of a scope's catch-all, declare it **inside** the scope, before the catch-all (`Router::connect('/login', ...)` in the `/admin` scope), or give the catch-all a pattern that leaves it out.
+
 ### Disabling the prefix inside a scope
 
 When you're under a path like `/admin` (prefix `admin`), every route normally gets `prefix => 'admin'` and the dispatcher looks for `App\Controller\Admin\*`. For **plugin** routes you want the controller to come from the **plugin**, not from `App\Controller\Admin`. So you need to **turn off the prefix** for that nested scope.
@@ -274,6 +290,7 @@ Router::connect('/posts/:id/:slug', ['controller' => 'posts', 'action' => 'view'
 | Dynamic controller/action | `Router::connect('/:controller/:action/*')` |
 | Group by path + default params | `Router::scope('/admin', ['prefix' => 'admin'], function () { ... })` |
 | Restrict by host | `Router::scope('api.example.com', ...)` |
+| A route ahead of a scope's catch-all | Declare it inside the scope, before the catch-all: a matching scope is tried before routes declared outside it |
 | Plugin routes under a prefix | `Router::scope('/:plugin', ['prefix' => false], ...)` so the plugin's controllers are used, not `App\Controller\Admin\*` |
 | Area from a Composer package (external prefix) | Plugin with `"routes": false`, mounted with `Router::scope('host', ['plugin' => 'Site'], ...)` |
 | Constrain a segment | Pass in options: `['id' => '[0-9]+']` |
