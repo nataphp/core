@@ -69,8 +69,9 @@ Versions follow the git tags (`vX.Y.Z`) and are described in the
 [CHANGELOG](CHANGELOG.md). Security fixes are listed there under **Security**;
 only the latest version receives fixes.
 
-To report a vulnerability, please do not open a public issue: contact the
-maintainer privately (see the [maintainer's GitHub profile](https://github.com/sergiodlopes)).
+To report a vulnerability, please do not open a public issue: use
+[private vulnerability reporting](https://github.com/nataphp/core/security/advisories/new)
+on this repository.
 
 ## License
 
