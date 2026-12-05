@@ -3,6 +3,20 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Features
+
+- **The installation is set up in the `.env`; `config/local.inc.php` is no
+  longer needed.** These variables set configuration values:
+  `APP_DEBUG` (`debug`), `APP_DEVELOPMENT` (`development`), `DB_CONFIG`
+  (`Database.config`) and `DB_TEST_NAME` (`Database.testName`). Booleans
+  take `true`/`false`, `1`/`0`, `on`/`off`, `yes`/`no`. A variable that is
+  missing or empty changes nothing, and `config/local.inc.php`, if the app
+  has one, is still read afterwards and wins, so existing apps behave as
+  before. Note that `APP_DEBUG=true` in a `.env` without a `local.inc.php`
+  now turns debug on (it was ignored).
+
 ## 1.7.0 (2026-12-05)
 
 ### Breaking

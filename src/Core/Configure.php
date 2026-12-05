@@ -368,6 +368,54 @@ class Configure {
     }
 
 /**
+ * Environment variables (.env) that set configuration values, and their type.
+ *
+ * @var array<string, array{0: string, 1: string}>
+ */
+    protected static $_envSettings = [
+        'APP_DEBUG' => ['debug', 'bool'],
+        'APP_DEVELOPMENT' => ['development', 'bool'],
+        'DB_CONFIG' => ['Database.config', 'string'],
+        'DB_TEST_NAME' => ['Database.testName', 'string'],
+    ];
+
+/**
+ * Write the configuration values given by environment variables (see
+ * $_envSettings), so an installation is set up in its .env instead of a
+ * config/local.inc.php:
+ *
+ *  - APP_DEBUG=true|false: `debug`
+ *  - APP_DEVELOPMENT=true|false: `development`
+ *  - DB_CONFIG=name: `Database.config`, the connection to use
+ *  - DB_TEST_NAME=name: `Database.testName`
+ *
+ * A variable that is not set, or is empty, leaves the value as it is. Only
+ * the request's $_SERVER/$_ENV are read, not getenv() (see loadEnv()).
+ * config/local.inc.php, when there is one, is read afterwards and still wins.
+ *
+ * @return void
+ */
+    public static function writeFromEnv(): void {
+        foreach (static::$_envSettings as $variable => [$path, $type]) {
+            $value = $_SERVER[$variable] ?? $_ENV[$variable] ?? null;
+            if (!is_string($value) || trim($value) === '') {
+                continue;
+            }
+            $value = trim($value);
+
+            if ($type === 'bool') {
+                $flag = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($flag === null) {
+                    continue; // not a boolean: the value is left as it is
+                }
+                $value = $flag;
+            }
+
+            static::write($path, $value);
+        }
+    }
+
+/**
  * Shorcut to check if config value matches given value.
  *
  * Example:

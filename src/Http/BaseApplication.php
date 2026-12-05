@@ -127,6 +127,11 @@ class BaseApplication extends NataObject implements MiddlewareInterface {
             'duration' => '10 days'
         ]);
 
+        // The installation's settings (debug, development, database) come
+        // from the .env; config/local.inc.php is optional and, if present,
+        // still has the last word
+        Configure::writeFromEnv();
+
         if (is_file($this->_configDir . 'local.inc.php')) {
             include $this->_configDir . 'local.inc.php';
         }

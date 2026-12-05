@@ -172,6 +172,9 @@ class Dispatcher {
             'duration' => '10 days'
         ]);
 
+        // As in BaseApplication: the .env, then an optional local.inc.php
+        Configure::writeFromEnv();
+
         if (is_file($configDir . 'local.inc.php')) {
             include $configDir . 'local.inc.php';
         }
