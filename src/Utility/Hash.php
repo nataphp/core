@@ -571,12 +571,15 @@ class Hash {
  * Recursively filters a data set.
  *
  * @param array $data Either an array to filter, or value when in callback
- * @param callable $callback A function to filter the data with. Defaults to
- *   `static::_filter()` Which strips out all non-zero empty values.
+ * @param callable|null $callback A function to filter the data with. Defaults to
+ *   `static::_filter()`, which strips out all non-zero empty values.
  * @return array Filtered array
  * @link http://book.cakephp.org/2.0/en/core-utility-libraries/hash.html#Hash::filter
  */
-    public static function filter(array $data, $callback = ['self', '_filter']) {
+    public static function filter(array $data, $callback = null) {
+        // Not ['self', '_filter']: a callable naming self is deprecated since PHP 8.2
+        $callback ??= static fn ($value) => static::_filter($value);
+
         foreach ($data as $k => $v) {
             if (is_array($v)) {
                 $data[$k] = static::filter($v, $callback);

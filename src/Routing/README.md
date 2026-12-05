@@ -215,7 +215,7 @@ Router::scope((string)Configure::read('Site.host'), ['plugin' => 'Site'], functi
   ```
 
   It does the same for every plugin installed with Composer that declares `"public": true`, loaded or not, without booting the app (no `.env`, database or cache: it also runs on a build server). By hand: `php bin/nata.php plugin assets Site -c vendor/acme/site`. Don't load the plugin with `'public' => true`: `Plugin::load()` would copy them on every request.
-- **Controller names:** when the package has no controller of the routed name, the dispatcher falls back to the app's controller of that name. Connect only the routes of controllers the package has.
+- **Controller names:** a route of the package finds only the package's controller (or the core's); when the package has none of the routed name it is a missing controller, never the app's controller of that name. Connect only the routes of controllers the package has.
 
 ### Choosing which discovered plugins load
 

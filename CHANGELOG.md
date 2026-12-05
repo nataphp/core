@@ -42,6 +42,12 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   entity, so CounterCache did not count it.
 - Saving a single record to a hasMany or belongsToMany turned off the
   association's save strategy for the rest of the request.
+- `Utility\Set` did not compile on PHP 8 (`$expected{0}`): any use of it was a
+  fatal error.
+- `Hash::filter()` without a callback raised a PHP 8.2 deprecation (its
+  default was `['self', '_filter']`).
+- `src/Routing/README.md` said a plugin route falls back to the app's
+  controller; since 1.3.0 it is a missing controller.
 
 ## 1.5.0 (2026-12-05)
 
