@@ -879,7 +879,8 @@ class Request implements ArrayAccess {
     private function _getHeader() {
         if ($this->_header === null) {
             $this->_header = [];
-            $headers = apache_request_headers();
+            // Only under Apache (and FPM/CLI server); the HTTP_* loop below covers the rest
+            $headers = function_exists('apache_request_headers') ? apache_request_headers() : [];
             foreach ($headers as $name => $value) {
                 $name = strtolower($name);
                 $this->_header[$name] = $value;

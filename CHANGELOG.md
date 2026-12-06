@@ -21,7 +21,8 @@ Bugs found in the apps (NATAPHP-10 to 24), and CSRF moved to a middleware.
   HEAD or OPTIONS before the controller runs, with the same cookie
   (`csrfToken`), form field (`_csrfToken`), `X-CSRF-Token` header and
   options (`cookieName`, `expiry`, `secure`, `httpOnly`, `sameSite`,
-  `field`). Add it to `Application::middleware()` after `Routing`; the
+  `field`). Add it to `Application::middleware()` after `Routing` (and
+  `CheckMaintenanceMode`, if used); the
   `skip` option (`callable(Request): bool`) leaves out webhooks, APIs and
   public pages that should not get the cookie:
 
@@ -57,6 +58,9 @@ Bugs found in the apps (NATAPHP-10 to 24), and CSRF moved to a middleware.
 
 ### Fixes
 
+- Reading a request header outside Apache (the CLI: tests, console
+  commands) was a fatal error: `apache_request_headers()` does not exist
+  there. The headers now come from `$_SERVER` when it is missing.
 - The base `View` searches a plugin's templates in the same order as the
   Smarty view (the app's `templates/plugin/{Plugin}/` folder, then the
   plugin, then the app): an app's `layout.tpl` hid the plugin's

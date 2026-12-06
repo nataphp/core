@@ -34,7 +34,8 @@ use Nata\Utility\Security;
  * controller runs. The token is in $request->params['_csrfToken'], where the
  * Form component reads it to add the hidden field.
  *
- * Add it after Routing, so `skip` can look at the controller and action:
+ * Add it after Routing, so `skip` can look at the controller and action, and
+ * after CheckMaintenanceMode, so a POST during maintenance gets that page:
  *
  * ```
  * $middlewareQueue->add(new Routing(['configDir' => $this->_configDir]));
