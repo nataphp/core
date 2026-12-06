@@ -3,6 +3,18 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Fixed
+
+- **Upload previews keep the image's proportions.** Dropzone 5 draws the
+  thumbnail through an old iOS fix that reads the alpha of the image's left
+  edge: on a PNG with a transparent background (a logo) it stretched the
+  picture vertically, so a square logo came out tall and cut off. The preview
+  now shows the picked file itself, and the default theme fits it whole
+  (`object-fit: contain`, it was `cover`), so a wide photo is no longer
+  cropped to a square.
+
 ## 2.1.1 (2026-12-06)
 
 ### Security

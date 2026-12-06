@@ -1028,6 +1028,28 @@ function _onSuccess(el, dz, file, repo, config, dispatchChange) {
 }
 
 /**
+ * Object URL of a picked image, shown in the preview instead of Dropzone's
+ * canvas thumbnail. Dropzone 5 draws thumbnails through `drawImageIOSFix`,
+ * whose iOS "vertical squash" check reads the alpha of the image's first
+ * column: on a PNG with a transparent left edge it stretches the picture
+ * vertically (a square logo comes out tall and cut off). The browser draws the
+ * original file at its real proportions.
+ *
+ * @param {object} file Dropzone file object.
+ * @returns {string|null} Object URL, or null when the file is not a picked image.
+ */
+function _originalImageUrl(file) {
+    if (typeof Blob === 'undefined' || !(file instanceof Blob) || !/^image\//.test(file.type || '')
+        || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+        return null;
+    }
+    if (!file._nataObjectUrl) {
+        file._nataObjectUrl = URL.createObjectURL(file);
+    }
+    return file._nataObjectUrl;
+}
+
+/**
  * Render already-existing uploaded files from `config.files` into Dropzone UI and inputs.
  *
  * @param {Dropzone} dz
@@ -1815,7 +1837,11 @@ export default class Upload {
          *
          * @returns {void}
          */
-        dz.on('removedfile', () => {
+        dz.on('removedfile', (file) => {
+            if (file && file._nataObjectUrl) {
+                URL.revokeObjectURL(file._nataObjectUrl);
+                delete file._nataObjectUrl;
+            }
             this._updateAllowedFiles(+1);
             this._dispatchLegacyChange('removed');
             if (typeof theme.removedfile === 'function') {
@@ -1978,6 +2004,15 @@ export default class Upload {
          * @returns {void}
          */
         dz.on('thumbnail', (file, dataURL) => {
+            const original = _originalImageUrl(file);
+            if (original) {
+                dataURL = original;
+                if (file.previewElement) {
+                    file.previewElement.querySelectorAll('[data-dz-thumbnail]').forEach((img) => {
+                        img.src = original;
+                    });
+                }
+            }
             if (typeof theme.thumbnail === 'function') {
                 theme.thumbnail(el, file, dataURL, config);
             }

@@ -146,7 +146,8 @@
 .dztheme-default.dropzone-previews .dz-preview .dz-image svg {
     width: calc(100% - 2px);
     height: calc(100% - 2px);
-    object-fit: cover;
+    /* The whole image at its own proportions (a square logo stays square, a wide photo is not cropped) */
+    object-fit: contain;
     display: block;
     pointer-events: none;
 }
