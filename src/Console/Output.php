@@ -321,7 +321,7 @@ class Output {
  * @param int $type The output type to use. Should be one of the class constants.
  * @return int|$this
  */
-    public function outputAs(int $type = null) {
+    public function outputAs(?int $type = null) {
         if (func_num_args() === 0) {
             return $this->_outputAs;
         }

@@ -55,7 +55,7 @@ class Phone extends Input {
  * @param OptionRegistry|array $prefixes
  * @return \Nata\Form\OptionRegistry
  */
-    public function prefix(array $prefix = null) {
+    public function prefix(?array $prefix = null) {
         if (func_num_args() === 0) {
             return $this->_prefix;
         }

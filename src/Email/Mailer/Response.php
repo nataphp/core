@@ -75,7 +75,7 @@ class Response {
  * @param string $transportId Transport ID.
  * @return string|self Transport ID.
  */
-    public function transportId(string $transportId = null) {
+    public function transportId(?string $transportId = null) {
         if ($transportId === null) {
             return $this->_transportId;
         }
@@ -94,7 +94,7 @@ class Response {
  * @param string $smtpReply SMTP Reply.
  * @return string|self SMTP Reply.
  */
-    public function smtpReply(string $smtpReply = null) {
+    public function smtpReply(?string $smtpReply = null) {
         if ($smtpReply === null) {
             return $this->_smtpReply;
         }
@@ -113,7 +113,7 @@ class Response {
  * @param int $statusCode Status code.
  * @return int|self Status code.
  */
-    public function statusCode(int $statusCode = null) {
+    public function statusCode(?int $statusCode = null) {
         if ($statusCode === null) {
             if ($this->_statusCode === null) {
                 $this->_statusCode = preg_match('/^2\d\d$/', $this->_smtpReply) ? 200 : 500;
@@ -135,7 +135,7 @@ class Response {
  * @param string $messageId Message ID.
  * @return string|self Message ID.
  */
-    public function messageId(string $messageId = null) {
+    public function messageId(?string $messageId = null) {
         if ($messageId === null) {
             return $this->_messageId;
         }

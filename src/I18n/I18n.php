@@ -324,7 +324,7 @@ class I18n {
  * @param string $locale Source locale
  * @return $this|string Current source locale when getting, $this when setting
  */
-    public static function sourceLocale(string $locale = null) {
+    public static function sourceLocale(?string $locale = null) {
         $_this = static::getInstance();
 
         if ($locale === null) {
@@ -371,7 +371,7 @@ class I18n {
  * @param string|null $locale Locale to set, or null to get current
  * @return $this|string Current locale string when getting, $this when setting
  */
-    public static function locale(string $locale = null) {
+    public static function locale(?string $locale = null) {
         $_this = static::getInstance();
 
         if ($locale === null) {
@@ -399,7 +399,7 @@ class I18n {
  * @param string $fallback Fallback locale
  * @return string Locale
  */
-    public static function httpLocale(string $fallback = null) {
+    public static function httpLocale(?string $fallback = null) {
         if ($fallback === null) {
             $fallback = static::defaultLocale();
         }
@@ -555,7 +555,7 @@ class I18n {
  * @return string translated string.
  * @throws \NataException When '' is provided as a domain.
  */
-    public static function reverse($singular, $context = null, $domain = null, $category = self::LC_MESSAGES, string $language = null) {
+    public static function reverse($singular, $context = null, $domain = null, $category = self::LC_MESSAGES, ?string $language = null) {
         $_this = I18n::getInstance();
 
         if (str_contains($singular, "\r\n")) {
@@ -831,7 +831,7 @@ class I18n {
  * @param string $category Category to load
  * @return array Array of translations
  */
-    public static function loadDomains(string $locale = null, string $domain = null, string $category = self::LC_MESSAGES) {
+    public static function loadDomains(?string $locale = null, ?string $domain = null, string $category = self::LC_MESSAGES) {
         if ($locale === null) {
             $locale = static::locale();
         }
@@ -1159,7 +1159,7 @@ class I18n {
  * @param bool|null $enabled Enable or disable cache
  * @return bool Cache enabled
  */
-    public static function cacheEnabled(bool $enabled = null): bool {
+    public static function cacheEnabled(?bool $enabled = null): bool {
         $_this = static::getInstance();
         if ($enabled === null) {
             return $_this->_cacheEnabled;

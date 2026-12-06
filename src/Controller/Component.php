@@ -61,7 +61,7 @@ class Component extends NataObject implements Listener {
  * @param array $config Component configuration
  * @return void
  */
-    public function __construct(Controller $controller = null, $config = []) {
+    public function __construct(?Controller $controller = null, $config = []) {
         $this->_controller = $controller;
 
         if ($this->_controller) {

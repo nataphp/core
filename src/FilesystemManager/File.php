@@ -449,7 +449,7 @@ class File {
  * @return boolean $lock True to lock
  * @return $this|bool
  */
-    public function lock(bool $lock = null): bool|self {
+    public function lock(?bool $lock = null): bool|self {
         if ($lock === null) {
             return $this->_lock;
         }
@@ -464,7 +464,7 @@ class File {
  * @return boolean $readOnly True to read only mode
  * @return $this|bool
  */
-    public function readOnly(bool $readOnly = null): bool|self {
+    public function readOnly(?bool $readOnly = null): bool|self {
         if ($readOnly === null) {
             return $this->_readOnly;
         }
@@ -503,7 +503,7 @@ class File {
  * @param bool $force If true then the file will be re-opened even if its already opened, otherwise it won't
  * @return string|false String on success, false on failure
  */
-    public function read(int $length = null, $mode = 'rb', $force = false): string|false {
+    public function read(?int $length = null, $mode = 'rb', $force = false): string|false {
         if ($this->open($mode, $force) === false) {
             return false;
         }
@@ -604,7 +604,7 @@ class File {
  * @param integer $seek PHP Constant SEEK_SET | SEEK_CUR | SEEK_END determining what the $offset is relative to
  * @return mixed True on success, false on failure (set mode), false on failure or integer offset on success (get mode)
  */
-    public function offset(int $offset = null, int $seek = SEEK_SET): int|bool {
+    public function offset(?int $offset = null, int $seek = SEEK_SET): int|bool {
         if ($offset === null) {
             if (!is_resource($this->_handle)) {
                 return false;
@@ -690,7 +690,7 @@ class File {
  * @param Closure $callable On deletion
  * @return boolean Success
  */
-    public function delete(Closure $callable = null) {
+    public function delete(?Closure $callable = null) {
         if ($this->_readOnly === true || $this->_freeze === true) {
             return false;
         }

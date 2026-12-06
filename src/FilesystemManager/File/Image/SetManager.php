@@ -215,7 +215,7 @@ class SetManager {
  * @param string $variant Variant name
  * @return array Get collection of images or single file info
  */
-    public function get(string $aspectRatio = 'original', int|string $width = null, int $dpi = 1, string $store = null, string $variant = null): array {
+    public function get(string $aspectRatio = 'original', int|string|null $width = null, int $dpi = 1, ?string $store = null, ?string $variant = null): array {
         $variant = $this->_getSetVariant($variant);
         $aspectRatio = $this->_getAspectRatio($aspectRatio);
         if ($width !== null) {
@@ -236,7 +236,7 @@ class SetManager {
  * @param string $variant Variant name
  * @return bool True if the image set exists, false otherwise
  */
-    public function exists(string $aspectRatio = 'original', int|string $width = null, int $dpi = 1, string $variant = null): bool {
+    public function exists(string $aspectRatio = 'original', int|string|null $width = null, int $dpi = 1, ?string $variant = null): bool {
         $variant = $this->_getSetVariant($variant);
         $aspectRatio = $this->_getAspectRatio($aspectRatio);
         if ($width !== null) {
@@ -257,7 +257,7 @@ class SetManager {
  * @return array Set of images in given aspect ratio created
  * @throws FilesystemException When source image doesn't exist or path is missing
  */
-    public function create(string $aspectRatio = 'original', array|null $sizes = [], string $store = null, string $variant = null): array {
+    public function create(string $aspectRatio = 'original', array|null $sizes = [], ?string $store = null, ?string $variant = null): array {
         if (!$this->_image->exists() && $this->config('dryRun') === false) {
             throw new FilesystemException(sprintf('Cannot create image set. "%s" does not exist.', $this->_image->metadata('path')));
         }
@@ -291,7 +291,7 @@ class SetManager {
  * @param string $variant Variant name
  * @return void
  */
-    public function delete(string $aspectRatio = 'original', int|string $width = null, int $dpi = 1, string $variant = null) {}
+    public function delete(string $aspectRatio = 'original', int|string|null $width = null, int $dpi = 1, ?string $variant = null) {}
 
 /**
  * Get srcset string for use in HTML img tag.
@@ -301,7 +301,7 @@ class SetManager {
  * @param string $variant Variant name
  * @return string Srcset string for use in <img srcset="...">
  */
-    public function getSrcset($aspectRatio = 'original', string $store = null, string $variant = null): string {
+    public function getSrcset($aspectRatio = 'original', ?string $store = null, ?string $variant = null): string {
         $aspectRatio = $this->_getAspectRatio($aspectRatio);
         $variant = $this->_getSetVariant($variant);
         if (isset(static::$_set[$this->_sha1][$aspectRatio][$variant . '_srcset'])) {
@@ -710,7 +710,7 @@ class SetManager {
  * @param string $basePath Base path
  * @return string Source image path
  */
-    public function basePath(string $basePath = null) {
+    public function basePath(?string $basePath = null) {
         if ($basePath === null) {
             if ($this->_basePath === null) {
                 $this->_basePath = $this->config('basePath') ?? $this->_image->metadata('path');
@@ -765,7 +765,7 @@ class SetManager {
  * @param array|string $list List of images
  * @return array|self List of images or self
  */
-    public function list(array|string $list = null) {
+    public function list(array|string|null $list = null) {
         if ($list === null) {
             return static::$_set[$this->_sha1] ?? [];
         }
@@ -815,7 +815,7 @@ class SetManager {
  * @param string|null $variant Variant name
  * @return string|self Variant name
  */
-    public function variant(string $variant = null): string|self {
+    public function variant(?string $variant = null): string|self {
         if ($variant === null) {
             return $this->_variant ?? 'set';
         }
@@ -832,7 +832,7 @@ class SetManager {
  * @param bool $append Append width size to existing sizes
  * @return array|self Size name
  */
-    public function sizes(array $sizes = null, bool $append = false): array|self {
+    public function sizes(?array $sizes = null, bool $append = false): array|self {
         if ($sizes === null) {
             if (!isset($this->_sizes[$this->_variant])) {
                 $this->sizes([

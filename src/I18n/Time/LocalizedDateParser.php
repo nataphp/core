@@ -68,7 +68,7 @@ class LocalizedDateParser {
  * @param string|DateTimeZone|null $timezone Timezone identifier; defaults to system/app tz
  * @return \Nata\I18n\Time|null
  */
-	public static function parseToTime(string $input, string|DateTimeZone $locale = null, string|DateTimeZone $timezone = null): ?Time {
+	public static function parseToTime(string $input, string|DateTimeZone|null $locale = null, string|DateTimeZone|null $timezone = null): ?Time {
         $result = self::_parseToLocalizedTime($input, $locale, $timezone);
         // Fallback to English if no result
         if ($result === null && !str_contains(strtolower($input), 'en')) {
@@ -85,7 +85,7 @@ class LocalizedDateParser {
  * @param string|DateTimeZone|null $timezone Timezone identifier; defaults to system/app timezone
  * @return \Nata\I18n\Time|null
  */
-	protected static function _parseToLocalizedTime(string $input, string|DateTimeZone $locale = null, string|DateTimeZone $timezone = null): ?Time {
+	protected static function _parseToLocalizedTime(string $input, string|DateTimeZone|null $locale = null, string|DateTimeZone|null $timezone = null): ?Time {
 		// Resolve locale first (used in pre-normalization)
 		if ($locale === null) {
 			$locale = I18n::locale();
@@ -158,7 +158,7 @@ class LocalizedDateParser {
  * @param string|DateTimeZone|null $timezone
  * @return string|null
  */
-	public static function parseToIso(string $input, string|DateTimeZone $locale = null, string|DateTimeZone $timezone = null): ?string {
+	public static function parseToIso(string $input, string|DateTimeZone|null $locale = null, string|DateTimeZone|null $timezone = null): ?string {
 		$time = self::parseToTime($input, $locale, $timezone);
 		return $time ? $time->format('Y-m-d H:i:s') : null;
 	}

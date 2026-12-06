@@ -318,7 +318,7 @@ class NataObject implements Listener {
  * @param string $alias Model alias for property
  * @return \Nata\ORM\Table The model instance created.
  */
-    public function loadModelIn(string $modelClass, string $propertyName = null): Table {
+    public function loadModelIn(string $modelClass, ?string $propertyName = null): Table {
         if ($propertyName === null) {
             [$p, $propertyName] = pluginSplit($modelClass, true);
         }
@@ -340,7 +340,7 @@ class NataObject implements Listener {
  * @param string $alias Model alias for property
  * @return \Nata\ORM\Table The model instance created.
  */
-    public function loadInModel(string $modelClass, string $propertyName = null): Table {
+    public function loadInModel(string $modelClass, ?string $propertyName = null): Table {
         return $this->loadModelIn($modelClass, $propertyName);
     }
 

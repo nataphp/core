@@ -649,7 +649,7 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
  * @param bool $merge Whether to merge with or override existing virtual properties
  * @return array|$this
  */
-    public function virtualProperties(string|array $properties = null, bool $merge = false): array|self {
+    public function virtualProperties(string|array|null $properties = null, bool $merge = false): array|self {
         if ($properties === null) {
             return $this->_virtual;
         }
@@ -675,7 +675,7 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
  * @return $this|array Instance or list of properties that are 'visible' in all
  *     representations.
  */
-    public function visibleProperties(string|array $properties = null, bool $merge = false): array|self {
+    public function visibleProperties(string|array|null $properties = null, bool $merge = false): array|self {
         $propsList = array_merge(array_keys($this->_properties), $this->_virtual);
 
         if ($properties === null) {
@@ -712,7 +712,7 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
  * @param bool $merge Whether to merge with or override existing hidden properties
  * @return array|$this
  */
-    public function hiddenProperties(string|array $properties = null, bool $merge = false): array|self {
+    public function hiddenProperties(string|array|null $properties = null, bool $merge = false): array|self {
         if ($properties === null) {
             return array_diff(array_keys($this->_properties), $this->visibleProperties());
         }
@@ -994,7 +994,7 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
  * @param string $property the field to set or check status for
  * @return array|bool If property is not provided, returns all cleaned properties.
  */
-    public function cleaned(string $property = null) {
+    public function cleaned(?string $property = null) {
         if (func_num_args() === 0) {
             return array_keys($this->_cleaned);
         }
@@ -1013,7 +1013,7 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
  * @param bool $new true if it is known this instance was persisted
  * @return bool|$this Whether or not the entity has been persisted.
  */
-    public function isNew(bool $new = null) {
+    public function isNew(?bool $new = null) {
         if ($new === null) {
             return $this->_new;
         }
@@ -1040,7 +1040,7 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
  * @param bool|null $wasNew true if it is known this instance was persisted
  * @return bool Whether or not the entity was new during runtime and has now been persisted.
  */
-    public function wasNew(bool $wasNew = null) {
+    public function wasNew(?bool $wasNew = null) {
         if ($wasNew === null) {
             return $this->_wasNew;
         }

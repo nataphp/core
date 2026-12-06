@@ -40,7 +40,7 @@ class ViewBuilder {
  * @return \Nata\View\View
  * @throws \NataException
  */
-    public static function build($viewClass = null, Request $request = null, Response $response = null, Manager $eventManager = null, array $options = array()) {
+    public static function build($viewClass = null, ?Request $request = null, ?Response $response = null, ?Manager $eventManager = null, array $options = array()) {
         if ($request instanceof Response) {
             $response = $request;
         }

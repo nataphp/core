@@ -143,10 +143,13 @@ class Handler {
             $error = new $renderer($exception);
             $error->render();
         } catch (Throwable $t) {
-            set_error_handler(Configure::read('Error.handler')); // Should be using configured Error\Handler
             Configure::write('Error.trace', false); // trace is useless here since it's internal
             $message = static::_getExceptionMessage($t);
-            trigger_error($message, E_USER_ERROR);
+            // trigger_error() with E_USER_ERROR is deprecated in PHP 8.4: call the
+            // configured handler as PHP did, then stop as a fatal error does
+            $handler = Configure::read('Error.handler') ?: [static::class, 'handleError'];
+            call_user_func($handler, E_USER_ERROR, $message, __FILE__, __LINE__);
+            exit(255);
         }
     }
 
@@ -324,10 +327,6 @@ class Handler {
             case E_NOTICE:
             case E_USER_NOTICE:
                 $error = 'Notice';
-                $log = LOG_NOTICE;
-            break;
-            case E_STRICT:
-                $error = 'Strict';
                 $log = LOG_NOTICE;
             break;
             case E_DEPRECATED:

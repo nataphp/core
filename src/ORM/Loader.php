@@ -108,7 +108,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function contain($associations = null, callable $builder = null) {
+    public function contain($associations = null, ?callable $builder = null) {
         return $this->_mergeContain($associations, $builder);
     }
 
@@ -133,7 +133,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function matching($associations = null, callable $builder = null) {
+    public function matching($associations = null, ?callable $builder = null) {
         return $this->_mergeMatching(__FUNCTION__, $associations, $builder, false);
     }
 
@@ -144,7 +144,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function orMatching($associations = null, callable $builder = null) {
+    public function orMatching($associations = null, ?callable $builder = null) {
         return $this->_mergeMatching('matching', $associations, $builder, false, 'or');
     }
 
@@ -155,7 +155,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function notMatching($associations = null, callable $builder = null) {
+    public function notMatching($associations = null, ?callable $builder = null) {
         return $this->_mergeMatching(__FUNCTION__, $associations, $builder, true);
     }
 
@@ -166,7 +166,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function orNotMatching($associations = null, callable $builder = null) {
+    public function orNotMatching($associations = null, ?callable $builder = null) {
         return $this->_mergeMatching('notMatching', $associations, $builder, true, 'or');
     }
 

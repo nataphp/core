@@ -1179,7 +1179,7 @@ class Request implements ArrayAccess {
 * @param string $name Dot separated name of the value to read
 * @return mixed The value being read
 */
-    public function query(string $name = null) {
+    public function query(?string $name = null) {
         if ($name === null) {
             return $this->_query;
         }
@@ -1192,7 +1192,7 @@ class Request implements ArrayAccess {
 * @param string $name Dot separated name of the value to read
 * @return mixed The value being read
 */
-    public function signedQuery(string $name = null) {
+    public function signedQuery(?string $name = null) {
         if (!Router::isSignedQueryValid($this->_query)) {
             return $name === null ? [] : null;
         }
@@ -1205,7 +1205,7 @@ class Request implements ArrayAccess {
 * @param string $name Name of the cookie to read
 * @return mixed The cookie value being read
 */
-    public function cookies(string $name = null) {
+    public function cookies(?string $name = null) {
         if ($name === null) {
             return $this->_cookies;
         }

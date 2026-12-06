@@ -63,7 +63,7 @@ class BehaviorRegistry extends ObjectRegistry {
  * @param \Nata\Controller\Controller $controller Controller instance.
  * @return void
  */
-    public function __construct(Table $table = null) {
+    public function __construct(?Table $table = null) {
         if ($table) {
             $this->setTable($table);
         }

@@ -1220,7 +1220,7 @@ class Query {
  * @param int $limit If this argument is empty, $offset becomes $limit
  * @return $this
  */
-    public function limit(int $limit = null) {
+    public function limit(?int $limit = null) {
         if (func_num_args() === 0) {
             return $this->_loadBuilder()->getMaxResults();
         }
@@ -1592,7 +1592,7 @@ class Query {
  * @param array $results Cache results
  * @return mixed Cache results
  */
-    protected function _runtimeCache(string $key, array $results = null) {
+    protected function _runtimeCache(string $key, ?array $results = null) {
         return $results;
 
         $realAuthUser = Registry::get('realAuthUser');

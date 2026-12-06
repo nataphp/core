@@ -435,7 +435,7 @@ class HasOne extends Association {
  * @param \Closure $builder Query builder
  * @return \Nata\ORM\Entity
  */
-    public function of($entity, Closure $queryBuilder = null) {
+    public function of($entity, ?Closure $queryBuilder = null) {
         $foreignKey = $this->foreignKey();
         $source = $this->source();
         $target = $this->target();

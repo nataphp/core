@@ -334,7 +334,7 @@ class PrivateActionException extends NataException {
     protected $_templateMessage = 'Private Action %s::%s() is not directly accessible.';
 
 //@codingStandardsIgnoreStart
-    public function __construct($message, $code = 404, Exception $previous = null) {
+    public function __construct($message, $code = 404, ?Exception $previous = null) {
         parent::__construct($message, $code, $previous);
     }
 //@codingStandardsIgnoreEnd

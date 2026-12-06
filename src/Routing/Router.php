@@ -224,7 +224,7 @@ class Router {
  *                         Omit to retrieve the current list.
  * @return array The routed language codes.
  */
-    public static function languages(array $list = null): array {
+    public static function languages(?array $list = null): array {
         if ($list === null) {
             return static::$_routedLanguages;
         }

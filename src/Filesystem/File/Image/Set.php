@@ -484,7 +484,7 @@ class Set extends NataObject {
  * @param array $data Image set data
  * @return array $data Image set data
  */
-    protected function _filterData($type, array $data = null) {
+    protected function _filterData($type, ?array $data = null) {
         if (empty($data)) {
             $data = $this->_sets();
         }
@@ -498,7 +498,7 @@ class Set extends NataObject {
  * @param array $data Image set data
  * @return array $data Image set data
  */
-    protected function _sets(array $data = null) {
+    protected function _sets(?array $data = null) {
         $key = $this->_getRuntimeKey();
         $filename = $this->_getIndexFilename();
 

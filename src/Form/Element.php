@@ -672,7 +672,7 @@ class Element extends NataObject implements Listener {
  * @param \Nata\Form\Form $form Form instance
  * @return $this|\Nata\Form\Form
  */
-    public function form(Form $form = null) {
+    public function form(?Form $form = null) {
         if ($form === null) {
             return $this->_form;
         }
@@ -906,7 +906,7 @@ class Element extends NataObject implements Listener {
  * @param callable $validation Callable
  * @return $this|callable
  */
-    public function validation(callable $validation = null) {
+    public function validation(?callable $validation = null) {
         if ($validation === null) {
             return $this->_validation;
         }
@@ -920,7 +920,7 @@ class Element extends NataObject implements Listener {
  * @param callable $parse Callable
  * @return $this|callable
  */
-    public function parse(callable $parse = null) {
+    public function parse(?callable $parse = null) {
         return $this->_property('_parse', $parse);
     }
 
@@ -931,7 +931,7 @@ class Element extends NataObject implements Listener {
  * @param callable $format Callable
  * @return $this|callable
  */
-    public function format(callable $format = null) {
+    public function format(?callable $format = null) {
         return $this->_property('_format', $format);
     }
 
@@ -961,7 +961,7 @@ class Element extends NataObject implements Listener {
  * @param bool $showWhen
  * @return $this|bool
  */
-    public function showWhen(bool $showWhen = null) {
+    public function showWhen(?bool $showWhen = null) {
         return $this->_property('_showWhen', $showWhen);
     }
 
@@ -971,7 +971,7 @@ class Element extends NataObject implements Listener {
  * @param bool $hideWhen
  * @return $this|bool
  */
-    public function hideWhen(bool $hideWhen = null) {
+    public function hideWhen(?bool $hideWhen = null) {
         return $this->_property('_hideWhen', $hideWhen);
     }
 
@@ -1165,7 +1165,7 @@ class Element extends NataObject implements Listener {
  * @param bool $isValid Set validation state
  * @return bool
  */
-    public function isValid(bool $isValid = null): bool|Element {
+    public function isValid(?bool $isValid = null): bool|Element {
         if ($isValid === null) {
             if ($this->disabled() || $this->readOnly()) {
                 return true;

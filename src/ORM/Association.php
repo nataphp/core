@@ -380,7 +380,7 @@ class Association extends NataObject {
  * @param array $defaultValues Default values
  * @return array|$this
  */
-    public function defaultValues(array $defaultValues = null) {
+    public function defaultValues(?array $defaultValues = null) {
         if ($defaultValues === null) {
             return $this->_defaultValues;
         }
@@ -482,7 +482,7 @@ class Association extends NataObject {
  * @param bool $polymorphic Polymorphic source model for foreign key.
  * @return $this|bool
  */
-    public function polymorphic(bool $polymorphic = null) {
+    public function polymorphic(?bool $polymorphic = null) {
         if ($polymorphic === null) {
             if ($this->_polymorphic === null && $this->_foreignAssociation) {
                 $this->_polymorphic = $this->foreignAssociation()->polymorphic();

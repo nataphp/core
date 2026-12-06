@@ -404,7 +404,7 @@ class Editor extends NataObject {
  * @param int $cropHeight Crop height
  * @return $this
  */
-    public function cropFromCenter(int $cropWidth, int $cropHeight = null) {
+    public function cropFromCenter(int $cropWidth, ?int $cropHeight = null) {
         if ($this->_processMode === false) {
             $this->_newDimensions = $this->calcSize($cropWidth, $cropHeight);
             return $this->_addCall(__FUNCTION__, func_get_args());
@@ -759,7 +759,7 @@ class Editor extends NataObject {
  * @param string $format Format
  * @return string
  */
-    public function getImageAsString(string $format = null) {
+    public function getImageAsString(?string $format = null) {
         $this->_processImage();
         return $this->_loadProcessor()->getImageAsString($format);
     }
@@ -1037,7 +1037,7 @@ class Editor extends NataObject {
  *
  * @return bool True if is hash, false otherwise
  */
-    protected function _isHashName(Image $image = null) {
+    protected function _isHashName(?Image $image = null) {
         return $image->sha1(true) === $image->info('filename');
     }
 

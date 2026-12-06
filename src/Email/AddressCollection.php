@@ -184,13 +184,13 @@ class AddressCollection extends ArrayIterator implements JsonSerializable {
  * @param int $key Key offset.
  * @return void
  */
-    protected function _appendAddresses($addresses, int $key = null) {
+    protected function _appendAddresses($addresses, ?int $key = null) {
         if (is_string($addresses) && (strpos($addresses, '[') === 0 || strpos($addresses, '{') === 0)) {
             $addresses = json_decode($addresses, true);
         }
 
         if (is_string($addresses)) {
-            $addresses = strpos($addresses, ',') === false ? [$addresses] : str_getcsv($addresses);
+            $addresses = strpos($addresses, ',') === false ? [$addresses] : str_getcsv($addresses, ',', '"', '\\');
         } elseif (!is_array($addresses)) {
             $addresses = [$addresses];
         }

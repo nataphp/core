@@ -175,7 +175,7 @@ class Provider extends NataObject {
  * @param string $folder Folder name
  * @return $this|boolean
  */
-    public function folder(string $folder = null) {
+    public function folder(?string $folder = null) {
         $currentFolder = $this->config('folder');
         if (func_num_args() === 0) {
             return $currentFolder;

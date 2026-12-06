@@ -3,6 +3,21 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Fixed
+
+- **No deprecation warnings on PHP 8.4.**
+  - 191 parameters with a `null` default and a type that did not allow it
+    (`Table::schema()`, `Query::contain()`, `Entity::isNew()`, the
+    associations, the views, `I18n`…) now say so: `?Type` or `Type|null`.
+    Nothing changes in behaviour, and subclasses that keep `Type $x = null`
+    stay compatible.
+  - `Error\Handler` no longer uses `E_STRICT` (PHP 8 never raises it) or
+    `trigger_error(..., E_USER_ERROR)`: when the error renderer itself fails,
+    it calls the configured error handler and stops, as before.
+  - `Email\AddressCollection` passes `str_getcsv()` its escape character.
+
 ## 2.1.2 (2026-12-06)
 
 ### Fixed

@@ -193,7 +193,7 @@ class Mailer implements JsonSerializable {
  * @param Message $message Message
  * @return Message|Mailer
  */
-    public function message(Message|string $message = null) {
+    public function message(Message|string|null $message = null) {
         if (func_num_args() === 0) {
             if ($this->_template && !$this->_message->textMessage() && !$this->_message->htmlMessage()) {
                 $this->render();

@@ -221,7 +221,7 @@ class SetOld {
  * @param string $key Image set key name
  * @return array Get collection of images or single file info
  */
-    public function get(string $aspectRatio = 'original', int|string $width = null, int $dpi = 1, string $store = null, string $key = null): array {
+    public function get(string $aspectRatio = 'original', int|string|null $width = null, int $dpi = 1, ?string $store = null, ?string $key = null): array {
         if ($this->config('fallbackToOriginal') === true) {
             return $this->_getOriginalAsSet();
         }
@@ -246,7 +246,7 @@ class SetOld {
  * @return array Set of images in given aspect ratio created
  * @throws FilesystemException When source image doesn't exist or path is missing
  */
-    public function create(string $aspectRatio = 'original', string $store = null, string $key = null): array {
+    public function create(string $aspectRatio = 'original', ?string $store = null, ?string $key = null): array {
         if (!$this->_image->exists() && $this->config('dryRun') === false) {
             throw new FilesystemException(sprintf('Cannot create image set. "%s" does not exist.', $this->_image->metadata('path')));
         }
@@ -280,7 +280,7 @@ class SetOld {
  * @param string $key Image set key name
  * @return string Srcset string for use in <img srcset="...">
  */
-    public function getSrcset($aspectRatio = 'original', string $store = null, string $key = null): string {
+    public function getSrcset($aspectRatio = 'original', ?string $store = null, ?string $key = null): string {
         $aspectRatio = $this->_getAspectRatio($aspectRatio);
         $key = $this->_getSetKey($key);
         if (isset(static::$_set[$this->_sha1][$aspectRatio][$key . '_srcset'])) {
@@ -742,7 +742,7 @@ class SetOld {
  * @param string $basePath Base path
  * @return string Source image path
  */
-    public function basePath(string $basePath = null) {
+    public function basePath(?string $basePath = null) {
         if ($basePath === null) {
             if ($this->_basePath === null) {
                 $this->_basePath = $this->config('basePath') ?? $this->_image->metadata('path');
@@ -797,7 +797,7 @@ class SetOld {
  * @param array|string $list List of images
  * @return array|self List of images or self
  */
-    public function list(array|string $list = null) {
+    public function list(array|string|null $list = null) {
         if ($list === null) {
             return static::$_set[$this->_sha1] ?? [];
         }

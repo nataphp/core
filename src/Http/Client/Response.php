@@ -147,7 +147,7 @@ class Response {
  * @param \Nata\Http\Client\Response $previous Previous response instance
  *  This is useful for redirects, that you can access previous response data
  */
-    public function __construct(array $data, Response $previous = null) {
+    public function __construct(array $data, ?Response $previous = null) {
         $this->_previous = $previous;
         $this->_request = $data['request'];
         $this->_body = &$data['body'];

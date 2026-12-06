@@ -114,7 +114,7 @@ class FileStorage {
  * @param array $options File options
  * @return mixed File/Image/etc instance
  */
-    public static function get(string $path, string $store = null, array $options = []) {
+    public static function get(string $path, ?string $store = null, array $options = []) {
         $options += [
             'name' => null,
             'asObject' => false,
@@ -380,7 +380,7 @@ class FileStorage {
  * @param array $options Put one-time options (it will overwrite the )
  * @return FileHandler File handler for the moved file
  */
-    public static function move(string $path, string $oldStore, string $newStore, string $newPath = null, array $options = []) {
+    public static function move(string $path, string $oldStore, string $newStore, ?string $newPath = null, array $options = []) {
         $newFile = static::copy($path, $oldStore, $newStore, $newPath, $options);
         if (!$newFile) {
             return false;
@@ -396,7 +396,7 @@ class FileStorage {
  * @param string $store Store name
  * @return bool True if successful, false otherwise
  */
-    public static function delete(string $path, string $store = null) {
+    public static function delete(string $path, ?string $store = null) {
         [$path, $store] = static::_extractPathAndStore($path, $store);
         return static::store($store)->delete($path);
     }
@@ -408,7 +408,7 @@ class FileStorage {
  * @param string $store Store name
  * @return bool True if exists, false otherwise
  */
-    public static function exists(string $path, string $store = null): bool {
+    public static function exists(string $path, ?string $store = null): bool {
         [$path, $store] = static::_extractPathAndStore($path, $store);
         return static::store($store)->exists($path);
     }
@@ -422,7 +422,7 @@ class FileStorage {
  * @return array|null Information, or null when the file does not exist
  * @throws \Nata\FilesystemManager\Exception\FileStorageException When the store cannot be asked or does not support it.
  */
-    public static function info(string $path, string $store = null): ?array {
+    public static function info(string $path, ?string $store = null): ?array {
         [$path, $store] = static::_extractPathAndStore($path, $store);
         return static::store($store)->info($path);
     }
@@ -435,7 +435,7 @@ class FileStorage {
  * @return string|null Contents, or null when the file does not exist
  * @throws \Nata\FilesystemManager\Exception\FileStorageException When the store cannot be asked or does not support it.
  */
-    public static function read(string $path, string $store = null): ?string {
+    public static function read(string $path, ?string $store = null): ?string {
         [$path, $store] = static::_extractPathAndStore($path, $store);
         return static::store($store)->read($path);
     }
@@ -447,7 +447,7 @@ class FileStorage {
  * @param string $store Store name
  * @return string File's path
  */
-    public static function path(string $fullPath, string $store = null): string {
+    public static function path(string $fullPath, ?string $store = null): string {
         [$path, $store] = static::_extractPathAndStore($fullPath, $store);
         return static::store($store)->path($path);
     }
@@ -464,7 +464,7 @@ class FileStorage {
  * @param string $store Store name
  * @return string File's relative URL
  */
-    public static function url(string|File $path, string $store = null, array $options = []): ?string {
+    public static function url(string|File $path, ?string $store = null, array $options = []): ?string {
         if (is_string($path) && str_contains($path, 'http') === true) {
             return $path;
         }

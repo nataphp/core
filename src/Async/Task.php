@@ -109,7 +109,7 @@ class Task {
  * @param int|null $priority
  * @return int
  */
-    public function priority(int $priority = null): self|int {
+    public function priority(?int $priority = null): self|int {
         if ($priority === null) {
             return $this->_priority;
         }

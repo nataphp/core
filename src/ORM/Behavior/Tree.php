@@ -474,7 +474,7 @@ class Tree extends Behavior {
  * @param \Nata\ORM\Entity $parentNode The parent entity to check
  * @return bool True if $parentNode is parent of $node, false otherwise
  */
-    public function isChild(Entity $node, Entity $parentNode = null): bool {
+    public function isChild(Entity $node, ?Entity $parentNode = null): bool {
         if (!($node->id > 0)) {
             throw new InvalidArgumentException("The primary key is required for isChild");
         }

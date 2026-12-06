@@ -93,7 +93,7 @@ class Schema {
  * @param string $tableName
  * @return $this|string
  */
-    public function tableName(string $tableName = null) {
+    public function tableName(?string $tableName = null) {
         if ($tableName === null) {
             if ($this->_tableName === null) {
                 throw new SchemaException('Table name not set.');

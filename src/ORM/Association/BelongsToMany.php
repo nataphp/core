@@ -214,7 +214,7 @@ class BelongsToMany extends Association {
  * @param array $joinDefaultValues Join table default values
  * @return array|$this
  */
-    public function joinDefaultValues(array $joinDefaultValues = null) {
+    public function joinDefaultValues(?array $joinDefaultValues = null) {
         if ($joinDefaultValues === null) {
             return $this->_joinDefaultValues;
         }
@@ -1031,7 +1031,7 @@ class BelongsToMany extends Association {
  * @param \Closure $builder Query builder
  * @return \Nata\ORM\ResultSet
  */
-    public function of($entity, Closure $queryBuilder = null) {
+    public function of($entity, ?Closure $queryBuilder = null) {
         if ($this->polymorphicTarget() === true) {
             return $this->_loadFromDynamicTarget($entity, $queryBuilder);
         }
@@ -1081,7 +1081,7 @@ class BelongsToMany extends Association {
  * @param \Closure $builder Query builder
  * @return \Nata\ORM\ResultSet
  */
-    protected function _loadFromDynamicTarget($entity, Closure $queryBuilder = null) {
+    protected function _loadFromDynamicTarget($entity, ?Closure $queryBuilder = null) {
         $junctionTable = $this->junction();
         if (!$junctionTable) {
             return;

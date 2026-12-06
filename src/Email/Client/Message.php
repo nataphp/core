@@ -1257,7 +1257,7 @@ class Message {
  * @param array Data Email data/properties
  * @return array Email data/properties
  */
-    protected function _properties(array $data = null) {
+    protected function _properties(?array $data = null) {
         $properties = get_object_vars($this);
         $list = array_keys($properties);
         if ($data === null) {

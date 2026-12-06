@@ -440,7 +440,7 @@ class HasMany extends Association {
  * @param \Closure $builder Query builder
  * @return \Nata\ORM\ResultSet
  */
-    public function of($entity, Closure $queryBuilder = null) {
+    public function of($entity, ?Closure $queryBuilder = null) {
         $foreignKey = $this->foreignKey();
         $source = $this->source();
         $target = $this->target();

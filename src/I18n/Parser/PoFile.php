@@ -192,7 +192,7 @@ class PoFile {
  * @param string $value Value
  * @return array|$this
  */
-    public function addHeader($header, string $value = null) {
+    public function addHeader($header, ?string $value = null) {
         if (is_string($header) && $value) {
             $header = [$header => $value];
         }

@@ -106,7 +106,7 @@ class GD extends Processor {
  * @return $this
  * @throws \InvalidArgumentException When invalid color provided
  */
-    public function text(string $text, int $size, int $angle = 0, int $offsetX = 0, int $offsetY = 0, array $color = [255, 255, 255], string $fontFile = null) {
+    public function text(string $text, int $size, int $angle = 0, int $offsetX = 0, int $offsetY = 0, array $color = [255, 255, 255], ?string $fontFile = null) {
         if (count($color) < 3) {
             throw new InvalidArgumentException(
                 'Color must be an RGB array with 3 values'
@@ -1182,7 +1182,7 @@ class GD extends Processor {
  * @param string $format Format
  * @return string
  */
-    public function getImageAsString(string $format = null) {
+    public function getImageAsString(?string $format = null) {
         $data = null;
         ob_start();
         $this->show(true, $format);

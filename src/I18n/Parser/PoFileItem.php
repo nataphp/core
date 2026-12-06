@@ -89,7 +89,7 @@ class PoFileItem {
  * @param bool $fuzzy Fuzzy
  * @return void
  */
-    public function __construct($singular, string $plural = null, $translated = null, string $context = null, array $references = [], ?string $format = null, bool $fuzzy = false) {
+    public function __construct($singular, ?string $plural = null, $translated = null, ?string $context = null, array $references = [], ?string $format = null, bool $fuzzy = false) {
         if (is_array($singular)) {
             extract($singular);
         }

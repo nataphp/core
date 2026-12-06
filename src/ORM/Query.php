@@ -236,7 +236,7 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * @param \Nata\ORM\EagerLoader $instance Eager loader instance
  * @return $this|\Nata\ORM\Loader\Eager
  */
-    public function eagerLoader(Eager $instance = null) {
+    public function eagerLoader(?Eager $instance = null) {
         if ($instance === null) {
             if ($this->_eagerLoader === null) {
                 $this->_eagerLoader = new Eager($this->_repository);
@@ -330,7 +330,7 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * @param closure $builder Query builder
  * @return $this
  */
-    public function contain($associations, callable $builder = null) {
+    public function contain($associations, ?callable $builder = null) {
         $this->eagerLoader()->contain($associations, $builder);
         return $this;
     }
@@ -342,7 +342,7 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * @param closure $builder Query builder
  * @return $this
  */
-    public function matching($associations, callable $builder = null) {
+    public function matching($associations, ?callable $builder = null) {
         $this->eagerLoader()->matching($associations, $builder);
         return $this;
     }
@@ -354,7 +354,7 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * @param closure $builder Query builder
  * @return $this
  */
-    public function orMatching($associations, callable $builder = null) {
+    public function orMatching($associations, ?callable $builder = null) {
         $this->eagerLoader()->orMatching($associations, $builder);
         return $this;
     }
@@ -366,7 +366,7 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * @param closure $builder Query builder
  * @return $this
  */
-    public function notMatching($associations, callable $builder = null) {
+    public function notMatching($associations, ?callable $builder = null) {
         $this->eagerLoader()->notMatching($associations, $builder);
         return $this;
     }
@@ -378,7 +378,7 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * @param closure $builder Query builder
  * @return $this
  */
-    public function orNotMatching($associations, callable $builder = null) {
+    public function orNotMatching($associations, ?callable $builder = null) {
         $this->eagerLoader()->orNotMatching($associations, $builder);
         return $this;
     }
@@ -883,7 +883,7 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * @return $this|array
  * @see \Nata\Collection\Iterator\MapReduce for details on how to use emit data to the map reducer.
  */
-    public function mapReduce(callable $mapper = null, callable $reducer = null, $overwrite = false) {
+    public function mapReduce(?callable $mapper = null, ?callable $reducer = null, $overwrite = false) {
         if ($overwrite) {
             $this->_mapReduce = [];
         }
@@ -935,7 +935,7 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * @param bool|int $mode Whether or not to overwrite, append or prepend the formatter.
  * @return $this|array
  */
-    public function formatResults(callable $formatter = null, $mode = 0) {
+    public function formatResults(?callable $formatter = null, $mode = 0) {
         if ($mode === self::OVERWRITE) {
             $this->_formatters = [];
         }

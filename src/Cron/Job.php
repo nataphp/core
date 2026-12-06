@@ -315,7 +315,7 @@ class Job extends NataObject {
  * @param integer $return_var If provided, this variable will be filled with the return code from the command
  * @return string|boolean The last line from the result of the command
  */
-    protected function exec($command, Closure $customOutput = null) {
+    protected function exec($command, ?Closure $customOutput = null) {
         $return = shell_exec($command);
         if ($customOutput) {
             $return = $customOutput(trim($return));
@@ -333,7 +333,7 @@ class Job extends NataObject {
  * @param string $color Color of the text
  * @return void
  */
-    protected function out(string|array $msg, int $newlines = 1, string $color = null) {
+    protected function out(string|array $msg, int $newlines = 1, ?string $color = null) {
         if (is_array($msg)) {
             foreach ($msg as $line) {
                 $this->out($line, $newlines, $color);

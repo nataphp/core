@@ -382,7 +382,7 @@ class Plugin {
  * @param string $connection Database connection name
  * @return bool True on success
  */
-    public static function runSchema(string $plugin, string $sqlFile, ?string $composerPath = null, string $connection = null): bool {
+    public static function runSchema(string $plugin, string $sqlFile, ?string $composerPath = null, ?string $connection = null): bool {
         if ($connection === null) {
             $connection = Configure::read('Database.config');
         }

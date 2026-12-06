@@ -67,7 +67,7 @@ class Dispatcher {
  * @param BaseApplication $application The application
  * @param boolean $bootstrap Should the environment be bootstrapped.
  */
-    public function __construct($argv = [], BaseApplication $application = null, $bootstrap = true) {
+    public function __construct($argv = [], ?BaseApplication $application = null, $bootstrap = true) {
         set_time_limit(0);
 
         if ($bootstrap) {
@@ -87,7 +87,7 @@ class Dispatcher {
  * @param \Nata\Http\BaseApplication|null $application The application
  * @return void
  */
-    public static function run($argv, BaseApplication $application = null) {
+    public static function run($argv, ?BaseApplication $application = null) {
         $dispatcher = new Dispatcher($argv, $application);
         $dispatcher->_stop($dispatcher->dispatch());
     }

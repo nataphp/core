@@ -1102,7 +1102,7 @@ class Editor extends NataObject {
  *
  * @return bool True if is hash, false otherwise
  */
-    protected function _isHashName(Image $image = null) {
+    protected function _isHashName(?Image $image = null) {
         return $image->sha1(true) === $image->info('filename');
     }
 

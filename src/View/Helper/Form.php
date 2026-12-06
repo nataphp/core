@@ -459,7 +459,7 @@ class Form extends Helper {
  * @param array $params Smarty function parameters
  * @return \Nata\Form\Form Form instance
  */
-    protected function _getForm(array $params = null) {
+    protected function _getForm(?array $params = null) {
         if ($this->_form) {
             return $this->_form;
         }

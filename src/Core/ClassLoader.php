@@ -69,7 +69,7 @@ class ClassLoader {
  * @param string $autoloader The autoloader file path.
  * @return string
  */
-    public static function autoloader(string $autoloader = null) {
+    public static function autoloader(?string $autoloader = null) {
         if ($autoloader === null) {
             return static::$_composerAutoLoader;
         }

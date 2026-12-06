@@ -177,7 +177,7 @@ class Auth extends Component {
  * @param string $action Check if action is allowed (fallsback to action in parameter)
  * @return bool True if action is accessible without authentication else false
  */
-    public function isAllowed(Controller $controller, string $action = null) {
+    public function isAllowed(Controller $controller, ?string $action = null) {
         $action = $this->_normalizeAction($action ?? $controller->request->params['action']);
         return in_array($action, $this->_allowedActions);
     }
@@ -622,7 +622,7 @@ class Auth extends Component {
  * @param \Nata\Http\Request|null $request The request to authenticate for. If empty, the current request will be used.
  * @return bool True if $user is authorized, otherwise false
  */
-    public function isAuthorized($user = null, Request $request = null) {
+    public function isAuthorized($user = null, ?Request $request = null) {
         if (empty($user) && !$this->user()) {
             return false;
         }

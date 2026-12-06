@@ -146,7 +146,7 @@ class MetadataManager implements JsonSerializable {
  * @param bool $freeze Freeze
  * @return $this
  */
-    public function freeze(bool $freeze = null) {
+    public function freeze(?bool $freeze = null) {
         if (func_num_args() === 0) {
             return $this->_freezed ?? false;
         }

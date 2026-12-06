@@ -575,7 +575,7 @@ class Message {
  * @param string $name Alternative file name
  * @return array|$this
  */
-    public function attachments(string|array $attachments = null, string $name = null) {
+    public function attachments(string|array|null $attachments = null, ?string $name = null) {
         if ($attachments === null) {
             return $this->_attachments;
         }
@@ -591,7 +591,7 @@ class Message {
  * @param string $name Alternative file name
  * @return $this
  */
-    public function addAttachments(string|array $attachments, string $name = null) {
+    public function addAttachments(string|array $attachments, ?string $name = null) {
         $this->_attachments += $this->_prepareAttachments($attachments, $name);
         return $this;
     }

@@ -60,7 +60,7 @@ class BaseApplication extends NataObject implements MiddlewareInterface {
  * @param string $configDir Application configuration directory
  * @param \Nata\Event\Manager $eventManager Event Manager instance
  */
-    public function __construct($configDir = null, Manager $eventManager = null) {
+    public function __construct($configDir = null, ?Manager $eventManager = null) {
         $this->_configDir = $configDir ?: (is_dir(ROOT . 'config') ? ROOT . 'config' . DS : App::path('Config/'));
         $this->_eventManager = $eventManager ?: Manager::instance();
     }

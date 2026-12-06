@@ -76,7 +76,7 @@ class QueryExpression {
  * @param Comparison|QueryExpression|CaseExpression|string|array $conditions Conditions
  * @param \Nata\Database\Connection $connection DB connection.
  */
-    public function __construct(Comparison|QueryExpression|CaseExpression|string|array $conditions = [], string $conjunction = 'AND', Query $query = null) {
+    public function __construct(Comparison|QueryExpression|CaseExpression|string|array $conditions = [], string $conjunction = 'AND', ?Query $query = null) {
         $this->_conjunction = strtoupper($conjunction);
         $this->_query = $query;
         if ($conditions) {
@@ -90,7 +90,7 @@ class QueryExpression {
  * @param string $conjunction Conjunction
  * @return $this|string Conjunction
  */
-    public function conjunction(string $conjunction = null) {
+    public function conjunction(?string $conjunction = null) {
         if ($conjunction === null) {
             return $this->_conjunction;
         }

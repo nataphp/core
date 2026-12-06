@@ -67,7 +67,7 @@ class Manager {
  * @param \Nata\Event\Manager $manager
  * @return \Nata\Event\Manager The global event manager
  */
-    public static function instance(Manager $manager = null): Manager {
+    public static function instance(?Manager $manager = null): Manager {
         if ($manager instanceof Manager) {
             static::$_generalManager = $manager;
         }

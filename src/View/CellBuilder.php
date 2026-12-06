@@ -59,7 +59,7 @@ class CellBuilder {
  * @throws \Nata\View\Exception\MissingCellException If Cell class was not found.
  * @throws \BadMethodCallException If Cell class does not specified cell action.
  */
-    public static function build($cell, array $data = [], array $options = [], Request $request = null, Response $response = null, $eventManager = null) {
+    public static function build($cell, array $data = [], array $options = [], ?Request $request = null, ?Response $response = null, $eventManager = null) {
         [$pluginAndCell, $action] = splitter($cell, '::');
 
         if ($action === null) {

@@ -363,7 +363,7 @@ class Client extends NataObject {
  * @param int $resumePosition The position in the remote file to start upload to
  * @return boolean True if successful, or false otherwise
  */
-    public function asyncPut($localFilename, $remoteFilename = null, $mode = FTP_BINARY, Closure $callback = null, $resumePosition = 0) {
+    public function asyncPut($localFilename, $remoteFilename = null, $mode = FTP_BINARY, ?Closure $callback = null, $resumePosition = 0) {
         $this->login();
         $connection = $this->connection();
 

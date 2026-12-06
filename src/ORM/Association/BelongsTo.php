@@ -493,7 +493,7 @@ class BelongsTo extends Association {
  * @param \Closure $queryBuilder Query builder
  * @return \Nata\ORM\Entity
  */
-    public function of(Entity $entity, Closure $queryBuilder = null) {
+    public function of(Entity $entity, ?Closure $queryBuilder = null) {
         $foreignKey = $this->foreignKey();
         $sourceId = $this->_extractPropertyValue($entity, $foreignKey);
         if (empty($sourceId)) {

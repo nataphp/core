@@ -434,7 +434,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @param \Nata\Http\Request $request Request
  * @return \Nata\Http\Request Request
  */
-    public function request(Request $request = null) {
+    public function request(?Request $request = null) {
         if ($request === null) {
             return $this->_request;
         }

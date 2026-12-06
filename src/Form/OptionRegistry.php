@@ -437,7 +437,7 @@ class OptionRegistry implements JsonSerializable {
  * @param bool $valueAsKey Value as key
  * @return bool
  */
-    public static function valueAsKey(bool $valueAsKey = null): bool {
+    public static function valueAsKey(?bool $valueAsKey = null): bool {
         if ($valueAsKey === null) {
             return static::$_valueAsKey;
         }

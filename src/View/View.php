@@ -217,7 +217,7 @@ class View extends NataObject implements Listener {
  * @param \Nata\Event\Manager $eventManager Event manager instance
  * @param array $options View options
  */
-    public function __construct(Request $request = null, Response $response = null, Manager $eventManager = null, array $options = array()) {
+    public function __construct(?Request $request = null, ?Response $response = null, ?Manager $eventManager = null, array $options = array()) {
         $this->request = $request;
         $this->response = $response;
 
@@ -243,7 +243,7 @@ class View extends NataObject implements Listener {
  * @param array $helpers List of helpers.
  * @return $this
  */
-    public function loadHelpers(array $helpers = null) {
+    public function loadHelpers(?array $helpers = null) {
         $registry = $this->helpers();
 
         if ($helpers !== null) {

@@ -44,7 +44,7 @@ class ProcessManager {
  * @param string $user OS User
  * @return void
  */
-    public function __construct(string $user = null) {
+    public function __construct(?string $user = null) {
         $this->_user = $user;
     }
 
@@ -54,7 +54,7 @@ class ProcessManager {
  * @param string $user User
  * @return $this|string
  */
-    public function user(string $user = null) {
+    public function user(?string $user = null) {
         if (func_num_args() === 0) {
             return $this->_user;
         }

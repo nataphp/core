@@ -467,7 +467,7 @@ class Upload extends Element {
  * @param array|false|null $fields Field definitions
  * @return $this|array
  */
-    public function editMetadata(array|bool $fields = null) {
+    public function editMetadata(array|bool|null $fields = null) {
         if ($fields === null) {
             return $this->_editMetadata;
         }
@@ -571,7 +571,7 @@ class Upload extends Element {
  * @param Closure $callback Callback
  * @return $this|Closure
  */
-    public function afterMove(Closure $callback = null) {
+    public function afterMove(?Closure $callback = null) {
         if ($callback === null) {
             return $this->_afterMove;
         }
@@ -959,7 +959,7 @@ class Upload extends Element {
  * @param bool $importToRepositoryOnSubmittion Import file(s) to repository on submittion
  * @return $this|bool
  */
-    public function importToRepositoryOnSubmittion(bool $importToRepositoryOnSubmittion = null) {
+    public function importToRepositoryOnSubmittion(?bool $importToRepositoryOnSubmittion = null) {
         if ($importToRepositoryOnSubmittion === null) {
             return $this->_importToRepositoryOnSubmittion;
         }
@@ -1589,7 +1589,7 @@ class Upload extends Element {
  * @param File $file File
  * @return string Error message
  */
-    private function _errorCode($code, array $fileData = null) {
+    private function _errorCode($code, ?array $fileData = null) {
         switch ($code) {
             case UPLOAD_ERR_OK:
                 return false;

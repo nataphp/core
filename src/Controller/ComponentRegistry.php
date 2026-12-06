@@ -47,7 +47,7 @@ class ComponentRegistry extends ObjectRegistry {
  * @param \Nata\Controller\Controller $controller Controller instance.
  * @return void
  */
-    public function __construct(Controller $controller = null) {
+    public function __construct(?Controller $controller = null) {
         if ($controller) {
             $this->setController($controller);
         }

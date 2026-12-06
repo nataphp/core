@@ -87,7 +87,7 @@ class Address implements JsonSerializable {
  * @param string $personal (optional) Add personal part to given address for the given address.
  * @return void
  */
-    public function __construct($address = null, string $personal = null) {
+    public function __construct($address = null, ?string $personal = null) {
         if ($personal !== null) {
             $this->personal($personal);
         }
@@ -247,7 +247,7 @@ class Address implements JsonSerializable {
  * @param string $personal Personal part
  * @return string|$this Personal
  */
-    public function personal(string $personal = null) {
+    public function personal(?string $personal = null) {
         if ($personal === null) {
             return $this->_personal;
         }
@@ -268,7 +268,7 @@ class Address implements JsonSerializable {
  * @param string $name Name part
  * @return string|$this Name
  */
-    public function name(string $name = null) {
+    public function name(?string $name = null) {
         return $this->personal($name);
     }
 
@@ -278,7 +278,7 @@ class Address implements JsonSerializable {
  * @param string $mailbox Mailbox
  * @return string|$this Personal
  */
-    public function mailbox(string $mailbox = null) {
+    public function mailbox(?string $mailbox = null) {
         if ($mailbox === null) {
             return $this->_mailbox;
         }
@@ -292,7 +292,7 @@ class Address implements JsonSerializable {
  * @param string $host Host
  * @return string|$this Host
  */
-    public function host(string $host = null) {
+    public function host(?string $host = null) {
         if ($host === null) {
             return $this->_host;
         }
@@ -306,7 +306,7 @@ class Address implements JsonSerializable {
  * @param string $email Email address
  * @return string|$this Email address
  */
-    public function email(string $email = null) {
+    public function email(?string $email = null) {
         if ($email === null) {
             return $this->_mailbox && $this->_host ? $this->_mailbox . '@' . $this->_host : null;
         }

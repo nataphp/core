@@ -796,7 +796,7 @@ class Table extends NataObject implements Listener {
  * @param Schema $schema Table Schema instance
  * @return Schema|$this
  */
-    public function schema(Schema $schema = null) {
+    public function schema(?Schema $schema = null) {
         if ($schema === null) {
             if ($this->_schema === null) {
                 $this->_schema = $this->connection()->schema()->tableName($this->table());

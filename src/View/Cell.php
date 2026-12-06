@@ -139,7 +139,7 @@ abstract class Cell extends NataObject implements Listener {
  * @param \Nata\Http\Response $response Response instance
  * @param array $options Options
  */
-    public function __construct(Request $request = null, Response $response = null, Manager $eventManager = null, array $options = []) {
+    public function __construct(?Request $request = null, ?Response $response = null, ?Manager $eventManager = null, array $options = []) {
         if ($this->name === null) {
             $this->name = App::classShortName($this);
         }

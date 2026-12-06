@@ -116,7 +116,7 @@ class Promise {
  *
  * @param callable $executor Function that receives resolve and reject functions.
  */
-    public function __construct(callable $executor = null) {
+    public function __construct(?callable $executor = null) {
         if (!$executor) {
             return;
         }
@@ -203,7 +203,7 @@ class Promise {
  * @param callable|null $onRejected
  * @return Promise
  */
-    public function then(callable $onFulfilled = null, callable $onRejected = null) {
+    public function then(?callable $onFulfilled = null, ?callable $onRejected = null) {
         $promise = new Promise();
 
         $wrappedOnFulfilled = function ($value) use ($onFulfilled, $promise) {

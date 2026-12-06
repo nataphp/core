@@ -100,7 +100,7 @@ class JsonWebToken extends Service {
  * @param array $header Header
  * @return array Header
  */
-    public function header(array $header = null) {
+    public function header(?array $header = null) {
         if (func_num_args() === 0) {
             return $this->_header;
         }
@@ -116,7 +116,7 @@ class JsonWebToken extends Service {
  * @param array $payload Payload
  * @return array Payload
  */
-    public function payload(array $payload = null) {
+    public function payload(?array $payload = null) {
         if (func_num_args() === 0) {
             return $this->_payload;
         }

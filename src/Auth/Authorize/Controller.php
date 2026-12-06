@@ -65,7 +65,7 @@ class Controller extends Base {
  * @return \Nata\Controller\Controller
  * @throws \Nata\Core\Exception\Exception If controller does not have method `isAuthorized()`.
  */
-    public function controller(NataController $controller = null) {
+    public function controller(?NataController $controller = null) {
         if ($controller) {
             if (!method_exists($controller, 'isAuthorized')) {
                 throw new \Exception(sprintf(

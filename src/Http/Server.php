@@ -107,7 +107,7 @@ class Server extends NataObject implements Listener  {
  * @return void
  * @throws \RuntimeException When the application does not make a response.
  */
-    public function run(Request $request = null, Response $response = null) {
+    public function run(?Request $request = null, ?Response $response = null) {
         $this->_app->bootstrap();
 
         $request = $request ?: new Request;
