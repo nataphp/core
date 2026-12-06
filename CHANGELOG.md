@@ -3,6 +3,17 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Fixed
+
+- **`Session\Database` and `Session\Cache` no longer raise a deprecation
+  warning when loaded.** Their `gc()` declared `bool`, where
+  `SessionHandlerInterface::gc()` returns `int|false`. It now returns the number
+  of sessions removed: `Database` counts the deleted rows (0 when the call does
+  not collect, `false` when the delete fails); `Cache` returns 0, because the
+  cache does not say how many it removed.
+
 ## 2.1.3 (2026-12-06)
 
 ### Fixed

@@ -116,11 +116,11 @@ class Cache implements SessionHandlerInterface {
  * Helper function called on gc for cache sessions.
  *
  * @param int $maxlifetime Sessions that have not updated for the last maxlifetime seconds will be removed.
- * @return bool Always true.
+ * @return int|false Always 0: the cache does not say how many sessions it removed.
  */
-    public function gc($maxlifetime): bool {
+    public function gc($maxlifetime): int|false {
         NataCache::gc($this->_options['config'], time() - $maxlifetime);
-        return true;
+        return 0;
     }
 
 }

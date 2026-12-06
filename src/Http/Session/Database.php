@@ -185,14 +185,15 @@ class Database implements SessionHandlerInterface {
  * Helper function called on gc for database sessions.
  *
  * @param int $maxlifetime Sessions that have not updated for the last maxlifetime seconds will be removed.
- * @return bool True on success, false on failure.
+ * @return int|false Number of sessions removed (0 when this call does not collect), or false on failure.
  */
-    public function gc($maxlifetime): bool {
+    public function gc($maxlifetime): int|false {
         if (($this->_gcProbability === 100) || !(time() % (100 - $this->_gcProbability) !== 0)) {
-            $this->_table->deleteAll(['expires <' => time()]);
+            $removed = $this->_table->deleteAll(['expires <' => time()]);
             static::$_gc = true;
+            return $removed === false ? false : (int)$removed;
         }
-        return true;
+        return 0;
     }
 
 }
