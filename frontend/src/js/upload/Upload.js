@@ -10,6 +10,8 @@
  */
 /* global Dropzone */
 
+import { parseDataset } from '../dataset.js';
+
 // ---------------------------------------------------------------------------
 // SVG file-type icon template — extension placeholder: {{EXT}}
 // ---------------------------------------------------------------------------
@@ -30,7 +32,29 @@ const SVG_TEMPLATE = '<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmln
  * @returns {string}
  */
 function _t(singular, args) {
-    return typeof window.__ === 'function' ? window.__(singular, args) : singular;
+    return typeof window.__ === 'function' ? window.__(singular, args) : _format(singular, args);
+}
+
+/**
+ * Replaces %s, %d and %i with the values, in order, when the Nata gettext
+ * helpers are not on the page (the bundle works without nata.min.js).
+ *
+ * @param {string} text Text with placeholders.
+ * @param {*} [args] One value or an array of values.
+ * @returns {string}
+ */
+function _format(text, args) {
+    if (args === undefined || args === null) {
+        return text;
+    }
+    const values = Array.isArray(args) ? args.slice() : [args];
+    return String(text).replace(/%%|%[sdi]/g, (match) => {
+        if (match === '%%') {
+            return '%';
+        }
+        const value = values.length ? values.shift() : '';
+        return match === '%s' ? String(value) : String(parseInt(value, 10) || 0);
+    });
 }
 
 /**
@@ -42,7 +66,7 @@ function _t(singular, args) {
  * @returns {string}
  */
 function _tn(singular, plural, count) {
-    return typeof window.__n === 'function' ? window.__n(singular, plural, count) : (count === 1 ? singular : plural);
+    return typeof window.__n === 'function' ? window.__n(singular, plural, count) : _format(count === 1 ? singular : plural, count);
 }
 
 /**
@@ -195,9 +219,9 @@ const CONFIG_KEYS = [
  * @returns {object}
  */
 function _readConfig(el) {
-    const data = (window.nata && typeof window.nata.parseDataset === 'function')
-        ? window.nata.parseDataset(el)
-        : (el.dataset || {});
+    // Parsed here ("false" is false): el.dataset gives strings, and without
+    // nata.min.js every uploader started disabled
+    const data = el.dataset ? parseDataset(el) : {};
 
     return {
         disabled: data.disabled,
@@ -2133,3 +2157,6 @@ export default class Upload {
 
 }
 
+
+// For the tests (tests/js/upload.test.mjs)
+export { _readConfig as readConfig, _t as translate, _tn as translatePlural };

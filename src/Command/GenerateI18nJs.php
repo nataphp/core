@@ -251,7 +251,7 @@ class GenerateI18nJs extends Command {
  * Convert the I18n catalogue of a domain to the structure read by i18n.js.
  *
  * The PHP catalogue keeps messages without context under "msgctxt_" and
- * internal keys (last modification "__lmf__", "_reversei18n"); i18n.js looks
+ * internal keys (last modification "__lmf__", file "__file__", "_reversei18n"); i18n.js looks
  * messages up directly in the category and only uses "msgctxt_{context}"
  * when a context is given.
  *
@@ -263,7 +263,7 @@ class GenerateI18nJs extends Command {
             if (!is_array($messages)) {
                 continue;
             }
-            unset($messages['__lmf__'], $messages['_reversei18n']);
+            unset($messages['__lmf__'], $messages['__file__'], $messages['_reversei18n']);
             if (isset($messages['msgctxt_']) && is_array($messages['msgctxt_'])) {
                 $messages = $messages['msgctxt_'] + $messages;
                 unset($messages['msgctxt_']);

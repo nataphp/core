@@ -17,7 +17,9 @@
 
 namespace Nata\Cron;
 
+use Nata\Cache\Cache;
 use Nata\Core\App;
+use Nata\Core\ComposerPlugins;
 use Nata\Core\Configure;
 use Nata\Utility\Inflector;
 use Nata\Console\ProcessManager;
@@ -141,12 +143,21 @@ class Dispatcher {
     }
 
 /**
+ * The app's config folder.
+ *
+ * @return string
+ */
+    protected function _configDir() {
+        return is_dir(ROOT . 'config') ? ROOT . 'config' . DS : App::path('Config/');
+    }
+
+/**
  * Initializes the environment and loads the Nata core.
  *
  * @return boolean Success.
  */
     protected function _bootstrap() {
-        $configDir = is_dir(ROOT . 'config') ? ROOT . 'config' . DS : App::path('Config/');
+        $configDir = $this->_configDir();
 
         Configure::write('App', [
             'base' => false,
@@ -159,13 +170,57 @@ class Dispatcher {
             'maintenance' => false
         ]);
 
-        include $configDir . 'core.inc.php';
+        // The same defaults and settings as the console (bin/nata.php): the
+        // apps configure in the .env and bootstrap.inc.php, and have no
+        // core.inc.php, which was included without checking (cron failed)
+        Configure::loadEnv(ROOT . '.env');
+        Configure::write('debug', false);
+        Configure::write('development', false);
+        Configure::write('Cache', ['disabled' => false]);
+        Configure::write('maintenance', [
+            'enabled' => false,
+            'level' => 1,
+            'description' => null,
+            'until' => null,
+            'allowedIp' => [],
+        ]);
+        Configure::write('Error', [
+            'handler' => '\Nata\Error\Handler::handleError',
+            'cronHandler' => '\Nata\Cron\ErrorHandler::handleError',
+            'level' => E_ALL & ~E_DEPRECATED,
+            'trace' => true
+        ]);
+        Configure::write('Exception', [
+            'handler' => '\Nata\Error\Handler::handleException',
+            'cronHandler' => '\Nata\Cron\ErrorHandler::handleError',
+            'renderer' => '\Nata\Error\Renderer',
+            'log' => true,
+            'skipLog' => ['NotFoundException', 'UnderMaintenanceException']
+        ]);
+        if (!in_array('__nata_core__', Cache::configured(), true)) {
+            Cache::config('__nata_core__', [
+                'engine' => ['Apc', 'File'],
+                'duration' => '10 days'
+            ]);
+        }
+
+        // An older app configures everything in core.inc.php
+        if (is_file($configDir . 'core.inc.php')) {
+            include $configDir . 'core.inc.php';
+        }
+
+        Configure::writeFromEnv();
+        if (is_file($configDir . 'local.inc.php')) {
+            include $configDir . 'local.inc.php';
+        }
 
         if (file_exists($configDir . 'database.inc.php')) {
             include $configDir . 'database.inc.php';
         }
 
         include $configDir . 'bootstrap.inc.php';
+
+        ComposerPlugins::load();
 
         // Improve PHP configuration to prevent issues
         ini_set('upload_max_filesize', '100M');

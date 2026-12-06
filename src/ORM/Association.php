@@ -255,6 +255,9 @@ class Association extends NataObject {
         }
         if ($options['sort'] !== null) {
             $this->_sort = $options['sort'];
+        } elseif (!empty($options['order'])) {
+            // 'order', as in find() and CakePHP: it was ignored without a word
+            $this->_sort = $options['order'];
         }
 
         $this->initialize($options);

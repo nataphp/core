@@ -478,7 +478,7 @@ class I18n {
 
         $cacheKey = $domain . '_' . $l10n->lang;
         if (!isset($_this->_domains[$domain][$l10n->lang]) && $_this->_cacheEnabled === true) {
-            $_this->_domains[$domain][$l10n->lang] = Cache::read($cacheKey, '__nata_core__');
+            $_this->_domains[$domain][$l10n->lang] = static::_fresh(Cache::read($cacheKey, '__nata_core__'));
         }
 
         if (!isset($_this->_domains[$domain][$l10n->lang][$category])) {
@@ -581,7 +581,7 @@ class I18n {
 
         $cacheKey = $domain . '_' . $l10n->lang;
         if (!isset($_this->_domains[$domain][$l10n->lang]) && $_this->_cacheEnabled === true) {
-            $_this->_domains[$domain][$l10n->lang] = Cache::read($cacheKey, '__nata_core__');
+            $_this->_domains[$domain][$l10n->lang] = static::_fresh(Cache::read($cacheKey, '__nata_core__'));
         }
 
         if (!isset($_this->_domains[$domain][$l10n->lang][$category]['_reversei18n'])) {
@@ -973,6 +973,30 @@ class I18n {
     }
 
 /**
+ * Translations read from the cache, or false when a .po/.mo file they came
+ * from changed or is gone: an edited translation showed only after the
+ * cache was cleared.
+ *
+ * @param mixed $cached What the cache had for a domain and language
+ * @return mixed
+ */
+    protected static function _fresh($cached) {
+        if (!is_array($cached)) {
+            return $cached;
+        }
+        foreach ($cached as $messages) {
+            if (!is_array($messages) || !isset($messages['__file__'])) {
+                continue;
+            }
+            clearstatcache(true, $messages['__file__']);
+            if (!is_file($messages['__file__']) || filemtime($messages['__file__']) !== ($messages['__lmf__'] ?? null)) {
+                return false;
+            }
+        }
+        return $cached;
+    }
+
+/**
  * Loads the binary .mo file and returns array of translations
  *
  * @param string $filename Binary .mo file to load
@@ -992,6 +1016,7 @@ class I18n {
         if ($className) {
             $translations = (new $className($filename))->getMessages();
             $translations['__lmf__'] = filemtime($filename);
+            $translations['__file__'] = $filename;
         }
         return $translations;
     }

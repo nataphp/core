@@ -141,8 +141,10 @@ class Form extends Helper {
         }
 
         $attrs = $form->attributes()->set('data-nata-form-theme', $theme);
+        // Added to the form's classes: replacing them dropped 'nata form-ajax',
+        // and the form was submitted natively, without its token
         if ($params['class']) {
-            $attrs->set('class', $params['class']);
+            $attrs->addClass(trim(preg_replace('/\s+/', ' ', (string)$params['class'])));
         }
 
         if ($params['attrs']) {

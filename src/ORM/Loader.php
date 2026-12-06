@@ -232,8 +232,61 @@ protected $_table;
             $config += $this->_defaultOptions;
 
             $associations = [$associations => $config];
+        } elseif (is_array($associations)) {
+            $associations = $this->_flatten($associations);
         }
         return $associations;
+    }
+
+/**
+ * Nested associations in dot notation: ['Dishes' => ['DishPortions']]
+ * becomes ['Dishes' => [], 'Dishes.DishPortions' => []]. Only the dot
+ * notation was understood: the nested list was read as the options of the
+ * association, so nothing under it was loaded, without an error.
+ *
+ * In the array of an association, a list entry ('DishPortions') or a key
+ * that starts with a capital letter ('DishPortions' => [...]) is an
+ * association; the other keys (builder, entity, target...) are its options.
+ *
+ * @param array $associations Associations, as given to contain()
+ * @param string $prefix Path of the parent association, with the dot
+ * @return array
+ */
+    private function _flatten(array $associations, string $prefix = '') {
+        $flat = [];
+        foreach ($associations as $alias => $value) {
+            if (is_int($alias)) {
+                if ($prefix === '') {
+                    $flat[] = $value;
+                } else {
+                    $flat[$prefix . $value] = [];
+                }
+                continue;
+            }
+
+            if (!is_array($value)) {
+                $flat[$prefix . $alias] = $value;
+                continue;
+            }
+
+            $options = $nested = [];
+            foreach ($value as $key => $item) {
+                $isAssociation = is_int($key)
+                    ? is_string($item)
+                    : !array_key_exists($key, $this->_defaultOptions) && ctype_upper(substr($key, 0, 1));
+                if ($isAssociation) {
+                    $nested[$key] = $item;
+                } else {
+                    $options[$key] = $item;
+                }
+            }
+
+            $flat[$prefix . $alias] = $options;
+            if ($nested) {
+                $flat = array_merge($flat, $this->_flatten($nested, $prefix . $alias . '.'));
+            }
+        }
+        return $flat;
     }
 
 /**

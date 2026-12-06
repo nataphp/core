@@ -1183,12 +1183,47 @@ class Form extends NataObject implements Listener, JsonSerializable {
             'timestamp' => $this->timestamp() ? $this->timestamp()->timestamp() : null,
             'clear' => $this->_clear,
             'disable' => $this->_disable,
-            'isValid' => $this->_isValid,
+            'isValid' => $this->_isValid === true && $this->_hasElementErrors() ? false : $this->_isValid,
             'refererUrl' => $this->refererUrl(),
             'fieldsets' => $this->fieldsets()->toArray(),
             'elements' => $this->elements()->toArray(),
             'groups' => $this->groups()->toArray()
         ];
+    }
+
+/**
+ * Marks a field as invalid after the validation, with its message (an error
+ * from the model, a rule that needs the database): the form is no longer
+ * valid and the error reaches the JSON response.
+ *
+ * @param string $field Element name
+ * @param string $message Error message
+ * @return $this
+ * @throws \InvalidArgumentException when the form has no such element
+ */
+    public function invalidate(string $field, string $message) {
+        $element = $this->elements()->get($field);
+        if (!$element) {
+            throw new \InvalidArgumentException(sprintf('The form "%s" has no element "%s".', $this->_form, $field));
+        }
+        $element->error($message);
+        $this->_isValid = false;
+
+        return $this;
+    }
+
+/**
+ * Whether an element of the form has an error now.
+ *
+ * @return bool
+ */
+    protected function _hasElementErrors() {
+        foreach ($this->elements()->get() as $element) {
+            if ($element->hasError()) {
+                return true;
+            }
+        }
+        return false;
     }
 
 /**

@@ -218,6 +218,9 @@ class ResultSet extends Collection implements JsonSerializable, ArrayAccess, Ser
 
             if ($query->hydrate() && $result && !($result instanceof Entity)) {
                 $repository = $query->repository();
+                if (is_array($result) && $repository->decodeJson()) {
+                    $result = $repository->decodeJsonColumns($result);
+                }
                 $result = $repository->newEntity($result, [
                     'markClean' => true
                 ])->accessible($repository->primaryKey(), false);

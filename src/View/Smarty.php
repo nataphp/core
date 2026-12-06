@@ -411,28 +411,6 @@ class Smarty extends View {
     }
 
 /**
- * Folders where the app overrides a plugin's templates: the same relative
- * path under templates/plugin/{Plugin}/, from the deepest folder up to that
- * root (never above it, so the app's other templates keep their place after
- * the plugin's). A missing folder is harmless: Smarty skips it.
- *
- * @param string $plugin Plugin name (e.g. 'Notify').
- * @param string $relative Channel, prefix, theme and folder (e.g. '/http/Platform/Dashboard').
- * @return array<int, string> Folders, deepest first.
- */
-    protected function _pluginOverridePaths($plugin, $relative) {
-        $root = rtrim(App::path('Template' . DS . 'plugin' . DS . $plugin), DS);
-        $current = $root . rtrim($relative, DS);
-        $paths = [$current];
-        while (strlen($current) > strlen($root)) {
-            $current = dirname($current);
-            $paths[] = $current;
-        }
-
-        return $paths;
-    }
-
-/**
  * Get paths to folder's parent.
  *
  * @param string $deepPath Deepest path.

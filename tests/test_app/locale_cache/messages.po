@@ -1,0 +1,7 @@
+# Fixture of tests/I18n/TranslationCacheTest.php
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Hello"
+msgstr "Olá"

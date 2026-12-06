@@ -805,6 +805,11 @@ class Element extends NataObject implements Listener {
  * @return $this|string
  */
     public function error($error = null) {
+        // An element with an error is not valid, also when the error comes
+        // after the validation (the form's JSON said it was)
+        if ($error !== null && $error !== false && $error !== '') {
+            $this->_isValid = false;
+        }
         return $this->_property('_error', $error);
     }
 
@@ -1512,7 +1517,6 @@ class Element extends NataObject implements Listener {
             $this->_View = ViewBuilder::build()
                 ->set('element', $this)
                 ->templatePath('Form/' . $this->_theme)
-                ->compileCheck(false)
                 ->layout($this->_layout);
         }
         return $this->_View;

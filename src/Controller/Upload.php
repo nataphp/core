@@ -37,7 +37,7 @@ class Upload extends Controller {
     public function presignedFormUploadUrl() {
         $this->loadComponent('Csrf');
 
-        if (!$this->Auth->isAuthorized()) {
+        if (!$this->_isAuthorized()) {
             return $this->response->json([
                 'error' => 'Unauthorized',
             ]);
@@ -49,7 +49,7 @@ class Upload extends Controller {
                 'name' => $this->request->data('sha256'),
                 'extension' => $this->request->data('extension'),
                 'sha256' => $this->request->data('sha256'),
-                'sha256_5' => substr($this->request->data('sha256'), 0, 5),
+                'sha256_5' => substr((string)$this->request->data('sha256'), 0, 5),
             ],
             'uploads/tmp/{mime_top_level}/{sha256_5}/{name}{extension}',
             [
@@ -82,6 +82,26 @@ class Upload extends Controller {
             'path' => $path,
             'store' => $store,
         ]);
+    }
+
+/**
+ * Whether the user may upload. By default the app's Auth component decides;
+ * an app that authenticates in another way sets a callable in
+ * `Filesystem.presign.authorize` (it gets the controller and returns a bool)
+ * or extends this controller and replaces this method. Without either, the
+ * upload is refused (it was a fatal error without the Auth component).
+ *
+ * @return bool
+ */
+    protected function _isAuthorized() {
+        $authorize = Configure::read('Filesystem.presign.authorize');
+        if (is_callable($authorize)) {
+            return (bool)$authorize($this);
+        }
+        if ($this->components()->has('Auth')) {
+            return (bool)$this->Auth->isAuthorized();
+        }
+        return false;
     }
 
 }

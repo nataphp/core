@@ -3,6 +3,70 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+Bugs found in the apps (NATAPHP-10 to 24, except 18).
+
+### Changes in behaviour
+
+- **The association option `order` sorts.** `hasMany('Dishes', ['order'
+  => [...]])` was accepted and ignored; only `sort` worked. It is now a
+  synonym of `sort` (`sort` wins when both are given). Apps that wrote
+  `order` get their rows in that order from now on.
+- **`contain()` with a nested array loads the inner associations.**
+  `contain(['Dishes' => ['DishPortions']])` loaded the dishes and read
+  `['DishPortions']` as options, so the portions were missing without an
+  error. It now means the same as `['Dishes', 'Dishes.DishPortions']`. In
+  the array of an association, a list entry or a key starting with a
+  capital letter is an association; the other keys are its options.
+  Queries that used the nested form now load (and query) those
+  associations.
+- **A `beforeSave` that returns `false`, or stops the event, cancels the
+  save**, and `save()` returns `false`. The return value was ignored.
+
+### Fixes
+
+- The base `View` searches a plugin's templates in the same order as the
+  Smarty view (the app's `templates/plugin/{Plugin}/` folder, then the
+  plugin, then the app): an app's `layout.tpl` hid the plugin's
+  (NATAPHP-10).
+- A non-AJAX form in a controller without the Csrf component was a fatal
+  error: the Form component called `Csrf->validate()`, which did not
+  exist. `validate()` now does what `startup()` does, once per request
+  (NATAPHP-11).
+- The uploader bundle works without `nata.min.js`: it parses its data
+  attributes itself (`data-disabled="false"` was true, so every uploader
+  started disabled) and fills the placeholders of its texts when the
+  gettext helpers are missing (NATAPHP-15).
+- The presign endpoint asked the Auth component, so an app without it
+  could not upload. The app can decide with a callable in
+  `Filesystem.presign.authorize` (it gets the controller), or replace
+  `Upload::_isAuthorized()`; without either and without Auth the upload
+  is refused (NATAPHP-16).
+- `bin/cron.php` failed at once in the apps: it included
+  `config/core.inc.php`, which they do not have. The cron dispatcher now
+  boots like the console (the `.env`, the same defaults, `local.inc.php`
+  if present, `bootstrap.inc.php`, the Composer plugins); an app with a
+  `core.inc.php` still has it read (NATAPHP-17).
+- `{Form->open class=...}` adds the classes to the form's instead of
+  replacing them: `nata form-ajax` was lost and the form was submitted
+  natively, without its token (NATAPHP-19).
+- An error set on an element after `isValid()` reaches the form's JSON,
+  and the form is no longer valid; `Form::invalidate($field, $message)`
+  does it in one call (NATAPHP-20).
+- The views of the form elements, fieldsets and groups check for changed
+  templates in development, as the other views: an edited element
+  template kept its old compiled version (NATAPHP-21).
+- The cached translations of a domain are read again when their `.po` or
+  `.mo` file changes or is gone (NATAPHP-22).
+- `updateAll()` encodes arrays and objects in JSON columns, as `save()`
+  does (a string is left alone). `find()` can decode them with
+  `$table->decodeJson(true)` (or `protected $_decodeJson = true`); it is
+  off by default because the apps decode the strings themselves
+  (NATAPHP-23).
+- `Collection` (and so `ResultSet`) implements `Countable`: `count($result)`
+  was a TypeError (NATAPHP-24).
+
 ## 1.8.0 (2026-12-05)
 
 ### Features

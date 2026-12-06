@@ -239,7 +239,7 @@ class ElementCollection extends BaseCollection {
  */
     public function render() {
         $html = '';
-        $view = ViewBuilder::build()->compileCheck(false);
+        $view = ViewBuilder::build(); // compile check as the other views: on in development
         $theme = $this->_theme;
 
         foreach ($this->_rowMap as $index => $elements) {

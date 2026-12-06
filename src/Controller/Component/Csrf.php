@@ -59,6 +59,12 @@ class Csrf extends Component {
         'field' => '_csrfToken',
     ];
 
+/**
+ * Whether this request was already checked.
+ *
+ * @var bool
+ */
+    protected $_validated = false;
 
 /**
  * Startup callback.
@@ -67,7 +73,24 @@ class Csrf extends Component {
  * @return void
  */
     public function startup($event) {
-        $controller = $event->getSubject();
+        $this->validate();
+    }
+
+/**
+ * Checks the request's token (or sets the cookie on a GET without one), as
+ * startup does; for a component loaded after the startup events (the Form
+ * component loads it when a form needs the token). Runs once per request.
+ *
+ * @return void
+ * @throws \InvalidCsrfTokenException when the CSRF token is invalid or missing.
+ */
+    public function validate() {
+        if ($this->_validated) {
+            return;
+        }
+        $this->_validated = true;
+
+        $controller = $this->_controller;
         $request = $controller->request;
         $response = $controller->response;
 

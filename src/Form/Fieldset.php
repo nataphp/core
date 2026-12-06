@@ -444,7 +444,7 @@ class Fieldset {
  * @return \Nata\Form\Attributes
  */
     public function render() {
-        $view = ViewBuilder::build()->compileCheck(false);
+        $view = ViewBuilder::build(); // compile check as the other views: on in development
         $view->set('fieldset', $this);
         return $view->render('/Form/' . $this->_theme . '/' . $this->template());
     }

@@ -180,6 +180,15 @@ class Table extends NataObject implements Listener {
     protected static $_matchUniqueReported = [];
 
 /**
+ * Whether find() gives the JSON columns decoded (arrays), as save() encodes
+ * them. Off by default: the apps decode the strings themselves, and an
+ * array would break their json_decode(). See decodeJson().
+ *
+ * @var bool
+ */
+    protected $_decodeJson = false;
+
+/**
  * Database connection.
  *
  * @var \Nata\Database\Connection
@@ -391,6 +400,45 @@ class Table extends NataObject implements Listener {
         $this->_matchUnique = $matchUnique;
 
         return $this;
+    }
+
+/**
+ * Get/Set whether find() decodes the JSON columns (see $_decodeJson).
+ *
+ * @param bool|null $decodeJson Value to set (omit to get)
+ * @return bool|$this
+ */
+    public function decodeJson($decodeJson = null) {
+        if ($decodeJson === null) {
+            return $this->_decodeJson;
+        }
+        $this->_decodeJson = (bool)$decodeJson;
+
+        return $this;
+    }
+
+/**
+ * A row with its JSON columns decoded by their database type, the reverse of
+ * what save() does.
+ *
+ * @param array $row Row read from the database
+ * @return array
+ */
+    public function decodeJsonColumns(array $row) {
+        $schema = $this->schema();
+        $platform = null;
+        foreach ($row as $name => $value) {
+            if (!is_string($value) || !is_string($name) || !($column = $schema->column($name))) {
+                continue;
+            }
+            $type = $column->getType();
+            if ($type->lookupName($type) === 'json') {
+                $platform = $platform ?? $this->connection()->getDatabasePlatform();
+                $row[$name] = $type->convertToPHPValue($value, $platform);
+            }
+        }
+
+        return $row;
     }
 
 /**
@@ -1246,6 +1294,11 @@ class Table extends NataObject implements Listener {
         $eventArg = ['entity' => $entity, 'options' => $options];
         $event = $this->dispatchEvent('Model.beforeSave', $eventArg);
         if ($event) {
+            // A listener that returns false (or stops the event) cancels the save:
+            // it was ignored and the entity was saved anyway
+            if ($event->isStopped()) {
+                return false;
+            }
             $eventArg['options'] = $options = $event->data('options');
         }
 
@@ -1697,6 +1750,18 @@ class Table extends NataObject implements Listener {
             'fields' => $fields,
             'conditions' => $conditions
         ]);
+
+        // Arrays and objects in a JSON column are encoded, as save() does: they
+        // were passed as they were (a string is left alone, it may be JSON)
+        $schema = $this->schema();
+        foreach ($fields as $name => $value) {
+            if ((is_array($value) || $value instanceof \JsonSerializable || $value instanceof \stdClass) && is_string($name) && ($column = $schema->column($name))) {
+                $type = $column->getType();
+                if ($type->lookupName($type) === 'json') {
+                    $fields[$name] = $type->convertToDatabaseValue($value, $this->connection()->getDatabasePlatform());
+                }
+            }
+        }
 
         $rowCount = $this->query()
             ->update()

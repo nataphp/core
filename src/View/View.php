@@ -642,15 +642,17 @@ class View extends NataObject implements Listener {
             return $this->_paths[$_pathKey];
         }
 
-        // App
-        $absolutePath = App::path('Template' . $channel . $basePath . $theme . $path);
-        $paths = $this->_parentPaths($absolutePath, $paths);
-
-        // Plugin
+        // Plugin: the app's override folder first (templates/plugin/{Plugin}/…),
+        // then the plugin's own templates (as the Smarty view)
         if ($plugin) {
+            $paths = array_merge($paths, $this->_pluginOverridePaths($plugin, $channel . $basePath . $theme . $path));
             $absolutePath = App::path('Template' . $channel . $basePath . $theme . $path, $plugin);
             $paths = $this->_parentPaths($absolutePath, $paths);
         }
+
+        // App
+        $absolutePath = App::path('Template' . $channel . $basePath . $theme . $path);
+        $paths = $this->_parentPaths($absolutePath, $paths);
 
         // Nata
         $absolutePath = App::core('Template' . $path);
@@ -658,6 +660,28 @@ class View extends NataObject implements Listener {
         $this->_paths[$_pathKey] = $paths;
 
         return $this->_paths[$_pathKey];
+    }
+
+/**
+ * Folders where the app overrides a plugin's templates: the same relative
+ * path under templates/plugin/{Plugin}/, from the deepest folder up to that
+ * root (never above it, so the app's other templates keep their place after
+ * the plugin's). A missing folder is harmless: it is skipped.
+ *
+ * @param string $plugin Plugin name (e.g. 'Notify').
+ * @param string $relative Channel, prefix, theme and folder (e.g. '/http/Platform/Dashboard').
+ * @return array<int, string> Folders, deepest first.
+ */
+    protected function _pluginOverridePaths($plugin, $relative) {
+        $root = rtrim(App::path('Template' . DS . 'plugin' . DS . $plugin), DS);
+        $current = $root . rtrim($relative, DS);
+        $paths = [$current];
+        while (strlen($current) > strlen($root)) {
+            $current = dirname($current);
+            $paths[] = $current;
+        }
+
+        return $paths;
     }
 
 /**

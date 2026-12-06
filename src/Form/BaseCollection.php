@@ -477,10 +477,11 @@ class BaseCollection implements Iterator {
  * @return array Instance data as array
  */
     public function toArray() {
-        if ($this->_toArray === null) {
-            foreach ($this->_loaded as $index => $instance) {
-                $this->_toArray[$instance->attrs()->id()] = $instance->toArray();
-            }
+        // The current state: an error set after isValid() (by the controller,
+        // from the model) was missing from the snapshot taken while validating
+        $this->_toArray = [];
+        foreach ($this->_loaded as $index => $instance) {
+            $this->_toArray[$instance->attrs()->id()] = $instance->toArray();
         }
         return $this->_toArray;
     }
