@@ -19,7 +19,7 @@
         "doctrine/dbal": "^4.4.3",
         "ircmaxell/password-compat": "^1.0.4",
         "masterexploder/phpthumb": "^2.1",
-        "phpmailer/phpmailer": "^7.0.2",
+        "phpmailer/phpmailer": "^7.4.1",
         "smarty/smarty": "^5.8.0"
     },
     "require-dev": {

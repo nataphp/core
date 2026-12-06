@@ -3,6 +3,16 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 2.1.1 (2026-12-06)
+
+### Security
+
+- **PHPMailer 7.4.1 or later** (`^7.4.1`, it was `^7.0.2`). Versions before
+  7.4.0 have header injection (Priority, the type of MIME parts, the DKIM
+  properties), address injection with SMTPUTF8 and punycoded IDN
+  addresses, data read after STARTTLS, a ReDoS in `html2text()` and
+  unescaped backslashes in attachment names.
+
 ## 2.1.0 (2026-12-06)
 
 The salt from the .env (and refused when weak), and upload fields with a token.
