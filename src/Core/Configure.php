@@ -377,6 +377,21 @@ class Configure {
         'APP_DEVELOPMENT' => ['development', 'bool'],
         'DB_CONFIG' => ['Database.config', 'string'],
         'DB_TEST_NAME' => ['Database.testName', 'string'],
+        'SECURITY_SALT' => ['Security.salt', 'string'],
+    ];
+
+/**
+ * Security.salt values that are not secret: the placeholders of the skeleton
+ * and of the apps, and CakePHP's default, which is public.
+ *
+ * @var string[]
+ */
+    protected static $_weakSalts = [
+        '__SALT__',
+        'changeme',
+        'change-me-in-env',
+        'changeme-use-a-random-string',
+        'DYhG93b0qyJfIxf2guVoUubWwvniR2G0FgaC9mi',
     ];
 
 /**
@@ -388,6 +403,7 @@ class Configure {
  *  - APP_DEVELOPMENT=true|false: `development`
  *  - DB_CONFIG=name: `Database.config`, the connection to use
  *  - DB_TEST_NAME=name: `Database.testName`
+ *  - SECURITY_SALT=random string: `Security.salt` (see checkSecuritySalt())
  *
  * A variable that is not set, or is empty, leaves the value as it is. Only
  * the request's $_SERVER/$_ENV are read, not getenv() (see loadEnv()).
@@ -413,6 +429,89 @@ class Configure {
 
             static::write($path, $value);
         }
+    }
+
+/**
+ * Makes sure Security.salt is a secret, after config/bootstrap.inc.php.
+ *
+ * The bootstrap usually writes the whole `Security` array, which drops the
+ * salt writeFromEnv() put there: when it is empty, SECURITY_SALT is written
+ * again (or APP_SECURITY_SALT, the skeleton's old name, deprecated). A salt
+ * set in the bootstrap is kept.
+ *
+ * Then, when the salt is empty or one of the known placeholders (anyone who
+ * knows it can forge what is signed with it: honeypot tokens, encrypted
+ * cookies, Security::hash() and HMACs), $strict without debug throws (the
+ * app does not run in production like that); otherwise it is a warning.
+ *
+ * @param bool $strict Throw when debug is off.
+ * @return void
+ * @throws \RuntimeException when $strict, debug is off and the salt is weak.
+ */
+    public static function checkSecuritySalt(bool $strict = false): void {
+        static::writeSecuritySaltFromEnv();
+
+        if (!static::isWeakSalt(static::read('Security.salt'))) {
+            return;
+        }
+
+        $message = 'Security.salt is not set or is a known placeholder: set SECURITY_SALT in the .env '
+            . 'to a long random string (php -r "echo bin2hex(random_bytes(32));").';
+        if ($strict && !static::read('debug')) {
+            throw new \RuntimeException($message);
+        }
+        trigger_error($message, E_USER_WARNING);
+    }
+
+/**
+ * When Security.salt is empty (the bootstrap replaced the Security array),
+ * writes SECURITY_SALT, or APP_SECURITY_SALT (deprecated). A salt set in the
+ * bootstrap is kept. The console and the crons call only this.
+ *
+ * @return void
+ */
+    public static function writeSecuritySaltFromEnv(): void {
+        $salt = static::read('Security.salt');
+        if (is_string($salt) && trim($salt) !== '') {
+            return;
+        }
+        $value = static::_envString('SECURITY_SALT');
+        if ($value === null) {
+            $value = static::_envString('APP_SECURITY_SALT');
+            if ($value !== null) {
+                trigger_error('APP_SECURITY_SALT is deprecated: rename it to SECURITY_SALT in the .env.', E_USER_DEPRECATED);
+            }
+        }
+        if ($value !== null) {
+            static::write('Security.salt', $value);
+        }
+    }
+
+/**
+ * Whether a salt is empty or a known, public value.
+ *
+ * @param mixed $salt Salt.
+ * @return bool
+ */
+    public static function isWeakSalt($salt): bool {
+        if (!is_string($salt) || trim($salt) === '') {
+            return true;
+        }
+        return in_array(trim($salt), static::$_weakSalts, true);
+    }
+
+/**
+ * A variable of the request's environment, trimmed; null when it is not set or empty.
+ *
+ * @param string $variable Name.
+ * @return string|null
+ */
+    protected static function _envString(string $variable): ?string {
+        $value = $_SERVER[$variable] ?? $_ENV[$variable] ?? null;
+        if (!is_string($value) || trim($value) === '') {
+            return null;
+        }
+        return trim($value);
     }
 
 /**

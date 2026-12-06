@@ -848,13 +848,7 @@ class Debugger {
  * @return void
  */
     public static function checkSecurityKeys() {
-        if (Configure::read('Security.salt') === '__SALT__') {
-            trigger_error(sprintf(
-                'Please change the value of %s in %s to a salt value specific to your application.',
-                '\'Security.salt\'',
-                'APP/Config/app.php'
-            ), E_USER_NOTICE);
-        }
+        Configure::checkSecuritySalt();
     }
 
 }

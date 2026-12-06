@@ -187,6 +187,9 @@ class Dispatcher {
 
         ComposerPlugins::load();
 
+        // The bootstrap may have replaced the Security array: the salt from the .env
+        Configure::writeSecuritySaltFromEnv();
+
         ini_set('upload_max_filesize', '100M');
         date_default_timezone_set(Configure::read('App.timezone'));
 

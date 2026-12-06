@@ -153,6 +153,10 @@ class BaseApplication extends NataObject implements MiddlewareInterface {
         register_shutdown_function('\Nata\Core\App::shutdown');
 
         Configure::setErrorHandlers();
+
+        // A salt from the .env (the bootstrap may have replaced the Security
+        // array); without a real one the app does not run with debug off
+        Configure::checkSecuritySalt(true);
     }
 
 /**

@@ -222,6 +222,9 @@ class Dispatcher {
 
         ComposerPlugins::load();
 
+        // The bootstrap may have replaced the Security array: the salt from the .env
+        Configure::writeSecuritySaltFromEnv();
+
         // Improve PHP configuration to prevent issues
         ini_set('upload_max_filesize', '100M');
 

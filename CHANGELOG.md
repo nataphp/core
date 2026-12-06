@@ -3,6 +3,28 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Features
+
+- **`Security.salt` comes from `SECURITY_SALT` in the `.env`.** The app's
+  bootstrap no longer needs to set it. Its `Configure::write('Security', [...])`
+  replaces the whole array, so the salt is written again after the bootstrap
+  when it is empty. A salt the bootstrap sets is kept. `APP_SECURITY_SALT`,
+  the skeleton's old name, still works but is deprecated.
+
+### Security
+
+- **The app does not run with a weak salt.** After the bootstrap, a salt that
+  is empty or a known public value (the placeholders `__SALT__`, `changeme`,
+  `change-me-in-env`, `changeme-use-a-random-string`, and CakePHP's default)
+  throws a `RuntimeException` with `debug` off and is a warning with `debug`
+  on. Anyone who knows the salt can forge what is signed with it: honeypot
+  tokens, encrypted cookies, `Security::hash()` and HMACs. **Before
+  upgrading, check that every server's `.env` has a `SECURITY_SALT`**
+  (`php -r "echo bin2hex(random_bytes(32));"`). The console and the crons
+  read the salt from the `.env` too, but do not stop.
+
 ## 2.0.0 (2026-12-06)
 
 Bugs found in the apps (NATAPHP-10 to 24), and CSRF moved to a middleware.
