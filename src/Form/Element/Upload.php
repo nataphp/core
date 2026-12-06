@@ -23,7 +23,9 @@ use Nata\FilesystemManager\File;
 use Nata\FilesystemManager\File\Image;
 use Nata\Utility\Number as UtilityNumber;
 use Nata\FilesystemManager\FileStorage;
+use Nata\FilesystemManager\UploadToken;
 use Nata\Log\Log;
+use Nata\Routing\Router;
 use Nata\ORM\Entity;
 
 /**
@@ -520,6 +522,47 @@ class Upload extends Element {
     }
 
 /**
+ * The field's upload token: the browser sends it with every file to the
+ * presign endpoint, which gives upload URLs only within these rules
+ * (store, accepted and refused types, size, number of files), only to this
+ * browser and only for a while (see Nata\FilesystemManager\UploadToken).
+ * Whoever may see the form may upload to it: the form decides.
+ *
+ * @return string
+ */
+    public function uploadToken(): string {
+        $form = $this->form();
+        $store = (string)$this->store();
+        $store = $store === ''
+            ? (string)(Configure::read('Filesystem.storage.defaultStore') ?? 'local')
+            : FileStorage::getStoreName($store);
+
+        return UploadToken::issue([
+            'form' => $form ? $form->id() : null,
+            'field' => $this->name(),
+            'store' => $store,
+            'accept' => $this->_accept ?: null,
+            'refuse' => $this->_refuse ?: null,
+            'maxSize' => (int)$this->maxSize(),
+            'max' => (int)$this->max(),
+        ], static::uploadTokenBinding(Router::getRequest(true)));
+    }
+
+/**
+ * What ties an upload token to the browser: its CSRF token (the same on the
+ * page and on the presign request), or nothing when the request has none.
+ *
+ * @param \Nata\Http\Request|null $request Request.
+ * @return string
+ */
+    public static function uploadTokenBinding($request): string {
+        if (!$request) {
+            return '';
+        }
+        return (string)($request->params['_csrfToken'] ?? '');
+    }
+
+/**
  * Get/set after move into storage callback.
  *
  * The callback will receive the element instance,
@@ -979,6 +1022,7 @@ class Upload extends Element {
             'max-files' => $this->max(),
             'max-filesize' => $this->maxSize(),
             'store' => $this->store(),
+            'upload-token' => $this->disabled() ? null : $this->uploadToken(),
             'auto-process-queue' => true,
             'upload-multiple' => !$this->chunking() && $this->multiple(),
             'multiple' => $this->multiple(),

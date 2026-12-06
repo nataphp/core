@@ -130,6 +130,20 @@ abstract class Adapter extends NataObject {
     abstract public function freeSpace(): ?int;
 
 /**
+ * A URL the browser uploads one file to directly (presigned PUT). Stores
+ * that cannot do it (Local) throw.
+ *
+ * @param string $key Key.
+ * @param string $mimeType Mime type.
+ * @param array $options `expires`: the URL's lifetime (default '+10 minutes').
+ * @return string
+ * @throws \Nata\FilesystemManager\Exception\FileStorageException
+ */
+    public function presignedFormUploadUrl(string $key, string $mimeType, array $options = []): string {
+        throw new FileStorageException(sprintf('Store "%s" does not support direct uploads from the browser.', $this->getStoreName()));
+    }
+
+/**
  * Information about a stored file: `size`, `etag`, `mime`, `modified`
  * (Unix timestamp), `metadata` and `checksumSha256` (hex), each null when
  * the store does not know it. Adapters that support it override this.

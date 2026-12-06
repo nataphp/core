@@ -286,11 +286,17 @@ class AwsS3 extends Adapter {
 /**
  * Generate presigned URL for form upload.
  *
+ * The SDK leaves Content-Type and Content-Length out of a presigned URL's
+ * signature, so the store does not enforce them: the presign endpoint checks
+ * what the browser declares and the Upload element checks the stored file.
+ *
  * @param string $key Key
  * @param string $mimeType Mime type
+ * @param array $options `expires`: the URL's lifetime (default '+10 minutes',
+ *   it was an hour: the browser uses it right away)
  * @return string Presigned URL
  */
-    public function presignedFormUploadUrl(string $key, string $mimeType): string {
+    public function presignedFormUploadUrl(string $key, string $mimeType, array $options = []): string {
         $s3 = $this->_loadS3Client();
         $command = $s3->getCommand('PutObject', [
             'Bucket' => parent::config('bucket'),
@@ -298,7 +304,7 @@ class AwsS3 extends Adapter {
             // 'ACL' => $this->_getNormalizedAcl(parent::config('acl')),
             'ContentType' => $mimeType, // optional but often important
         ]);
-        $request = $s3->createPresignedRequest($command, '+1 hour');
+        $request = $s3->createPresignedRequest($command, $options['expires'] ?? '+10 minutes');
         $url = (string)$request->getUri();
         return $url;
     }

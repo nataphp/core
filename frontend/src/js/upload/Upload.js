@@ -206,7 +206,7 @@ function _parseEditMetadata(raw) {
 // Keys shared between _readConfig output and _mergeConfig allowlist.
 const CONFIG_KEYS = [
     'disabled', 'dztheme', 'maxFiles', 'maxFilesize', 'acceptedFiles',
-    'multiple', 'paramName', 'paramPrependName', 'store', 'presignUrl', 'formName',
+    'multiple', 'paramName', 'paramPrependName', 'store', 'presignUrl', 'uploadToken', 'formName',
     'featured', 'editMetadata', 'draggable', 'dimensions', 'aspectRatio',
     'minWidth', 'maxWidth', 'minHeight', 'maxHeight', 'portrait', 'landscape', 'files',
     'previewTarget',
@@ -234,6 +234,8 @@ function _readConfig(el) {
         paramPrependName: data.paramPrependName || null,
         store: data.store || null,
         presignUrl: data.presignUrl || null,
+        // The field's token for the presign endpoint (raw: it is never a value)
+        uploadToken: (el.dataset && el.dataset.uploadToken) || null,
         formName: data.formName || null,
         featured: data.featured || false,
         editMetadata: _parseEditMetadata(data.editMetadata),
@@ -2049,8 +2051,8 @@ export default class Upload {
      *
      * Flow:
      * 1. Hash the file with `_calculateSha256` (Web Crypto API, reads entire file into RAM).
-     * 2. POST `{ name, type, mime, size, width, height, orientation, extension, store, sha256 }`
-     *    to the presign endpoint (`config.presignUrl` or `/upload/presigned-form-upload-url`).
+     * 2. POST `{ name, type, mime, size, width, height, orientation, extension, store, sha256, token }`
+     *    (`token`: the field's upload token, `data-upload-token`) to the presign endpoint (`config.presignUrl` or `/upload/presigned-form-upload-url`).
      * 3a. On success with `{ url, fields }` → presigned POST policy: set `file.uploadUrl` +
      *    `file.additionalData`; Dropzone uses its default multipart transport.
      * 3b. On success with `{ url }` only → presigned PUT: set `file.uploadUrl` only;
@@ -2101,7 +2103,7 @@ export default class Upload {
                     'Content-Type': 'application/json',
                     'X-CSRF-Token': _csrfToken()
                 },
-                body: JSON.stringify(file.metadata)
+                body: JSON.stringify(config.uploadToken ? { ...file.metadata, token: config.uploadToken } : file.metadata)
             });
 
             let data = null;

@@ -12,6 +12,28 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   replaces the whole array, so the salt is written again after the bootstrap
   when it is empty. A salt the bootstrap sets is kept. `APP_SECURITY_SALT`,
   the skeleton's old name, still works but is deprecated.
+- **Upload fields carry a token; the form decides who may upload.** The
+  presign endpoint asked the app (the Auth component or
+  `Filesystem.presign.authorize`) and trusted the store the browser sent.
+  Now the form's Upload element issues a token when it is rendered
+  (`data-upload-token`, sent by the uploader with every file):
+  `<UUIDv7>.<the field's rules>.<HMAC>`, signed with `Security.salt` and
+  tied to the browser's CSRF token. Nothing is stored. The endpoint checks
+  the signature and the age (the UUIDv7's time, `Filesystem.uploadToken.expires`,
+  default 2 hours), takes the store from the token, and refuses a file
+  whose declared type or size does not fit the field. It gives a few URLs
+  per file the field allows (`Filesystem.uploadToken.presignsPerFile`,
+  default 3, for replacing and retrying), counted in the cache. Whoever may
+  see the form may upload to it, with or without a login. The Upload
+  element still checks the stored file when the form is submitted. A
+  request without a token (a page rendered before 2.1, custom JavaScript)
+  is decided by the app as before. That path is deprecated.
+- **Presigned upload URLs last 10 minutes** (`Filesystem.presign.expires`),
+  not an hour: the browser uses them right away. The AWS SDK leaves
+  Content-Type and Content-Length out of a presigned URL's signature, so
+  the store does not enforce them. The endpoint and the submit do.
+- A store that cannot take uploads from the browser (Local) now says so
+  (`FileStorageException`) instead of a call to an undefined method.
 
 ### Security
 

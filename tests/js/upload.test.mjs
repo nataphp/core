@@ -44,3 +44,11 @@ test('the gettext helpers are used when on the page', () => {
     globalThis.__ = (text, args) => 'T:' + text + ':' + args;
     assert.equal(translate('Limit of %d', 5), 'T:Limit of %d:5');
 });
+
+test('the upload token is read as it is and sent with the presign request', () => {
+    const token = '019af0f0-1234-7abc-8def-0123456789ab.eyJmaWVsZCI6InBob3RvIn0.c2lnbmF0dXJl';
+    const config = readConfig({ dataset: { uploadToken: token, maxFiles: '1' } });
+
+    assert.equal(config.uploadToken, token);
+    assert.equal(readConfig({ dataset: {} }).uploadToken, null);
+});

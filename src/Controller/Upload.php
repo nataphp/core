@@ -16,11 +16,17 @@
 
 namespace Nata\Controller;
 
+use Nata\Cache\Cache;
 use Nata\Controller\Controller;
 use Nata\Core\Configure;
+use Nata\FilesystemManager\Exception\FileStorageException;
+use Nata\FilesystemManager\Exception\UploadTokenException;
+use Nata\Form\Element\Upload as UploadElement;
 use Nata\Http\Middleware\CsrfProtection;
 use Nata\FilesystemManager\FileStorage;
 use Nata\FilesystemManager\FileStorage\RelativePathBuilder;
+use Nata\FilesystemManager\UploadToken;
+use Nata\Log\Log;
 
 /**
  * File storage's handling Controller.
@@ -42,6 +48,15 @@ class Upload extends Controller {
             (new CsrfProtection())->protect($this->request, $this->response);
         }
 
+        // The upload field's token (forms rendered by NataPHP 2.1 or later): the
+        // form decided who may upload, and its rules come with the token
+        $token = $this->request->data('token');
+        if (is_string($token) && $token !== '') {
+            return $this->_presignWithToken($token);
+        }
+
+        // Without a token (a page rendered before 2.1, custom JavaScript): the app
+        // decides, as in 2.0. Deprecated: it will be removed.
         if (!$this->_isAuthorized()) {
             return $this->response->json([
                 'error' => 'Unauthorized',
@@ -87,6 +102,122 @@ class Upload extends Controller {
             'path' => $path,
             'store' => $store,
         ]);
+    }
+
+/**
+ * Presigned URL for one file of an upload field, within the rules of the
+ * field's token: the store comes from the token (not from the request), and
+ * the declared type and size must fit the field. The store does not enforce
+ * them (see AwsS3::presignedFormUploadUrl()): the Upload element checks the
+ * stored file again when the form is submitted.
+ *
+ * @param string $token The field's upload token.
+ * @return \Nata\Http\Response
+ */
+    protected function _presignWithToken(string $token) {
+        try {
+            $verified = UploadToken::verify($token, UploadElement::uploadTokenBinding($this->request));
+        } catch (UploadTokenException $exception) {
+            return $this->_refuse($exception->getMessage(), 403);
+        }
+        $rules = $verified['rules'];
+
+        $mime = strtolower(trim((string)$this->request->data('mime')));
+        if ($mime === '') {
+            // What the browser sends as Content-Type for a file without a type
+            $mime = 'application/octet-stream';
+        }
+        $extension = strtolower(ltrim(trim((string)$this->request->data('extension')), '.'));
+        $sha256 = strtolower(trim((string)$this->request->data('sha256')));
+        $size = $this->request->data('size');
+        if (!preg_match('/^[a-f0-9]{64}$/', $sha256)
+            || !preg_match('/^[a-z0-9]{1,16}$/', $extension)
+            || !preg_match('#^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$#', $mime)
+            || !is_numeric($size) || (int)$size < 0
+        ) {
+            return $this->_refuse(__('Invalid file data.'), 400);
+        }
+        if ((int)$size > (int)($rules['maxSize'] ?? 0)) {
+            return $this->_refuse(__('The file is too big.'), 422);
+        }
+        if (!UploadToken::allowsType($rules, $extension, $mime)) {
+            return $this->_refuse(__('This type of file is not allowed.'), 422);
+        }
+
+        // A few URLs per file the field allows (replacing a file, retrying a
+        // failed upload); beyond that the token is spent
+        $cacheConfig = $this->_tokenCacheConfig();
+        $counterKey = 'presigns_' . str_replace('-', '', $verified['id']);
+        $perFile = (int)(Configure::read('Filesystem.uploadToken.presignsPerFile') ?? UploadToken::DEFAULT_PRESIGNS_PER_FILE);
+        $limit = max(1, (int)($rules['max'] ?? 1)) * max(1, $perFile);
+        $used = (int)Cache::read($counterKey, $cacheConfig);
+        if ($used >= $limit) {
+            return $this->_refuse(__('Too many files for this field. Reload the page.'), 429);
+        }
+        Cache::write($counterKey, $used + 1, $cacheConfig);
+
+        $path = RelativePathBuilder::build(
+            [
+                'mime' => $mime,
+                'name' => $sha256,
+                'extension' => '.' . $extension,
+                'sha256' => $sha256,
+                'sha256_5' => substr($sha256, 0, 5),
+            ],
+            'uploads/tmp/{mime_top_level}/{sha256_5}/{name}{extension}',
+            ['checkMissing' => true, 'before' => '{', 'after' => '}']
+        );
+        $store = (string)($rules['store'] ?? '');
+        if (!$path || $store === '') {
+            return $this->_refuse(__('Invalid file data.'), 400);
+        }
+
+        try {
+            $url = FileStorage::presignedFormUploadUrl($path, $store, $mime, [
+                'expires' => Configure::read('Filesystem.presign.expires') ?? '+10 minutes',
+            ]);
+        } catch (FileStorageException $exception) {
+            Log::write('error', 'Presigned upload URL failed: ' . $exception->getMessage());
+            return $this->_refuse(__('The file storage could not be reached. Please try again.'), 503);
+        }
+
+        return $this->response->json([
+            'success' => true,
+            'url' => $url,
+            'path' => $path,
+            'store' => $store,
+        ]);
+    }
+
+/**
+ * A JSON error with an HTTP status.
+ *
+ * @param string $message Message for the user.
+ * @param int $status HTTP status.
+ * @return \Nata\Http\Response
+ */
+    protected function _refuse(string $message, int $status) {
+        $this->response->statusCode($status);
+        return $this->response->json(['error' => $message]);
+    }
+
+/**
+ * The cache that counts the URLs given per token; its entries last as long
+ * as a token.
+ *
+ * @return string Cache config name.
+ */
+    protected function _tokenCacheConfig(): string {
+        $name = '__nata_upload_tokens__';
+        if (!in_array($name, Cache::configured(), true)) {
+            $expires = (int)(Configure::read('Filesystem.uploadToken.expires') ?? UploadToken::DEFAULT_EXPIRES);
+            Cache::config($name, [
+                'engine' => ['Apc', 'File'],
+                'duration' => '+' . max(60, $expires) . ' seconds',
+                'prefix' => 'nata_upload_token_',
+            ]);
+        }
+        return $name;
     }
 
 /**
