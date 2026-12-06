@@ -19,6 +19,7 @@ namespace Nata\Controller\Component;
 
 use Nata\Form\FormRegistry;
 use Nata\Controller\Component;
+use Nata\Http\Middleware\CsrfProtection;
 
 /**
  * Provides an controller interface to form instances in
@@ -98,12 +99,15 @@ class Form extends Component {
  */
     protected function _setCsrfField($form) {
         $controller = $this->_controller;
+        $request = $controller->request;
 
-        if (!$controller->components()->has('Csrf')) {
-            $controller->loadComponent('Csrf')->validate();
+        // Without the CsrfProtection middleware (an app that has not added it, a
+        // controller built by hand) the form protects itself with the defaults, so a
+        // form is never left without the check. 'skipped' is the app's choice.
+        if (empty($request->params[CsrfProtection::STATUS_PARAM])) {
+            (new CsrfProtection())->protect($request, $controller->response);
         }
 
-        $request = $controller->request;
         $csrfToken = $request->_csrfToken;
 
         if (!empty($csrfToken) && !$this->_csrfSet) {

@@ -114,12 +114,8 @@ class ComponentRegistry extends ObjectRegistry {
  * @return \Nata\Controller\Component The constructed component class.
  */
     protected function _create($class, $alias, $config) {
-        $instance = new $class($this->_controller, $config);
-        $enable = isset($config['enabled']) ? $config['enabled'] : true;
-        if ($enable) {
-            // $this->eventManager()->on($instance);
-        }
-        return $instance;
+        // The component subscribes itself to the controller's events (Component::__construct)
+        return new $class($this->_controller, $config);
     }
 
 }

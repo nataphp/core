@@ -27,6 +27,7 @@ use Nata\Utility\Hash;
 use Nata\Utility\Text;
 use Nata\ORM\Table;
 use Nata\View\ViewBuilder;
+use LogicException;
 use RuntimeException;
 use ReflectionMethod;
 use ReflectionException;
@@ -184,6 +185,17 @@ class Controller extends NataObject implements Listener {
  * @return void
  */
     public function __construct(Request $request, Response $response) {
+        // initialize() was never called (NATAPHP-18): what was in it did not run.
+        // Fail loudly instead of leaving it dead.
+        if (method_exists($this, 'initialize')) {
+            throw new LogicException(sprintf(
+                '%s::initialize() is no longer supported: move its code to beforeFilter() '
+                . '(or to the constructor, calling parent::__construct()), and CSRF to the '
+                . 'CsrfProtection middleware.',
+                get_class($this)
+            ));
+        }
+
         if ($this->name === null) {
             $this->name = Inflector::camelize($request->params['controller']);
         }
@@ -201,18 +213,7 @@ class Controller extends NataObject implements Listener {
         }
 
         $this->modelClass = ($this->plugin ? $this->plugin . '.' : '') . $this->name;
-
     }
-
-/**
- * Initialization hook method.
- *
- * Implement this method to avoid having to overwrite
- * the constructor and call parent.
- *
- * @return void
- */
-    public function initialize() {}
 
 /**
  * Build view instance.
@@ -305,7 +306,7 @@ class Controller extends NataObject implements Listener {
 
         $components = $this->components()->normalizeArray($this->components);
         foreach ($components as $name => $properties) {
-            // Already loaded (in initialize(), beforeFilter() or the first call of
+            // Already loaded (in beforeFilter() or the first call of
             // startupProcess()): its config may have changed since, which is no conflict
             if ($this->components()->has($name)) {
                 continue;
@@ -369,8 +370,8 @@ class Controller extends NataObject implements Listener {
  */
     public function startupProcess() {
         // The components in $components load first, so they get their events: loaded
-        // after them (as before), Auth and Csrf declared there never ran their startup
-        // and the action ran without authentication or token check.
+        // after them (as before), Auth declared there never ran its startup and the
+        // action ran without authentication.
         $this->_loadComponents();
 
         $this->dispatchEvent('Controller.initialize');

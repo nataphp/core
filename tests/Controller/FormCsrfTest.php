@@ -2,7 +2,8 @@
 /**
  * NATAPHP-11 – a non-AJAX form in a controller without the Csrf component:
  * the Form component loaded Csrf and called validate(), which did not exist
- * (fatal error).
+ * (fatal error). Since 2.0 the token comes from the CsrfProtection middleware;
+ * without it, the form checks the request itself.
  */
 
 namespace Nata\Test\Controller;
@@ -10,6 +11,7 @@ namespace Nata\Test\Controller;
 use InvalidCsrfTokenException;
 use Nata\Controller\Controller;
 use Nata\Core\Configure;
+use Nata\Http\Middleware\CsrfProtection;
 use Nata\Http\Request;
 use Nata\Http\Response;
 use PHPUnit\Framework\TestCase;
@@ -67,7 +69,7 @@ class FormCsrfTest extends TestCase {
         $controller = $this->_controller('GET');
         $form = $this->_setCsrfField($controller);
 
-        $this->assertTrue($controller->components()->has('Csrf'));
+        $this->assertSame('checked', $controller->request->params[CsrfProtection::STATUS_PARAM]);
         $token = $controller->request->params['_csrfToken'] ?? null;
         $this->assertNotEmpty($token);
         $this->assertSame('_csrfToken', $form->loaded[0]['name']);
@@ -79,6 +81,21 @@ class FormCsrfTest extends TestCase {
 
         $this->expectException(InvalidCsrfTokenException::class);
         $this->_setCsrfField($controller);
+    }
+
+    public function testTheMiddlewareTokenIsUsed(): void {
+        $controller = $this->_controller('GET', ['csrfToken' => 'abc']);
+        $controller->request->params[CsrfProtection::STATUS_PARAM] = 'checked';
+        $controller->request->params['_csrfToken'] = 'abc';
+
+        $this->assertSame('abc', $this->_setCsrfField($controller)->loaded[0]['value']);
+    }
+
+    public function testSkippedByTheAppNoFieldNoCheck(): void {
+        $controller = $this->_controller('POST');
+        $controller->request->params[CsrfProtection::STATUS_PARAM] = 'skipped';
+
+        $this->assertSame([], $this->_setCsrfField($controller)->loaded);
     }
 
 }

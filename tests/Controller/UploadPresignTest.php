@@ -3,11 +3,14 @@
  * NATAPHP-16 – the presign endpoint asked $this->Auth, so an app without the
  * Auth component could not use it (fatal error). It now asks a callable in
  * Filesystem.presign.authorize, or Auth when loaded, and refuses otherwise.
+ * It loaded the Csrf component inside the action, too late to check anything:
+ * without the CsrfProtection middleware it now checks the token itself.
  */
 
 namespace Nata\Test\Controller;
 
 use Nata\Controller\Upload;
+use InvalidCsrfTokenException;
 use Nata\Core\Configure;
 use Nata\FilesystemManager\Exception\RelativePathBuilderException;
 use Nata\Http\Request;
@@ -27,17 +30,26 @@ class UploadPresignTest extends TestCase {
     protected function tearDown(): void {
         $_SERVER = $this->_server;
         $_POST = [];
+        $_COOKIE = [];
         Configure::delete('Filesystem.presign');
     }
 
-    private function _presign(): array {
+    private function _presign(string $token = 'abc'): array {
         $_SERVER['REQUEST_METHOD'] = 'POST';
-        $_POST = [];
+        $_POST = ['_csrfToken' => $token];
+        $_COOKIE = ['csrfToken' => 'abc'];
         $request = new Request('/upload/presigned_form_upload_url');
         $request->params = ['controller' => 'Upload', 'action' => 'presignedFormUploadUrl', 'plugin' => null, 'pass' => []];
         $controller = new Upload($request, new Response());
 
         return json_decode((string)$controller->presignedFormUploadUrl()->body(), true);
+    }
+
+    public function testAForgedRequestIsRejected(): void {
+        Configure::write('Filesystem.presign.authorize', fn () => true);
+
+        $this->expectException(InvalidCsrfTokenException::class);
+        $this->_presign('forged');
     }
 
     public function testWithoutAuthTheUploadIsRefused(): void {

@@ -5,7 +5,38 @@ This file starts at 1.1.5; earlier versions are described by their commits.
 
 ## Unreleased
 
-Bugs found in the apps (NATAPHP-10 to 24, except 18).
+Bugs found in the apps (NATAPHP-10 to 24), and CSRF moved to a middleware.
+
+### Breaking changes
+
+- **`Controller::initialize()` was removed (NATAPHP-18).** It was never
+  called, so what apps put there (loading Csrf, layouts, view vars) did
+  not run. A controller that still has an `initialize()` method now throws
+  a `LogicException` when it is built, naming the class. Move its code to
+  `beforeFilter()` (or to the constructor, after `parent::__construct()`).
+- **The Csrf component was removed; use the `CsrfProtection` middleware.**
+  The component validated in its `startup`, so it protected only when it
+  was loaded before that event, and every app ended up loading it in a
+  different place. The middleware checks every request that is not GET,
+  HEAD or OPTIONS before the controller runs, with the same cookie
+  (`csrfToken`), form field (`_csrfToken`), `X-CSRF-Token` header and
+  options (`cookieName`, `expiry`, `secure`, `httpOnly`, `sameSite`,
+  `field`). Add it to `Application::middleware()` after `Routing`; the
+  `skip` option (`callable(Request): bool`) leaves out webhooks, APIs and
+  public pages that should not get the cookie:
+
+  ```php
+  $middlewareQueue->add(new Routing(['configDir' => $this->_configDir]));
+  $middlewareQueue->add(new CsrfProtection([
+      'skip' => fn (Request $request) => $request->params['controller'] === 'Webhooks',
+  ]));
+  ```
+
+  The token is still in `$request->params['_csrfToken']`. Without the
+  middleware, the Form component and the upload presign endpoint check the
+  request themselves with the default options; a request the app skipped
+  gets no form field and no check. `loadComponent('Csrf')` now fails
+  (MissingComponentException).
 
 ### Changes in behaviour
 

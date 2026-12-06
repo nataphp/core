@@ -18,6 +18,7 @@ namespace Nata\Controller;
 
 use Nata\Controller\Controller;
 use Nata\Core\Configure;
+use Nata\Http\Middleware\CsrfProtection;
 use Nata\FilesystemManager\FileStorage;
 use Nata\FilesystemManager\FileStorage\RelativePathBuilder;
 
@@ -35,7 +36,11 @@ class Upload extends Controller {
  * @return \Nata\Http\Response
  */
     public function presignedFormUploadUrl() {
-        $this->loadComponent('Csrf');
+        // Checked by the CsrfProtection middleware; without it, here. Loading the
+        // old Csrf component here never checked anything: its startup had passed.
+        if (empty($this->request->params[CsrfProtection::STATUS_PARAM])) {
+            (new CsrfProtection())->protect($this->request, $this->response);
+        }
 
         if (!$this->_isAuthorized()) {
             return $this->response->json([
