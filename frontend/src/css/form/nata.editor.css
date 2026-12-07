@@ -1,0 +1,222 @@
+/*
+ * Default look of the editor's configurable toolbar (editor-toolbar.js).
+ *
+ * Every rule is inside :where(), so it has no specificity: any rule of a form
+ * theme (or the classes of the 'toolbar' configuration) wins without !important.
+ * The file is loaded before the page's own stylesheets.
+ */
+
+:where(.nata-editor-toolbar) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid #d1d5db;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: #fff;
+}
+
+:where(.nata-editor-toolbar__group) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+}
+
+:where(.nata-editor-toolbar__separator) {
+    align-self: stretch;
+    width: 1px;
+    margin: 4px 4px;
+    background: #d1d5db;
+}
+
+:where(.nata-editor-toolbar__button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #374151;
+    cursor: pointer;
+}
+
+:where(.nata-editor-toolbar__button:hover) {
+    background: #f3f4f6;
+}
+
+:where(.nata-editor-toolbar__button[aria-pressed="true"]) {
+    background: #e5e7eb;
+    border-color: #9ca3af;
+    color: #111827;
+}
+
+:where(.nata-editor-toolbar__button:disabled, .nata-editor-toolbar__select:disabled) {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+:where(.nata-editor-toolbar__button:focus-visible, .nata-editor-toolbar__select:focus-visible) {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+:where(.nata-editor-toolbar__icon) {
+    display: inline-flex;
+    width: 20px;
+    height: 20px;
+}
+
+:where(.nata-editor-toolbar__icon svg) {
+    width: 100%;
+    height: 100%;
+}
+
+/* Quill's icons, drawn with the button's color */
+:where(.nata-editor-toolbar .ql-stroke) {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+:where(.nata-editor-toolbar .ql-stroke-miter) {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-miterlimit: 10;
+}
+
+:where(.nata-editor-toolbar .ql-fill) {
+    fill: currentColor;
+}
+
+:where(.nata-editor-toolbar .ql-even) {
+    fill-rule: evenodd;
+}
+
+:where(.nata-editor-toolbar .ql-thin) {
+    stroke-width: 1;
+}
+
+:where(.nata-editor-toolbar .ql-transparent) {
+    opacity: .4;
+}
+
+:where(.nata-editor-toolbar__select) {
+    min-height: 40px;
+    padding: 0 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #fff;
+    color: #111827;
+    font: inherit;
+}
+
+/* The select's label is for screen readers; a theme may show it */
+:where(.nata-editor-toolbar__label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+:where(.nata-editor.ql-container) {
+    border-radius: 0 0 8px 8px;
+}
+
+:where(.nata-editor .ql-editor:focus-visible) {
+    outline: 2px solid #2563eb;
+    outline-offset: -2px;
+}
+
+:where(.nata-editor .ql-editor img) {
+    max-width: 100%;
+    height: auto;
+}
+
+:where(.nata-editor-status:empty) {
+    display: none;
+}
+
+:where(.nata-editor-status) {
+    margin-top: 4px;
+    font-size: .875em;
+}
+
+:where(.nata-editor-dialog) {
+    width: min(32rem, calc(100vw - 2rem));
+    padding: 1.25rem;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+}
+
+:where(.nata-editor-dialog::backdrop) {
+    background: rgba(17, 24, 39, .4);
+}
+
+:where(.nata-editor-dialog__title) {
+    margin: 0 0 1rem;
+    font-size: 1.125rem;
+}
+
+:where(.nata-editor-dialog__label) {
+    display: block;
+    margin-bottom: .25rem;
+    font-weight: 600;
+}
+
+:where(.nata-editor-dialog__input) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 .5rem;
+    border: 1px solid #9ca3af;
+    border-radius: 6px;
+    font: inherit;
+}
+
+:where(.nata-editor-dialog__hint) {
+    margin: .5rem 0 0;
+    color: #4b5563;
+    font-size: .875em;
+}
+
+:where(.nata-editor-dialog__actions) {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+:where(.nata-editor-dialog__button) {
+    min-height: 40px;
+    padding: 0 1rem;
+    border: 1px solid #9ca3af;
+    border-radius: 6px;
+    background: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+:where(.nata-editor-dialog__button--confirm) {
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #fff;
+}
+
+:where(.nata-editor-dialog__button:focus-visible, .nata-editor-dialog__input:focus-visible) {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}

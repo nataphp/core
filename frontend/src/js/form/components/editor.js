@@ -9,11 +9,14 @@
  * Group integration: before adding a new row, Quill instances are destroyed and
  * the textarea is restored so cloneNode() copies clean HTML.
  */
+import { readToolbarConfig, formatsFor, buildToolbar, registerImageFormat, loadToolbarStyles, insertImage } from './editor-toolbar.js';
+
 function _quillBase() {
     const b = document.documentElement.dataset.baseUrl || '';
     return b === '/' ? '' : b;
 }
 const QUILL_VENDOR = () => _quillBase() + '/nata/vendor/quill/';
+const EDITOR_CSS = () => _quillBase() + '/nata/nata.editor.min.css';
 
 const editor = {
     /**
@@ -40,7 +43,10 @@ const editor = {
                 container.className = 'nata-quill-editor';
                 textarea.parentNode.insertBefore(container, textarea.nextSibling);
 
-                const quill = new Quill(container, {
+                // With data-editor-toolbar the toolbar is Nata's (editor-toolbar.js);
+                // without it, Quill's default toolbar as before
+                const toolbarConfig = readToolbarConfig(textarea);
+                const options = {
                     theme: 'snow',
                     modules: {
                         toolbar: [
@@ -51,11 +57,38 @@ const editor = {
                             ['clean']
                         ]
                     }
-                });
+                };
+                let toolbar = null;
+                if (toolbarConfig) {
+                    registerImageFormat(Quill);
+                    loadToolbarStyles(EDITOR_CSS());
+                    options.modules.toolbar = false;
+                    // Only the formats of the toolbar: what is pasted keeps no other
+                    options.formats = formatsFor(toolbarConfig);
+                    // Images dropped or pasted are uploaded like the image button's
+                    options.modules.uploader = {
+                        handler(range, files) {
+                            const file = Array.from(files).find(f => /^image\//.test(f.type));
+                            if (file && toolbarConfig.upload && toolbar) {
+                                insertImage(this.quill, range, file, toolbarConfig, toolbar._nataStatus, null);
+                            }
+                        }
+                    };
+                    container.classList.add('nata-editor');
+                }
+
+                const quill = new Quill(container, options);
 
                 if (initialContent) {
                     quill.clipboard.dangerouslyPasteHTML(initialContent);
                 }
+
+                if (toolbarConfig) {
+                    quill.root.id = quill.root.id || (textarea.id || 'nata-editor') + '-text';
+                    toolbar = buildToolbar(quill, textarea, toolbarConfig, Quill);
+                    textarea._nataToolbar = toolbar;
+                }
+                _linkToField(quill, textarea, toolbar);
 
                 // Store reference
                 textarea._quillInstance = quill;
@@ -137,13 +170,77 @@ const editor = {
             if (textarea._quillInstance) {
                 delete textarea._quillInstance;
             }
+            if (textarea._nataFieldObserver) {
+                textarea._nataFieldObserver.disconnect();
+                delete textarea._nataFieldObserver;
+            }
+            delete textarea._nataToolbar;
             textarea.style.display = '';
             textarea.classList.remove('set', 'trumbowyg-textarea');
         });
 
-        container.querySelectorAll('.nata-quill-editor, .ql-toolbar, .ql-container').forEach(el => el.remove());
+        container.querySelectorAll('.nata-quill-editor, .ql-toolbar, .ql-container, .nata-editor-toolbar, .nata-editor-status').forEach(el => el.remove());
     }
 };
+
+/**
+ * Tie the text area (Quill's contenteditable) to the field, as the hidden
+ * textarea was: the label names it (aria-labelledby; a click on the label
+ * focuses it), the description and the error describe it (aria-describedby),
+ * and aria-invalid, required and disabled follow the textarea's (the form
+ * script changes them after an AJAX submission).
+ *
+ * @param {object} quill
+ * @param {HTMLTextAreaElement} textarea
+ * @param {HTMLElement|null} toolbar
+ * @returns {void}
+ */
+function _linkToField(quill, textarea, toolbar) {
+    const root = quill.root;
+    root.setAttribute('role', 'textbox');
+    root.setAttribute('aria-multiline', 'true');
+
+    const label = textarea.id ? document.querySelector('label[for="' + CSS.escape(textarea.id) + '"]') : null;
+    if (label) {
+        if (!label.id) {
+            label.id = textarea.id + '-label';
+        }
+        root.setAttribute('aria-labelledby', label.id);
+        label.addEventListener('click', (e) => {
+            e.preventDefault();
+            quill.focus();
+        });
+    } else if (textarea.getAttribute('aria-label')) {
+        root.setAttribute('aria-label', textarea.getAttribute('aria-label'));
+    }
+
+    const sync = () => {
+        ['aria-describedby', 'aria-invalid'].forEach((name) => {
+            const value = textarea.getAttribute(name);
+            if (value === null || value === '') {
+                root.removeAttribute(name);
+            } else {
+                root.setAttribute(name, value);
+            }
+        });
+        if (textarea.required) {
+            root.setAttribute('aria-required', 'true');
+        } else {
+            root.removeAttribute('aria-required');
+        }
+        quill.enable(!textarea.disabled);
+        if (toolbar && toolbar._nataSetDisabled) {
+            toolbar._nataSetDisabled(textarea.disabled);
+        }
+    };
+    sync();
+
+    if (typeof MutationObserver !== 'undefined') {
+        const observer = new MutationObserver(sync);
+        observer.observe(textarea, { attributes: true, attributeFilter: ['aria-describedby', 'aria-invalid', 'required', 'disabled'] });
+        textarea._nataFieldObserver = observer;
+    }
+}
 
 let _quillLoading = false;
 let _quillCallbacks = [];

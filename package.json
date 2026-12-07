@@ -8,7 +8,7 @@
     "test": "node --test \"tests/js/*.test.mjs\"",
     "build:nata:js": "rollup -c rollup.nata.config.js",
     "build:nata:js:watch": "rollup -c rollup.nata.config.js --watch",
-    "build:nata:css": "cleancss -o frontend/dist/nata.notifier.min.css frontend/src/css/form/nata.notifier.css && cleancss -o frontend/dist/nata.form.min.css frontend/src/css/form/nata.form.css && cleancss -o frontend/dist/nata.upload.min.css frontend/src/css/form/nata.upload.css && cleancss -o frontend/dist/nata.wizard.min.css frontend/src/css/form/nata.wizard.css && cleancss -o frontend/dist/nata.groups.min.css frontend/src/css/form/nata.groups.css && cpy \"frontend/src/css/form/*.css\" frontend/dist/",
+    "build:nata:css": "cleancss -o frontend/dist/nata.notifier.min.css frontend/src/css/form/nata.notifier.css && cleancss -o frontend/dist/nata.form.min.css frontend/src/css/form/nata.form.css && cleancss -o frontend/dist/nata.upload.min.css frontend/src/css/form/nata.upload.css && cleancss -o frontend/dist/nata.wizard.min.css frontend/src/css/form/nata.wizard.css && cleancss -o frontend/dist/nata.groups.min.css frontend/src/css/form/nata.groups.css && cleancss -o frontend/dist/nata.editor.min.css frontend/src/css/form/nata.editor.css && cpy \"frontend/src/css/form/*.css\" frontend/dist/",
     "build:vendor": "cpy \"node_modules/flatpickr/dist/flatpickr.min.js\" \"node_modules/flatpickr/dist/flatpickr.min.css\" frontend/dist/vendor/flatpickr/ && cpy \"node_modules/flatpickr/dist/l10n/*.js\" frontend/dist/vendor/flatpickr/l10n/"
   },
   "repository": {

@@ -3,6 +3,57 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Added
+
+- **Configurable toolbar for the `editor` element.** With `'toolbar'`, the
+  editor gets Nata's toolbar instead of Quill's fixed one:
+
+  ```php
+  'toolbar' => [
+      'headings' => [2 => __('Title'), 3 => __('Subtitle')],
+      'buttons' => ['bold', 'italic', '|', 'link', 'bullet', 'ordered', 'blockquote', 'image'],
+  ]
+  ```
+
+  Buttons: `bold`, `italic`, `underline`, `strike`, `link`, `bullet`,
+  `ordered`, `blockquote`, `code-block`, `image`, `clean`; `|` is a separator.
+  Optional keys: `paragraph` (label of normal text, default "Paragraph"),
+  `label` (the toolbar's name, default "Text formatting") and `classes`
+  (extra classes for `toolbar`, `group`, `button`, `select`, `label`,
+  `separator`, `status`, `dialog`...). Without `'toolbar'` the editor is as
+  before.
+  - Accessible: `role="toolbar"` with a name and one tab stop (arrow keys,
+    Home and End move between the controls); buttons of at least 40×40 px with
+    `aria-label`, `aria-pressed` and a visible focus; a labelled select for
+    the paragraph style. The texts go through the page's gettext
+    (`public/i18n`), so an app translates them in its `default.po`.
+  - The text area (also with Quill's toolbar) is tied to the field: the label
+    names it (`aria-labelledby`, and a click on the label focuses it), it has
+    `role="textbox"` and `aria-multiline`, and it follows the textarea's
+    `aria-describedby`, `aria-invalid`, `required` and `disabled`.
+  - Quill keeps only the formats of the toolbar, so pasted text loses the
+    others; a heading level that is not in the toolbar (a pasted `<h1>`)
+    becomes the nearest one that is.
+  - Links are asked in a dialog; an address without `https://` is accepted
+    and `javascript:` is not.
+  - The `image` button (and an image dropped or pasted into the text) uploads
+    like the `upload` element: the field's upload token (rules in `'image'`:
+    `store`, `accept`, `maxSize`, `max`, by default jpg, png, gif and webp, 20
+    images), then asks the image's alternative text. On a valid submission
+    the element checks each uploaded image (in `uploads/tmp/`, the field's
+    store, an image of an accepted type and size), moves it to `uploads/` and
+    sets its `src` to the file's URL.
+  - The default look (`nata.editor.min.css`, loaded by the editor before the
+    page's stylesheets) has no specificity (`:where()`), so a form theme
+    restyles it without `!important`.
+
+### Fixed
+
+- `Request::acceptLanguage()` no longer raises a deprecation warning for a
+  request without `Accept-Language` (bots, cron): it passed `null` to
+  `preg_split()`.
 ## 2.1.6 (2026-12-07)
 
 ### Added
