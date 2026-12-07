@@ -18,6 +18,8 @@
 namespace Nata\FilesystemManager\FileStorage\Adapter;
 
 use Nata\Core\App;
+use Nata\Core\Configure;
+use Nata\FilesystemManager\Exception\FileStorageException;
 use Nata\FilesystemManager\File;
 use Nata\FilesystemManager\FileStorage\Adapter;
 use Nata\Routing\Router;
@@ -30,6 +32,9 @@ class Local extends Adapter {
 /**
  * Default config.
  *
+ * - `uploadUrl` The application's address that takes the browser's PUT of a
+ *   presigned upload (see presignedFormUploadUrl())
+ *
  * @var array
  */
     protected $_defaultConfig = [
@@ -37,6 +42,7 @@ class Local extends Adapter {
         'prefix' => '',
         'root' => 'public',
         'endpoint' => null,
+        'uploadUrl' => '/upload/presigned-put',
     ];
 
 /**
@@ -128,12 +134,119 @@ class Local extends Adapter {
             }
         }
 
-        if (!file_put_contents($fullPath, $contents)) {
+        // An empty file writes 0 bytes: only false is a failure
+        if (file_put_contents($fullPath, $contents) === false) {
             $this->_setError(sprintf("Error writing file '%s'.", $fullPath));
             return null;
         }
 
         return $fullPath;
+    }
+
+/**
+ * A URL the browser uploads one file to directly, as with S3 or R2: the same
+ * flow (presign, then `PUT <url>` with the raw file), but the URL is an
+ * address of the application (`uploadUrl`, Upload::presignedPut()) that
+ * writes the file in this store. Its query carries the store, the key, the
+ * mime type, the expiry and, when given, the maximum size, signed with
+ * Security.salt (see verifyUploadParams()).
+ *
+ * @param string $key Key.
+ * @param string $mimeType Mime type.
+ * @param array $options `expires`: the URL's lifetime (default '+10 minutes',
+ *   or a Unix timestamp); `maxSize`: the most bytes the PUT may send.
+ * @return string
+ * @throws \Nata\FilesystemManager\Exception\FileStorageException When the key leaves the store, or the URL cannot be signed.
+ */
+    public function presignedFormUploadUrl(string $key, string $mimeType, array $options = []): string {
+        $options += ['expires' => '+10 minutes', 'maxSize' => null];
+
+        $normalized = $this->_keyOf($key);
+        if ($normalized === null) {
+            throw new FileStorageException(sprintf('Invalid path "%s": outside the store.', $key));
+        }
+        $expires = is_int($options['expires']) ? $options['expires'] : strtotime((string)$options['expires']);
+        if (!$expires) {
+            throw new FileStorageException(sprintf('Invalid expiry "%s".', (string)$options['expires']));
+        }
+
+        $params = [
+            'store' => $this->getStoreName(),
+            'key' => $normalized,
+            'mime' => $mimeType,
+            'expires' => (string)$expires,
+        ];
+        if ($options['maxSize'] !== null) {
+            $params['maxSize'] = (string)(int)$options['maxSize'];
+        }
+        $params['signature'] = static::uploadSignature($params);
+
+        $endpoint = (string)$this->config('uploadUrl');
+        return Router::url($endpoint . (str_contains($endpoint, '?') ? '&' : '?') . http_build_query($params), true);
+    }
+
+/**
+ * Signature of the query of a presigned upload URL (store, key, mime,
+ * expires and maxSize), with Security.salt.
+ *
+ * @param array $params Query, without the signature.
+ * @return string Base64url HMAC-SHA256.
+ * @throws \Nata\FilesystemManager\Exception\FileStorageException Without Security.salt.
+ */
+    public static function uploadSignature(array $params): string {
+        $salt = (string)Configure::read('Security.salt');
+        if ($salt === '') {
+            throw new FileStorageException('Security.salt is not set: local upload URLs cannot be signed.');
+        }
+        $data = implode("\n", [
+            'nata.local-upload',
+            (string)($params['store'] ?? ''),
+            (string)($params['key'] ?? ''),
+            (string)($params['mime'] ?? ''),
+            (string)($params['expires'] ?? ''),
+            (string)($params['maxSize'] ?? ''),
+        ]);
+        return rtrim(strtr(base64_encode(hash_hmac('sha256', $data, $salt, true)), '+/', '-_'), '=');
+    }
+
+/**
+ * Checks the query of a presigned upload URL: its signature and its expiry.
+ *
+ * @param array $query Query of the request.
+ * @param int|null $now Current time (tests).
+ * @return array `store`, `key`, `mime`, `expires` (int) and `maxSize` (int or null).
+ * @throws \Nata\FilesystemManager\Exception\FileStorageException When the URL is incomplete, forged or expired.
+ */
+    public static function verifyUploadParams(array $query, ?int $now = null): array {
+        foreach (['store', 'key', 'mime', 'expires', 'signature'] as $name) {
+            if (!isset($query[$name]) || !is_string($query[$name]) || $query[$name] === '') {
+                throw new FileStorageException('Invalid upload URL.');
+            }
+        }
+        $params = [
+            'store' => $query['store'],
+            'key' => $query['key'],
+            'mime' => $query['mime'],
+            'expires' => $query['expires'],
+        ];
+        $maxSize = $query['maxSize'] ?? null;
+        if ($maxSize !== null) {
+            if (!is_string($maxSize) || !ctype_digit($maxSize)) {
+                throw new FileStorageException('Invalid upload URL.');
+            }
+            $params['maxSize'] = $maxSize;
+        }
+
+        if (!hash_equals(static::uploadSignature($params), $query['signature'])) {
+            throw new FileStorageException('Invalid upload URL.');
+        }
+        if (!ctype_digit($params['expires']) || (int)$params['expires'] < ($now ?? time())) {
+            throw new FileStorageException('The upload URL has expired.');
+        }
+
+        $params['expires'] = (int)$params['expires'];
+        $params['maxSize'] = $maxSize === null ? null : (int)$maxSize;
+        return $params;
     }
 
 /**

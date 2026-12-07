@@ -3,6 +3,29 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 2.1.6 (2026-12-07)
+
+### Added
+
+- **Upload fields work with a Local store.** `Local::presignedFormUploadUrl()`
+  threw, so the presign endpoint answered 503 and the Upload element, which
+  only takes presigned uploads, could not upload to the local disk. It now
+  follows the same flow as S3 and R2: the presign endpoint returns a URL, and
+  the browser PUTs the raw file to it. The URL is an address of the
+  application (`uploadUrl` in the store's config, default
+  `/upload/presigned-put`), handled by `Upload::presignedPut()`. Its query (store,
+  key, mime type, expiry and the field's maximum size) is signed with
+  `Security.salt`. A changed or expired URL gets 403, a bigger file gets 413,
+  and a PUT to the same URL replaces the file, as in S3. `CsrfProtection`
+  skips this request: the signature is the authorization, and the browser
+  sends the same request it sends to S3, without the CSRF header. No change
+  to the JavaScript.
+
+### Fixed
+
+- `Local::put()` no longer fails on an empty file (`file_put_contents()`
+  returned 0).
+
 ## 2.1.5 (2026-12-07)
 
 ### Fixed

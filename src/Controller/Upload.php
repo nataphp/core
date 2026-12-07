@@ -24,6 +24,7 @@ use Nata\FilesystemManager\Exception\UploadTokenException;
 use Nata\Form\Element\Upload as UploadElement;
 use Nata\Http\Middleware\CsrfProtection;
 use Nata\FilesystemManager\FileStorage;
+use Nata\FilesystemManager\FileStorage\Adapter\Local;
 use Nata\FilesystemManager\FileStorage\RelativePathBuilder;
 use Nata\FilesystemManager\UploadToken;
 use Nata\Log\Log;
@@ -175,6 +176,8 @@ class Upload extends Controller {
         try {
             $url = FileStorage::presignedFormUploadUrl($path, $store, $mime, [
                 'expires' => Configure::read('Filesystem.presign.expires') ?? '+10 minutes',
+                // Only the Local store enforces it (in presignedPut()); S3 and R2 ignore it
+                'maxSize' => (int)($rules['maxSize'] ?? 0),
             ]);
         } catch (FileStorageException $exception) {
             Log::write('error', 'Presigned upload URL failed: ' . $exception->getMessage());
@@ -187,6 +190,57 @@ class Upload extends Controller {
             'path' => $path,
             'store' => $store,
         ]);
+    }
+
+/**
+ * The PUT of a presigned upload to a Local store (Local::presignedFormUploadUrl()):
+ * the browser sends the raw file, as it does to S3 or R2. The signed query
+ * (store, key, mime, expiry, maximum size) is the authorization, so it needs
+ * no session nor CSRF token (CsrfProtection skips it). The Upload element
+ * checks the stored file again when the form is submitted, as with S3.
+ *
+ * @return \Nata\Http\Response
+ */
+    public function presignedPut() {
+        if (!$this->request->is('put')) {
+            $this->response->header('Allow', 'PUT');
+            return $this->_refuse(__('Method not allowed.'), 405);
+        }
+
+        try {
+            $params = Local::verifyUploadParams((array)$this->request->query());
+            $adapter = FileStorage::store($params['store']);
+        } catch (FileStorageException $exception) {
+            return $this->_refuse($exception->getMessage(), 403);
+        }
+        if (!$adapter instanceof Local) {
+            return $this->_refuse(__('This store does not take uploads here.'), 403);
+        }
+
+        // Refused before reading the body when the browser declares too much
+        $declared = env('CONTENT_LENGTH');
+        if ($params['maxSize'] !== null && is_numeric($declared) && (int)$declared > $params['maxSize']) {
+            return $this->_refuse(__('The file is too big.'), 413);
+        }
+        $contents = (string)$this->request->input();
+        if ($params['maxSize'] !== null && strlen($contents) > $params['maxSize']) {
+            return $this->_refuse(__('The file is too big.'), 413);
+        }
+
+        // As S3 does, a PUT to the same key replaces the file
+        $stored = $adapter->put($params['key'], $contents, [
+            'mime' => $params['mime'],
+            'existingFileStrategy' => Local::STRATEGY_OVERWRITE,
+        ]);
+        if ($stored === null) {
+            Log::write('error', 'Local presigned upload failed: ' . $adapter->getLastError());
+            return $this->_refuse(__('The file could not be stored. Please try again.'), 500);
+        }
+
+        $this->response->statusCode(200);
+        $this->response->header('ETag', '"' . md5($contents) . '"');
+        $this->response->body('');
+        return $this->response;
     }
 
 /**

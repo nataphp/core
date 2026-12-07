@@ -105,13 +105,32 @@ class CsrfProtection implements MiddlewareInterface {
  */
     public function process(Request $request, Response $response, Runner $next) {
         $skip = $this->config('skip');
-        if ($skip !== null && $skip($request)) {
+        if (($skip !== null && $skip($request)) || static::isSignedUpload($request)) {
             $request->params[static::STATUS_PARAM] = 'skipped';
         } else {
             $this->protect($request, $response);
         }
 
         return $next->process($request, $response, $next);
+    }
+
+/**
+ * Whether the request is the browser's PUT of a presigned upload to a Local
+ * store (Upload::presignedPut()). Its signed URL is the authorization, as a
+ * presigned S3 URL is, and the browser sends it without the CSRF header (the
+ * same request it sends to S3 or R2); the action checks the signature.
+ *
+ * @param \Nata\Http\Request $request Request.
+ * @return bool
+ */
+    public static function isSignedUpload(Request $request): bool {
+        $normalize = fn ($value) => strtolower(str_replace(['-', '_'], '', (string)$value));
+
+        return $request->is('put')
+            && empty($request->params['plugin'])
+            && $normalize($request->params['controller'] ?? '') === 'upload'
+            && $normalize($request->params['action'] ?? '') === 'presignedput'
+            && is_string($request->query('signature'));
     }
 
 /**
