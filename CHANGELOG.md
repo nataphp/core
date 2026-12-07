@@ -3,7 +3,7 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
-## Unreleased
+## 2.2.0 (2026-12-07)
 
 ### Added
 
