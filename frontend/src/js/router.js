@@ -97,15 +97,19 @@ const router = {
     /**
      * Get the application base URL.
      *
-     * Reads from <html data-base-url="...">.
+     * Reads from <html data-base-url="...">. Without the attribute the app is
+     * taken to be at the root (''): it returned undefined, and url() failed
+     * with "can't access property 'replace'" (the editor's image upload, the
+     * upload element's presign request).
      *
      * @param {boolean} [full=false] Prepend protocol + host
      * @return {string}
      */
     base(full) {
-        const base = document.documentElement.dataset.baseUrl;
-        if (!base) {
+        let base = document.documentElement.dataset.baseUrl;
+        if (base === undefined) {
             console.warn('Warning: html[data-base-url] attr not set!');
+            base = '';
         }
         return full ? this.host() + base : base;
     },

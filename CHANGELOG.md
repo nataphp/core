@@ -3,6 +3,18 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 2.2.2 (2026-12-07)
+
+### Fixed
+
+- **Images upload from the editor on a page without `<html data-base-url>`.**
+  `router.base()` returned `undefined` without the attribute, and
+  `router.url()` failed with "can't access property 'replace'": the editor
+  showed it instead of uploading (the presign request is built with
+  `router.url()`). The app is now taken to be at the root; the console still
+  warns that the attribute is missing. An empty `data-base-url` (an app at the
+  root) is no longer warned about.
+
 ## 2.2.1 (2026-12-07)
 
 ### Fixed
