@@ -128,7 +128,8 @@ class Select extends Element {
             ->set('multiple', ($this->_multiple ? true : null))
             ->name($name);
 
-        if (!$this->_multiple && $this->placeholder()) {
+        // An explicit "none" option ('' => 'Nobody') takes the placeholder's place.
+        if (!$this->_multiple && $this->placeholder() && !$this->options()->has('')) {
             $this->options()->load($this->_placeholderOption());
         }
 

@@ -98,7 +98,7 @@ class OptionRegistry implements JsonSerializable {
         $group = new OptionGroup($label);
         foreach ($options as $value => $config) {
             $normalized = $this->_normalizeConfig($value, $config, false);
-            if ($normalized && strlen((string)$normalized['value']) > 0) {
+            if ($this->_hasValue($normalized)) {
                 $normalized['id'] = $this->_autoId();
                 $normalized['selected'] = $this->_isSelected($normalized);
                 $group->add(new Option($normalized));
@@ -128,7 +128,7 @@ class OptionRegistry implements JsonSerializable {
  */
     protected function _loadOption(mixed $value, mixed $config = null, bool $isList = false) {
         $config = $this->_normalizeConfig($value, $config, $isList);
-        if ($config && strlen((string)$config['value']) > 0) {
+        if ($this->_hasValue($config)) {
             $config['id'] = $this->_autoId();
             $config['selected'] = $this->_isSelected($config);
             $option = new Option($config);
@@ -231,6 +231,18 @@ class OptionRegistry implements JsonSerializable {
     }
 
 /**
+ * Whether a normalized option has a value to render. The value '' is one: an
+ * explicit "none" option (`'' => 'Nobody'`). Dropping it made the browser
+ * select the first real option, and the form saved it.
+ *
+ * @param array|null $config Normalized option configuration
+ * @return bool
+ */
+    private function _hasValue($config) {
+        return is_array($config) && $config['value'] !== null;
+    }
+
+/**
  * Check if option is selected/checked.
  *
  * @param string|array $data Element data to compare
@@ -246,6 +258,7 @@ class OptionRegistry implements JsonSerializable {
 
         $element = $this->_element;
         $data = $element->value();
+        $isList = is_array($data);
 
         if (is_bool($data)) {
             $data = $data ? 1 : 0;
@@ -259,8 +272,13 @@ class OptionRegistry implements JsonSerializable {
             if (is_array($val)) {
                 throw new RuntimeException(sprintf('Invalid data/value passed to element "%s". Expected array of strings, nested array was given.', $element->name()));
             }
-            return strlen($val) > 0;
+            return strlen((string)$val) > 0;
         });
+
+        // The "none" option is the selected one while the field has no value.
+        if ((string)$value === '') {
+            return !$isList && empty($data);
+        }
 
         return in_array($value, $data);
     }

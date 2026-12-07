@@ -3,6 +3,19 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Fixed
+
+- **An option with the value `''` is no longer dropped.** `'' => 'Nobody'`
+  in `options` never reached the field (in a group either): the browser
+  selected the first real option and the form saved it, e.g. a field with no
+  one in charge was saved with the first account. The option is now rendered
+  and is the selected one while the field has no value (`0` is a value).
+  When a select also has a `placeholder`, the explicit empty option takes its
+  place, so there is only one. Apps that worked around it with `placeholder`
+  can go back to the empty option.
+
 ## 2.2.2 (2026-12-07)
 
 ### Fixed
