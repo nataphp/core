@@ -1108,7 +1108,7 @@ class Request implements ArrayAccess {
  * @return array|bool If a $language is provided, a boolean. Otherwise the array of accepted languages.
  */
     public function acceptLanguage($language = null) {
-        $accepts = preg_split('/[;,]/', $this->header('Accept-Language'));
+        $accepts = preg_split('/[;,]/', (string)$this->header('Accept-Language'));
 
         foreach ($accepts as &$accept) {
             $accept = strtolower($accept);
