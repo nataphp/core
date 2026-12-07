@@ -3,6 +3,16 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 2.1.5 (2026-12-07)
+
+### Fixed
+
+- **A POST, PUT, PATCH or DELETE without a body no longer raises a
+  deprecation warning.** With no `Content-Type`, `Request` passed `null` to
+  `strpos()` ("Passing null to parameter #1 ($haystack)").
+- `Request` no longer warns about an undefined `$baseUrl` when the `App`
+  config does not have `baseUrl`.
+
 ## 2.1.4 (2026-12-07)
 
 ### Fixed

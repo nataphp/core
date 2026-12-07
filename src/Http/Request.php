@@ -198,17 +198,19 @@ class Request implements ArrayAccess {
  * @return void
  */
     protected function _processPost() {
+        // A request without a body (no Content-Type) has null here
+        $contentType = (string)env('CONTENT_TYPE');
         if ($_POST) {
             $this->_data = $_POST;
         } elseif (
             ($this->is('put') || $this->is('patch') || $this->is('delete')) &&
-            strpos(env('CONTENT_TYPE'), 'application/x-www-form-urlencoded') === 0
+            str_starts_with($contentType, 'application/x-www-form-urlencoded')
         ) {
             $data = $this->_readInput();
             parse_str($data, $this->_data);
         } elseif (
             ($this->is('post') || $this->is('put') || $this->is('patch') || $this->is('delete')) &&
-            strpos(env('CONTENT_TYPE'), 'application/json') !== false
+            str_contains($contentType, 'application/json')
         ) {
             $data = $this->_readInput();
             $this->_data = json_decode($data, true);
@@ -432,6 +434,7 @@ class Request implements ArrayAccess {
  */
     protected function _base() {
         $dir = $webroot = null;
+        $baseUrl = false; // the default BaseApplication gives App.baseUrl
         $config = Configure::read('App');
         extract($config);
 
