@@ -490,16 +490,28 @@ class FileStorage {
 /**
  * Get store adapter.
  *
+ * The "local" store needs no configuration: without an entry in
+ * `Filesystem.storage.stores` (or without `adapter` in it) it is the Local
+ * adapter with its defaults (root "public").
+ *
  * @param string $name Store name
  * @return Adapter
+ * @throws \Nata\FilesystemManager\Exception\FileStorageException When the store is not set, or its adapter is missing or invalid.
  */
     public static function store(string $name): Adapter {
         $name = static::getStoreName($name);
         if (!isset(static::$_stores[$name])) {
-            $stores = static::config('stores');
+            $stores = (array)static::config('stores');
             $config = $stores[$name] ?? null;
-            if ($name !== 'local' && !$config) {
+            if ($name === 'local') {
+                // It read $config['adapter'] from null: a warning, then "Adapter not supported"
+                $config = (array)$config + ['adapter' => 'Local'];
+            }
+            if (!is_array($config) || $config === []) {
                 throw new FileStorageException(sprintf('Store "%s" is not set.', $name));
+            }
+            if (empty($config['adapter']) || !is_string($config['adapter'])) {
+                throw new FileStorageException(sprintf('Store "%s" has no adapter.', $name));
             }
 
             $className = App::className($config['adapter'], 'FilesystemManager/FileStorage/Adapter');
@@ -593,14 +605,17 @@ class FileStorage {
     }
 
 /**
- * Get store name.
+ * Get store name. The default store is `Filesystem.storage.defaultStore`, or
+ * "local" without it (as the Upload controller and element already assume).
  *
  * @param string $store Store name
  * @return string Store name
  */
     public static function getStoreName(string $store): string {
         if ($store === static::DEFAULT_STORE) {
-            return Configure::read('Filesystem.storage.defaultStore');
+            // Without the setting it returned null from a string function (TypeError)
+            $default = Configure::read('Filesystem.storage.defaultStore');
+            return is_string($default) && $default !== '' ? $default : 'local';
         }
         return $store;
     }

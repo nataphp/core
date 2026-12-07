@@ -3,6 +3,20 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 2.2.1 (2026-12-07)
+
+### Fixed
+
+- **`FileStorage::store('local')` works without configuration.** Without an
+  entry in `Filesystem.storage.stores` it read `$config['adapter']` from null
+  (a warning, then "Adapter not supported"). It is now the Local adapter with
+  its defaults; an entry without `adapter` (only `root`, for example) is
+  Local too. Any other store without an adapter gets "Store … has no adapter."
+- **The default store is "local" when `Filesystem.storage.defaultStore` is
+  not set**, as the Upload controller and element already assumed.
+  `getStoreName('__default__')` returned null from a function that returns a
+  string (TypeError).
+
 ## 2.2.0 (2026-12-07)
 
 ### Added
