@@ -23,7 +23,7 @@ use Nata\I18n\Multibyte;
 /**
  * NataPHP version.
  */
-    define('VERSION', '3.0.2');
+    define('VERSION', '3.1.0');
 
 /**
  * Basic defines for timing functions.

@@ -32,8 +32,8 @@ class Gender extends Select {
                 __('Male') => 'male',
                 __('Female') => 'female'
             ));
-        if ($this->_label === null) {
-            $this->_label = __('Gender');
+        if ($this->label()->text() === null) {
+            $this->label()->text(__('Gender'));
         }
     }
 

@@ -3,21 +3,22 @@
  * texts are already escaped); `$field.control` is the control's HTML.
  * Keep `form-group`, the `<id>` class, `#<id>-error.nata-field-error` and
  * `[data-nata-form-error-message]`: the form scripts look for them.
+ * `$field.tooltipHtml` is the core's tooltip (nata.form.css, nata.form.js).
  *}
 {strip}
 {capture name=label}{if $field.label !== ''}
-    <{$field.labelTag} {$field.labelAttrs} class="{$field.labelClass}{if $field.invalid} text-red-500{/if}">
-        {$field.label}{if $field.required}<span class="{$field.requiredClass}" aria-hidden="true">{$field.requiredCue}</span>{/if}
-        {if $field.tooltip}
-            <span class="relative inline-block group/tip ml-1 align-middle" tabindex="0" aria-label="{$field.tooltip}">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="size-4 stroke-gray-400 inline-block" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 text-xs text-white bg-gray-900 rounded-md whitespace-nowrap opacity-0 group-hover/tip:opacity-100 group-focus/tip:opacity-100 pointer-events-none transition-opacity z-10" aria-hidden="true">{$field.tooltip}</span>
-            </span>
-        {/if}
+    <{$field.labelTag} {$field.labelAttrs} class="{$field.labelClass}{if $field.fieldset} {$field.headClass}{/if}{if $field.invalid} text-red-500{/if}">
+        {$field.label}{if $field.required}<span class="{$field.requiredClass}" aria-hidden="true">{$field.requiredCue}</span>{/if}{if $field.optionalCue !== ''} <span class="{$field.optionalClass}">{$field.optionalCue}</span>{/if}
+        {if $field.fieldset}{$field.tooltipHtml}{/if}
     </{$field.labelTag}>
 {/if}{/capture}
 {if $field.fieldset}<fieldset class="{$field.class}" {$field.groupAttrs}>{else}<div class="{$field.class}">{/if}
-    {$smarty.capture.label}
+    {* The tooltip is a button: next to the label, not in it; in a legend *}
+    {if $field.fieldset && $field.label !== ''}
+        {$smarty.capture.label}
+    {elseif $field.label !== '' || $field.tooltipHtml !== ''}
+        <div class="{$field.headClass}">{$smarty.capture.label}{$field.tooltipHtml}</div>
+    {/if}
     {$field.control}
     {$field.counter}
     {if $field.description !== ''}

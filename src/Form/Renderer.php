@@ -386,6 +386,40 @@ class Renderer {
     }
 
 /**
+ * Info icon of the tooltip button.
+ */
+    public const TOOLTIP_ICON = '<svg class="nata-tooltip-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+
+/**
+ * A tooltip of the core, with no CSS framework: a button with the icon and
+ * the bubble (`role="tooltip"`), shown on hover and focus, opened and closed
+ * by a click or a tap, closed by Escape (nata.form.css, nata.form.js). The
+ * theme's `tooltip.button` and `tooltip.bubble` classes are added. The button is not put
+ * inside a `<label>` (no interactive content there): the templates put it
+ * next to the label, in `.nata-field-head`, or inside a `<legend>`.
+ *
+ * @param string $id Id of the bubble (the control's `aria-describedby`)
+ * @param string $text Text (escaped here)
+ * @param \Nata\Form\Theme|null $theme Theme
+ * @return string HTML
+ */
+    public static function tooltip(string $id, string $text, ?Theme $theme = null): string {
+        $theme = $theme ?? Theme::get();
+        $button = Widget::tag('button', [
+            'type' => 'button',
+            'class' => Widget::classes('nata-tooltip-button', $theme->class('tooltip.button')),
+            'aria-label' => __('More information'),
+            'aria-describedby' => $id,
+        ], static::TOOLTIP_ICON);
+        $bubble = Widget::tag('span', [
+            'id' => $id,
+            'role' => 'tooltip',
+            'class' => Widget::classes('nata-tooltip-bubble', $theme->class('tooltip.bubble')),
+        ], Widget::h($text));
+        return Widget::tag('span', ['class' => 'nata-tooltip'], $button . $bubble);
+    }
+
+/**
  * Build the `$field` of the field template, without the control.
  *
  * @param \Nata\Form\Element $element Element
@@ -404,24 +438,36 @@ class Renderer {
         $invalid = $error !== '';
         $allowHtml = (bool)$element->config('allowHtml');
 
-        $label = $options['label'] ?? $element->label();
+        // The element's Label; the render's `label` (a text, false or
+        // 'placeholder') only changes its text
+        $labelObject = $element->label();
+        $label = $options['label'] ?? null;
         $placeholder = false;
         if ($label === 'placeholder') {
-            $label = $element->label();
+            $label = null;
             $placeholder = true;
         }
+        $label = $label ?? $labelObject->text();
         $label = $label === false || $label === null ? '' : (string)$label;
+        $hidden = $labelObject->hidden() && !$placeholder;
 
         $description = $options['description'] ?? $element->description();
         $description = $description === false || $description === null ? '' : (string)$description;
 
-        $tooltip = $element->tooltip();
+        $tooltip = $labelObject->tooltip();
         if ($tooltip instanceof Tooltip) {
             $tooltip = $tooltip->content();
         }
+        $tooltip = $tooltip === false || $tooltip === null ? '' : (string)$tooltip;
 
-        $showRequired = $options['show_required'] ?? $element->showRequired();
-        $required = $element->isRequired() || (bool)$showRequired;
+        // The cue: as the label says, else as the element is (required, or
+        // showRequired of the element or of the render)
+        if ($labelObject->required() !== null) {
+            $required = $labelObject->required();
+        } else {
+            $showRequired = $options['show_required'] ?? $element->showRequired();
+            $required = $element->isRequired() || (bool)$showRequired;
+        }
 
         $labelable = $theme->labelable($widgetName) ?? $widget->labelable($element);
         $group = $widget->group($element);
@@ -435,7 +481,33 @@ class Renderer {
             $labelAttrs = 'for="' . Widget::h($id) . '"';
         } else {
             $labelTag = 'span';
-            $labelAttrs = 'id="' . Widget::h($id . '-label') . '"';
+            $labelAttrs = '';
+        }
+        $labelId = $labelObject->id() ?? $id . '-label';
+        if ($labelTag === 'span' || $labelObject->id() !== null) {
+            $labelAttrs = trim($labelAttrs . ' id="' . Widget::h($labelId) . '"');
+        }
+
+        // The cue of a field that is not required ("(optional)"): the
+        // label's, else the theme's; not on a lone checkbox or switch, where
+        // "no" is an answer
+        $optional = '';
+        $lone = in_array($widgetName, ['checkbox', 'toggle'], true) && !$group;
+        if (!$required && $label !== '' && !$placeholder && !$lone) {
+            $optional = $labelObject->optional() ?? $theme->optionalCue();
+            $optional = $optional === true ? __('(optional)') : (is_string($optional) ? $optional : '');
+        }
+
+        // The label's text with its prefix and suffix
+        $labelHtml = '';
+        if ($label !== '' && !$placeholder) {
+            $labelHtml = $allowHtml ? $label : Widget::h($label);
+            if ($labelObject->prefix() !== '') {
+                $labelHtml = Widget::tag('span', ['class' => 'nata-label-prefix'], $allowHtml ? $labelObject->prefix() : Widget::h($labelObject->prefix())) . ' ' . $labelHtml;
+            }
+            if ($labelObject->suffix() !== '') {
+                $labelHtml .= ' ' . Widget::tag('span', ['class' => 'nata-label-suffix'], $allowHtml ? $labelObject->suffix() : Widget::h($labelObject->suffix()));
+            }
         }
 
         $counterMax = static::_counterMax($element, $options, $theme, $widget);
@@ -463,24 +535,32 @@ class Renderer {
             ], $count . '/' . $counterMax);
         }
 
-        $describedBy = trim(($description !== '' ? $id . '-description ' : '') . ($counter !== '' ? $id . '-counter ' : '') . $id . '-error');
+        // The tooltip's text describes the control too: read with the field
+        $describedBy = trim(($description !== '' ? $id . '-description ' : '') . ($tooltip !== '' ? $id . '-tooltip ' : '') . ($counter !== '' ? $id . '-counter ' : '') . $id . '-error');
 
         return [
             'id' => $id,
             'name' => $element->name(),
             'widget' => $widgetName,
             'class' => Widget::classes('form-group', $id, $invalid ? 'nata-field--invalid' : '', $theme->class('field'), $options['field_class']),
-            'label' => $placeholder ? '' : ($allowHtml ? $label : Widget::h($label)),
+            'label' => $labelHtml,
             'labelText' => $label,
             'labelTag' => $labelTag,
             'labelAttrs' => $labelAttrs,
-            'labelId' => $id . '-label',
-            'labelClass' => $theme->class('label'),
+            'labelId' => $labelId,
+            'labelClass' => Widget::classes($theme->class('label'), $labelObject->class(), $hidden ? 'nata-sr-only' : ''),
+            'labelHidden' => $hidden,
             'placeholder' => $placeholder,
             'required' => $required,
-            'requiredCue' => Widget::h($element->requiredLabelCue()),
+            'requiredCue' => Widget::h($labelObject->cue()),
             'requiredClass' => $theme->class('required'),
+            'optionalCue' => Widget::h($optional),
+            'optionalClass' => Widget::classes('nata-label-optional', $theme->class('optional')),
             'tooltip' => Widget::h($tooltip),
+            'tooltipId' => $id . '-tooltip',
+            'tooltipHtml' => $tooltip === '' ? '' : static::tooltip($id . '-tooltip', $tooltip, $theme),
+            // A hidden label alone takes no room: no margin of the theme
+            'headClass' => Widget::classes('nata-field-head', $hidden && $tooltip === '' ? '' : $theme->class('head')),
             'description' => $description === '' ? '' : ($allowHtml ? $description : Widget::h($description)),
             'descriptionId' => $id . '-description',
             'descriptionClass' => $theme->class('description'),
@@ -530,7 +610,7 @@ class Renderer {
             $attrs = static::_constraints($element, $attrs, $theme, $widget);
 
             if ($field['placeholder'] && $field['labelText'] !== '') {
-                $attrs['placeholder'] = $field['labelText'] . ($field['required'] ? ' ' . $element->requiredLabelCue() : '');
+                $attrs['placeholder'] = $field['labelText'] . ($field['required'] ? ' ' . $element->label()->cue() : '');
                 $attrs['aria-label'] = $field['labelText'];
             }
             if ($options['placeholder'] !== null) {

@@ -31,7 +31,7 @@ class Search extends Input {
     public function render(Element $element, array $attrs, array $options, Theme $theme): string {
         $attrs['type'] = 'search';
         $attrs['class'] = static::classes($attrs['class'] ?? '', $theme->class('grouped'));
-        $button = static::tag('button', ['type' => 'submit', 'class' => $theme->class('search.button')], static::h($options['button'] ?? $element->label() ?: __('Search')));
+        $button = static::tag('button', ['type' => 'submit', 'class' => $theme->class('search.button')], static::h($options['button'] ?? (string)$element->label() ?: __('Search')));
 
         return static::tag('div', ['class' => $theme->class('group')], static::open('input', $attrs) . $button);
     }

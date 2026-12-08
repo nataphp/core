@@ -13,6 +13,7 @@ import changes       from './changes.js';
 import livevalidation from './livevalidation.js';
 import counter       from './counter.js';
 import password      from './password.js';
+import tooltip       from './tooltip.js';
 import { showWhen, hideWhen } from './showwhen.js';
 import translate     from './translate.js';
 import datetime      from './components/datetime.js';
@@ -59,6 +60,7 @@ const form = {
     livevalidation,
     counter,
     password,
+    tooltip,
     showWhen,
     hideWhen,
     translate,
@@ -74,6 +76,7 @@ const form = {
         livevalidation.init();
         counter.init();
         password.init();
+        tooltip.init();
         showWhen.init();
         hideWhen.init();
         translate.init();

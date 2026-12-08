@@ -43,12 +43,6 @@ class Range extends Input {
  */
     protected $_step;
 
-/**
- * Label.
- *
- * @var string
- */
-    protected $_label;
 
 
 /**
@@ -61,7 +55,6 @@ class Range extends Input {
             'min' => null,
             'max' => null,
             'step' => null,
-            'label' => null
         );
 
         if ($config['min'] !== null) {

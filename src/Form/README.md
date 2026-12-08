@@ -71,7 +71,9 @@ change only some keys: `Configure::write('Form.themes.daisyui.classes.input', 'i
 | Key | On |
 |---|---|
 | `field` | the field wrapper (`field.tpl`) |
-| `label`, `required`, `description`, `error`, `tooltip` | the parts of the field |
+| `label`, `required`, `optional`, `description`, `error` | the parts of the field (`optional`: the "(optional)" cue) |
+| `head` | the head of the field: the label and the tooltip button (`.nata-field-head`, a flex row of the core) |
+| `tooltip.button`, `tooltip.bubble` | added to the core's tooltip (`.nata-tooltip-button`, `.nata-tooltip-bubble`); `tooltip` alone goes to both |
 | `input` | text-like `<input>`s (text, email, password, number, date, time, url, search, tel, decimal…) |
 | `input.<type>` | one type only (`input.color`, `input.range`, `input.file`); falls back to `input` |
 | `textarea`, `select` | |
@@ -123,9 +125,12 @@ it as is) and `$element` (escape hatch):
 | `$field.class` | wrapper classes, hooks included: `form-group <id> [nata-field--invalid] <theme field> <option field_class>` |
 | `$field.label` | label HTML, or `''` when there is none |
 | `$field.labelTag`, `$field.labelAttrs` | `label` + `for="<id>"` for a labelable control; `span` + `id="<id>-label"` otherwise: a list of checkboxes/radios (then a `role="group"`) and any widget that is not a form control (`upload`, `rating`, `editor`, or a theme widget that says so, see 5). The core puts `aria-labelledby="<id>-label"` on such a control. |
-| `$field.labelClass` | theme `label` |
+| `$field.labelClass` | theme `label`, the Label's `class`, `nata-sr-only` when hidden (`$field.labelHidden`) |
+| `$field.optionalCue`, `$field.optionalClass` | the cue of a field that is not required, or `''`; `nata-label-optional` + theme `optional` |
 | `$field.required` | bool: show the required cue. True when the element is required, or when `showRequired` (element) / `show_required` (render) says so without validating it, e.g. a file needed only on a new record. `$field.requiredCue` the cue (`*`), `$field.requiredClass` theme `required` |
 | `$field.tooltip` | text or `''` |
+| `$field.tooltipHtml` | the core's tooltip, or `''`: a `<button>` with the icon and the bubble (`role="tooltip"`, id `$field.tooltipId`, which is in the control's `aria-describedby`). No CSS framework: `nata.form.css` and `nata.form.js` show it on hover and focus, open and close it on click or tap, close it with Escape and turn it to fit the screen; colours by `--nata-tooltip-bg`, `--nata-tooltip-color`. Put it **next to** the label, not inside a `<label>` (a button there is invalid HTML and its click goes to the control); in a `<legend>` it can go inside. |
+| `$field.headClass` | `nata-field-head` + theme `head` |
 | `$field.control` | the control's HTML (already has `aria-describedby`, `aria-invalid`, `required`) |
 | `$field.description`, `$field.descriptionId`, `$field.descriptionClass` | |
 | `$field.error`, `$field.errorId`, `$field.errorClass` | `errorClass` already has `nata-field-error[ nata-field-error--visible]` |
@@ -135,8 +140,11 @@ it as is) and `$element` (escape hatch):
 ```smarty
 {* templates/Form/junta/field.tpl *}
 <div class="{$field.class}">
-    {if $field.label}
-        <{$field.labelTag} {$field.labelAttrs} class="{$field.labelClass}">{$field.label}{if $field.required}<span class="{$field.requiredClass}" aria-hidden="true"> {$field.requiredCue}</span>{/if}</{$field.labelTag}>
+    {if $field.label || $field.tooltipHtml}
+        <div class="{$field.headClass}">
+            {if $field.label}<{$field.labelTag} {$field.labelAttrs} class="{$field.labelClass}">{$field.label}{if $field.required}<span class="{$field.requiredClass}" aria-hidden="true"> {$field.requiredCue}</span>{/if}</{$field.labelTag}>{/if}
+            {$field.tooltipHtml}
+        </div>
     {/if}
     {if $field.description}<p id="{$field.descriptionId}" class="{$field.descriptionClass}">{$field.description}</p>{/if}
     {$field.control}
@@ -339,6 +347,40 @@ browser understands), `type`/`inputmode` from the element. An attribute set
 in `attrs` wins.
 `'attrs' => ['class' => …]` still works and is added after the theme's class,
 but design classes belong to the theme or the template.
+
+### Label
+
+Every element has a `Nata\Form\Label` (`$element->label()`, never null; its
+text with `(string)`). It says what the label shows; the renderer picks its
+tag from the control (`<label for>`, a `<legend>` in a fieldset, a `<span
+id>` named by `aria-labelledby` for a group or an upload).
+
+```php
+'label' => __('Name'),                                 // the text
+'label' => false,                                      // no label
+'label' => fn ($element, $row) => …,                   // the text, when read
+'label' => ['text' => __('Price'), 'suffix' => '(€)', 'tooltip' => __('VAT included')],
+'label' => new Label([...]),                           // a Label made elsewhere
+
+$element->label()->text(__('Name'))->suffix(__('(as on your ID)'));
+```
+
+| Option / method | |
+|---|---|
+| `text` | the text; a Closure gets the element and its group row |
+| `prefix`, `suffix` | texts before and after it (`span.nata-label-prefix`, `span.nata-label-suffix`, normal weight next to a bold label: `nata.form.css`), escaped unless `allowHtml`; e.g. `'suffix' => __('(optional)')` |
+| `required` | the required cue: `true`, `false`, or `null` (as the element: `required`, `showRequired`) |
+| `cue` | the required cue (`*`); `requiredLabelCue` on the element is the same |
+| `optional` | the cue of a field that is not required: a text, `false`, or `null` (the theme's `optionalCue`) |
+| `hidden` | for screen readers only (`nata-sr-only`) |
+| `tooltip` | a text, a Closure (tooltip, element, row) or a Tooltip; `tooltip` on the element is the same |
+| `id`, `class` | the id of the label's tag (a group's `aria-labelledby` follows it), classes added to the theme's `label` |
+
+"(optional)" on every field that is not required, per theme:
+`'optionalCue' => true` (translated `__('(optional)')`) or a text; not on a
+lone checkbox or switch, where "no" is an answer; theme class key
+`optional`. The render's `label` (a text, `false`, `'placeholder'`) changes
+only the text.
 
 ### Parse, validate, format
 

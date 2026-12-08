@@ -96,18 +96,11 @@ class Element extends NataObject implements Listener {
     protected $_languages;
 
 /**
- * Element label.
+ * Element label (made when first asked for).
  *
- * @var string
+ * @var \Nata\Form\Label|null
  */
     protected $_label;
-
-/**
- * Element label required field cue.
- *
- * @var string
- */
-    protected $_requiredLabelCue = '*';
 
 /**
  * Element description.
@@ -116,12 +109,6 @@ class Element extends NataObject implements Listener {
  */
     protected $_description;
 
-/**
- * Element tooltip.
- *
- * @var string
- */
-    protected $_tooltip;
 
 /**
  * Widget of the control (null: from the element type).
@@ -461,8 +448,8 @@ class Element extends NataObject implements Listener {
             $this->_eventManager->on($this);
         }
 
-        if ($config['label']) {
-            $this->_label = $config['label'];
+        if ($config['label'] !== null) {
+            $this->label($config['label']);
         }
         if ($config['description'] !== null) {
             $this->_description = $config['description'];
@@ -525,7 +512,7 @@ class Element extends NataObject implements Listener {
             $this->_options = $config['options'];
         }
         if ($config['requiredLabelCue'] !== null) {
-            $this->_requiredLabelCue = $config['requiredLabelCue'];
+            $this->label()->cue($config['requiredLabelCue']);
         }
 
         $this->valueType($config['valueType']);
@@ -716,13 +703,42 @@ class Element extends NataObject implements Listener {
     }
 
 /**
- * Get/set element's label.
+ * Get/set element's label. Read, it is always a Label (its text with
+ * `(string)`); set, a text, a Closure (element, group row) that gives the
+ * text, false (no label), an array of Label options, or a Label.
  *
- * @param string $label Element label
- * @return $this|string
+ * ```php
+ * $element->label()->text(__('Name'))->suffix(__('(as on your ID)'));
+ * ```
+ *
+ * @param string|\Closure|array|\Nata\Form\Label|false|null $label Label
+ * @return $this|\Nata\Form\Label
  */
     public function label($label = null) {
-        return $this->_property('_label', $label);
+        if ($label === null) {
+            if ($this->_label === null) {
+                $this->_label = new Label([], $this);
+            }
+            return $this->_label;
+        }
+
+        if ($label instanceof Label) {
+            $this->_label = $label->element($this);
+        } elseif (is_array($label)) {
+            $this->label()->set($label);
+        } else {
+            $this->label()->text($label);
+        }
+        return $this;
+    }
+
+/**
+ * Group row the element is in, if any.
+ *
+ * @return \Nata\Form\GroupRow|null
+ */
+    public function groupRow(): ?GroupRow {
+        return $this->_groupRow;
     }
 
 /**
@@ -749,26 +765,17 @@ class Element extends NataObject implements Listener {
     }
 
 /**
- * Get/set tooltip.
+ * Get/set the tooltip of the label (`label()->tooltip()`): a text, a Closure
+ * (tooltip, element, group row) that fills it, or a Tooltip.
  *
- * @param string $tooltip Label tooltip
- * @return $this|string
+ * @param string|\Closure|\Nata\Form\Tooltip|false|null $tooltip Tooltip
+ * @return $this|\Nata\Form\Tooltip|null
  */
     public function tooltip($tooltip = null) {
         if ($tooltip === null) {
-            return $this->_tooltip;
+            return $this->label()->tooltip();
         }
-
-        if ($tooltip instanceof Closure) {
-            $_tooltip = $tooltip;
-            $tooltip = new Tooltip();
-            $_tooltip($tooltip, $this, $this->_groupRow);
-        } else {
-            $tooltip = new Tooltip(['content' => $tooltip]);
-        }
-
-        $this->_tooltip = $tooltip;
-
+        $this->label()->tooltip($tooltip);
         return $this;
     }
 
@@ -1116,13 +1123,17 @@ class Element extends NataObject implements Listener {
     }
 
 /**
- * Get/set label's required field cue.
+ * Get/set label's required field cue (`label()->cue()`).
  *
- * @param int $maxLength Required cue
- * @return $this|int
+ * @param string|null $requiredLabelCue Required cue
+ * @return $this|string
  */
     public function requiredLabelCue($requiredLabelCue = null) {
-        return $this->_property('_requiredLabelCue', $requiredLabelCue);
+        if ($requiredLabelCue === null) {
+            return $this->label()->cue();
+        }
+        $this->label()->cue($requiredLabelCue);
+        return $this;
     }
 
 /**
@@ -1516,7 +1527,7 @@ class Element extends NataObject implements Listener {
         $min = $this->_minLength;
 
         if ($min && !Validation::minLength($data, $min)) {
-            $this->_error = __('%s has %d characters. Must have at least %d characters.', array($this->_label, mb_strlen((string)$data), $min));
+            $this->_error = __('%s has %d characters. Must have at least %d characters.', array((string)$this->label(), mb_strlen((string)$data), $min));
             return false;
         }
 
@@ -1536,7 +1547,7 @@ class Element extends NataObject implements Listener {
         }
         $max = $this->_maxLength;
         if ($max && !Validation::maxLength($data, $max)) {
-            $this->_error = __('%s has %d characters. Must have at most %d characters.', array($this->_label, mb_strlen((string)$data), $max));
+            $this->_error = __('%s has %d characters. Must have at most %d characters.', array((string)$this->label(), mb_strlen((string)$data), $max));
             return false;
         }
         return true;
@@ -1558,7 +1569,7 @@ class Element extends NataObject implements Listener {
             list($min, $max) = $between;
             if (!Validation::between($data, $min, $max)) {
                 $this->_error = __('%s must have between %d and %d characters. At the moment has %d.', array(
-                    $this->_label,
+                    (string)$this->label(),
                     $min,
                     $max,
                     mb_strlen((string)$data)
@@ -1588,7 +1599,7 @@ class Element extends NataObject implements Listener {
             if ($match === $data) {
                 return true;
             } elseif (!Validation::custom($data, $match)) {
-                $this->_error = __('The value doesn\'t match.', array($this->_label, $match));
+                $this->_error = __('The value doesn\'t match.', array((string)$this->label(), $match));
                 return false;
             }
         }

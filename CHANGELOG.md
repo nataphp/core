@@ -3,6 +3,55 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.1.0 (2026-12-08)
+
+### Added
+
+- **`Nata\Form\Label`: the label of an element is an object.**
+  `$element->label()` always gives one (`(string)` gives its text), so
+  `$element->label()->text(__('Name'))->suffix('(€)')` works on any element.
+  The `label` option takes a text, `false`, a Closure that gives the text, an
+  array of the Label's options, or a Label made elsewhere (injected as is).
+  It has `text`, `prefix`, `suffix`, `required` (show the cue or not, whatever
+  the rules), `cue`, `optional`, `hidden` (screen readers only), `tooltip`,
+  `id` and `class`. The tag stays the renderer's, from the control.
+- **"(optional)" on the fields that are not required**, per theme:
+  `'optionalCue' => true` (or a text); not on a lone checkbox or switch. A
+  label can have its own (`'optional' => '(if any)'`) or none (`false`).
+
+### Changed
+
+- **`$element->label()` returns a Label, not a string.** `echo`, `(string)`,
+  string concatenation and `sprintf` still give the text, but a Label is an
+  object: `$element->label() === null`, `is_string(...)`, `?:` and a Smarty
+  `{if $element->label()}` no longer tell whether there is a text; use
+  `$element->label()->isEmpty()`. `tooltip()` and `requiredLabelCue()` on the
+  element are now the Label's.
+- **The tooltip of a field is the core's own, with no CSS framework.** The
+  nata theme drew it with Tailwind classes and the daisyui theme with
+  daisyUI's `tooltip`; both now use `$field.tooltipHtml`: a `<button>` with
+  an info icon and a bubble with `role="tooltip"`, styled by `nata.form.css`
+  and driven by `nata.form.js` (`nata.form.tooltip`). It shows on hover and
+  focus, opens and closes on click or tap (touch screens), closes with
+  Escape and can be hovered (WCAG 1.4.13), and turns below or to a side to
+  fit the screen. Colours by `--nata-tooltip-bg` and `--nata-tooltip-color`;
+  theme class keys `tooltip.button` and `tooltip.bubble`.
+- **The tooltip describes the control**: its bubble's id is in the control's
+  `aria-describedby`, so a screen reader reads it with the field (it was only
+  the `aria-label` of a focusable `<span>`).
+- **The label and the tooltip button are in a head** (`<div
+  class="nata-field-head">`, theme key `head`): a button inside a `<label>` is
+  invalid HTML and its click went to the control. In a `<legend>` the button
+  stays inside. In the nata theme the label's bottom margin moved to `head`.
+  **App templates** that wrote `$field.tooltip` themselves still work; to use
+  the core's tooltip, put `{$field.tooltipHtml}` next to the label.
+
+### Fixed
+
+- **A field without a label (or with the label as placeholder) lost its
+  tooltip**: the templates drew it only inside the label. It gets the head
+  with the button alone.
+
 ## 3.0.2 (2026-12-08)
 
 ### Added

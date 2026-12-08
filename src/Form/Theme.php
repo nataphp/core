@@ -58,8 +58,12 @@ class Theme {
             'extends' => null,
             'classes' => [
                 'field' => 'w-full mb-5',
-                'label' => 'block mb-1.5 text-sm font-medium text-gray-700',
+                'head' => 'mb-1.5',
+                'label' => 'block text-sm font-medium text-gray-700',
+                'tooltip.button' => 'text-gray-400 hover:text-gray-600',
+                'tooltip.bubble' => '',
                 'required' => 'text-red-500 ml-0.5',
+                'optional' => 'font-normal text-gray-500',
                 'description' => 'mt-1 text-xs text-gray-500',
                 'counter' => 'block mt-1 text-xs text-gray-500 text-right tabular-nums',
                 'counter.limit' => 'text-red-500',
@@ -107,8 +111,12 @@ class Theme {
             'extends' => null,
             'classes' => [
                 'field' => 'w-full mb-4',
+                'head' => '',
                 'label' => 'label',
+                'tooltip.button' => 'text-base-content/60 hover:text-base-content',
+                'tooltip.bubble' => '',
                 'required' => 'text-error',
+                'optional' => 'font-normal opacity-60',
                 'description' => 'text-sm text-base-content/70 mt-1',
                 'counter' => 'block text-xs text-base-content/60 text-right mt-1 tabular-nums',
                 'counter.limit' => 'text-error',
@@ -221,6 +229,13 @@ class Theme {
     protected $_datePicker;
 
 /**
+ * Cue of the fields that are not required: true ("(optional)",
+ * translated), a text, false (none); null: as the theme it extends.
+ *
+ * @var string|bool|null
+ */
+    protected $_optionalCue;
+/**
  * Automatic sentences of the length rules; null: as the parent.
  *
  * @var bool|null
@@ -302,6 +317,7 @@ class Theme {
         $this->_datePicker = $datePicker === null ? null : (bool)$datePicker;
         $lengthHint = $config['lengthHint'] ?? $core['lengthHint'] ?? null;
         $this->_lengthHint = $lengthHint === null ? null : (bool)$lengthHint;
+        $this->_optionalCue = $config['optionalCue'] ?? $core['optionalCue'] ?? null;
 
         // A theme of the app extends 'nata' unless it says otherwise; a core
         // theme extends nothing
@@ -401,6 +417,21 @@ class Theme {
             }
         }
         return 'role';
+    }
+
+/**
+ * Cue of the fields that are not required: a text, true ("(optional)",
+ * translated when shown) or false (none, the default).
+ *
+ * @return string|bool
+ */
+    public function optionalCue() {
+        for ($theme = $this; $theme !== null; $theme = $theme->_parent) {
+            if ($theme->_optionalCue !== null) {
+                return $theme->_optionalCue;
+            }
+        }
+        return false;
     }
 
 /**
