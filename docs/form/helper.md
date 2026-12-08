@@ -714,10 +714,6 @@ deprecated.
 
 As of 3.1.4:
 
-- `{Form->render}` of a form **with fieldsets** renders only the fieldsets and
-  the buttons: elements outside the fieldsets, the `_csrfToken` among them,
-  are not rendered. Write the template (`open`, `{Form->fieldset}`…, `close`)
-  for such a form.
 - Rendering a group of a fieldset with `{Form->group}` and then calling
   `{Form->fields}` renders that group again with its fieldset. Render the
   fieldset with `{Form->fieldset}` instead, or name the fields.

@@ -432,13 +432,13 @@ class FormContractTest extends TestCase {
     // ---------------------------------------------------------------
 
     public function testRenderWithFieldsetsKeepsTheFormsOwnElements(): void {
-        $this->_known('FORM-31', function () {
+        $this->_known(null, function () {
             $form = self::_fieldsetForm($this->_form());
             $form->elements()->loadAll([['type' => 'hidden', 'name' => '_csrfToken', 'value' => 'token', 'readOnly' => true]]);
             $html = $form->render();
 
-            $this->assertStringContainsString('f[city]', $html);
-            $this->assertStringContainsString('f[name]', $html);
+            $this->assertSame(1, substr_count($html, 'name="f[city]"'), 'The fieldset\'s field, once');
+            $this->assertSame(1, substr_count($html, 'name="f[name]"'), 'The form\'s own field, once');
             $this->assertStringContainsString('_csrfToken', $html);
         });
     }

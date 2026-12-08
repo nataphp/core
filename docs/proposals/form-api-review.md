@@ -174,12 +174,12 @@ Escritos em `tests/Form/`:
 |---|---|---|
 | `ElementSmokeTest.php`: cada classe carrega (noutro processo); cada elemento desenha nos dois temas, vazio e com valor, sem avisos | 198 | 7 (`htmlTag`, `language`) |
 | `RoundTripTest.php`: ida e volta em `en` e `pt`; `valueAsKey(false)`; um valor vazio continua vazio | 141 | 25 |
-| `FormContractTest.php`: o contrato da secção 2 | 29 | 4 |
+| `FormContractTest.php`: o contrato da secção 2 | 29 | 3 |
 | `ElementRulesTest.php`: regras dos elementos descritas na documentação | 14 | 11 |
 
-Uma falha conhecida é um caso marcado como incompleto com o seu identificador (`FORM-n`, em `tests/Form/Support/KnownIssues.php`). Quando o bug é corrigido, o caso falha e pede que se tire o identificador, para a correção ficar registada. A suite completa passa (1119 testes, 47 incompletos), também por ordem aleatória.
+Uma falha conhecida é um caso marcado como incompleto com o seu identificador (`FORM-n`, em `tests/Form/Support/KnownIssues.php`). Quando o bug é corrigido, o caso falha e pede que se tire o identificador, para a correção ficar registada. A suite completa passa (1119 testes, 46 incompletos), também por ordem aleatória.
 
-Já corrigidos na 3.2 (ramo `proposal/form-api`): FORM-20 e 21 (itens 1 e 2), FORM-22 a 24 (itens 3 e 4), FORM-32 (item 5), FORM-25 e 26 (itens 6 e 7), FORM-27 (item 8) e FORM-28 (item 9).
+Já corrigidos na 3.2 (ramo `proposal/form-api`): FORM-20 e 21 (itens 1 e 2), FORM-22 a 24 (itens 3 e 4), FORM-32 (item 5), FORM-25 e 26 (itens 6 e 7), FORM-27 (item 8), FORM-28 (item 9) e FORM-31 (item 13).
 
 O que os testes mudaram na lista de bugs:
 

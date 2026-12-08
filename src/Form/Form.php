@@ -1003,13 +1003,11 @@ class Form extends NataObject implements Listener, JsonSerializable {
         try {
             $this->dispatchEvent('Form.beforeRender');
 
-            $html = '';
-            if ($this->fieldsets()->has()) {
-                $html .= $this->fieldsets()->render();
-            } else {
-                $html .= $this->elements()->render();
-                $html .= $this->groups()->render();
-            }
+            // The form's own elements and groups too when it has fieldsets:
+            // the hidden fields (_csrfToken, ___timestamp) are among them
+            $html = $this->fieldsets()->render();
+            $html .= $this->elements()->render();
+            $html .= $this->groups()->render();
             $html .= $this->buttons()->render();
 
             $this->dispatchEvent('Form.afterRender');

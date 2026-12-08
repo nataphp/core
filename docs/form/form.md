@@ -810,9 +810,6 @@ These are behaviours of the current code that are easy to trip on:
 
 - **`clear` is applied to every AJAX answer that has it**, errors included.
   Set it after a successful save.
-- **`{Form->render form=…}` of a form with fieldsets leaves out the form's
-  own fields**, the `_csrfToken` and `___timestamp` among them, so the POST
-  is refused. Use `{Form->open}{Form->fields}{Form->close}` for such forms.
 - **An `id` different from the form name breaks submission.** The fields are
   named `<id>[field]` but the data is read from `<form>`. This applies to
   `flattenData` too: it changes where the data is read from, not the field
