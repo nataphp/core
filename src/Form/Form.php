@@ -250,6 +250,13 @@ class Form extends NataObject implements Listener, JsonSerializable {
     protected $_isValid;
 
 /**
+ * The form's own error: one that belongs to no field.
+ *
+ * @var string|null
+ */
+    protected $_error;
+
+/**
  * Form class alias in registry.
  *
  * @var string
@@ -1085,12 +1092,13 @@ class Form extends NataObject implements Listener, JsonSerializable {
 
             if (!empty($_FILES) && !$this->_allowFiles) {
                 $valid = false;
+                $this->_error = __('This form does not accept files.');
             }
 
             $event = $this->dispatchEvent('Form.afterValidation', compact('valid'));
             // One rule: a form with an error anywhere is not valid, whether the
             // error came from the validation or was set in afterValidation()
-            $this->_isValid = $event->data('valid') && !$this->_hasElementErrors();
+            $this->_isValid = $event->data('valid') && !$this->_hasErrors();
         }
         return $this->_isValid;
     }
@@ -1336,7 +1344,8 @@ class Form extends NataObject implements Listener, JsonSerializable {
             'timestamp' => $this->timestamp() ? $this->timestamp()->timestamp() : null,
             'clear' => $this->_clear,
             'disable' => $this->_disable,
-            'isValid' => $this->_isValid === true && $this->_hasElementErrors() ? false : $this->_isValid,
+            'isValid' => $this->_isValid === true && $this->_hasErrors() ? false : $this->_isValid,
+            'error' => $this->_error,
             'refererUrl' => $this->refererUrl(),
             'fieldsets' => $this->fieldsets()->toArray(),
             'elements' => $this->elements()->toArray(),
@@ -1365,6 +1374,34 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->_isValid = false;
 
         return $this;
+    }
+
+/**
+ * Get/set the form's own error, one that belongs to no field (a model error
+ * on a column the form does not show, a refused request): the form is no
+ * longer valid, the message goes in the JSON (`form.error`) and
+ * {Form->open} shows it at the top of the form.
+ *
+ * @param string|null $message Error message
+ * @return string|null|$this
+ */
+    public function error(?string $message = null) {
+        if ($message === null) {
+            return $this->_error;
+        }
+        $this->_error = $message;
+        $this->_isValid = false;
+
+        return $this;
+    }
+
+/**
+ * Whether the form or any of its elements has an error now.
+ *
+ * @return bool
+ */
+    protected function _hasErrors() {
+        return $this->_error !== null || $this->_hasElementErrors();
     }
 
 /**

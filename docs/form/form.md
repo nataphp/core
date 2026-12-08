@@ -247,9 +247,8 @@ A fieldset groups fields only on the page. Its fields are named and stored
 like the form's own fields (`fsform[name]`, `$form->data('name')`). In the JSON,
 they are under `fieldsets.<id>.elements`.
 
-`$form->invalidate()` does not reach a fieldset's element. Use
-`$form->fieldsets()->get('who')->elements()->get('name')->error(…)`.
-The helper's `{Form->field name='name'}` does find it.
+`$form->invalidate('name', …)` finds a fieldset's element by its own name,
+and so does the helper's `{Form->field name='name'}`.
 
 ## Groups of rows
 
@@ -442,27 +441,41 @@ if ($form->isValid() && $this->Users->exists(['email' => $user->email])) {
 
 `invalidate($field, $message)` puts the message on the field, makes
 `isValid()` return false from then on, and the error reaches both the JSON and the
-rendered page. It finds only the form's own elements. For a fieldset's or a
-row's element, call `->error($message)` on the element.
+rendered page. It finds the form's elements, a fieldset's (by its own name)
+and a group row's (`items.2.qty`). An unknown field throws an
+`InvalidArgumentException`.
+
+For an error that belongs to no field (a model rule on a column the form does
+not show, a record changed by someone else), use the form's own error:
+
+```php
+if (!$this->Users->save($user)) {
+    $form->error(__('Could not save. Try again.'));
+}
+```
+
+`error($message)` makes the form invalid too. The message goes in the JSON as
+`form.error`, and `{Form->open}` shows it in a box at the top of the form
+(the script fills the same box after an AJAX submission). `$form->error()`
+with no argument reads it.
 
 ### Rules across fields: `afterValidation()`
 
 Inside the form class, `afterValidation()` sees the result. To reject the
-form, set the error and change the event's `valid` value:
+form, put the error on the field:
 
 ```php
 public function afterValidation($event, $valid) {
     if ($valid && $this->data('ends') < $this->data('starts')) {
-        $this->elements()->get('ends')->error(__('The end must be after the start.'));
-        $event->data('valid', false);
+        $this->invalidate('ends', __('The end must be after the start.'));
     }
 }
 ```
 
-> Calling `$this->invalidate()` here is **not enough**. `isValid()` stores
-> the event's `valid` value after the hook, so the controller still gets
-> `true` and saves. Meanwhile the JSON says `isValid: false` and shows the
-> error. Always set `$event->data('valid', false)` as well.
+A form is valid only when no element, at any level, has an error and the form
+has no error of its own: an error set here, or later in the controller, makes
+`isValid()` false. `$event->data('valid', false)` still works, for a
+rejection with no message (prefer `$this->error(…)`, which tells the user why).
 
 For a rule that one field needs (format, range, a callback), use the
 element's own validation ([custom validation](elements.md#custom-validation)).
@@ -572,7 +585,7 @@ The [upload](elements/upload.md) element sends files to storage on its own,
 before the form is submitted. The form posts only references to the files, and
 the element moves them into place in its `afterValidation`, once the form is valid. A
 form post that carries `$_FILES` is refused by default: `isValid()` returns
-false **without any error message**. For a plain `<input type="file">` read
+false with the form's error "This form does not accept files.". For a plain `<input type="file">` read
 by the controller, call `$this->allowFiles(true)` (this adds
 `enctype="multipart/form-data"`) and `$this->ajax(false)`, because an AJAX
 form is sent as JSON and cannot carry files.
@@ -589,7 +602,7 @@ call the method in `initialize()`.
 | `data` | `data($entity)` | none | the entity or array to show and fill |
 | `action` | `action()` | the current URL with its query | `action` of `<form>`. Takes any `Router::url()` argument. |
 | `method` | `method()` | `'post'` | `'get'` reads the query string (search forms) and adds no CSRF token |
-| `ajax` | `ajax()` | `true` | `form-ajax` class: sent by `nata.form.js`. `'ajax' => false` as an option is **ignored**: call `$this->ajax(false)`. |
+| `ajax` | `ajax()` | `true` | `form-ajax` class: sent by `nata.form.js` |
 | `allowFiles` | `allowFiles()` | `false` | accept a request with `$_FILES`, and add `enctype="multipart/form-data"` |
 | `timestamp` | `timestamp()` | none | hidden `___timestamp`, for `outdated()` |
 | `clear` | `clear()` | `false` | JSON `clear`: the script resets the form |
@@ -611,10 +624,13 @@ Getters and setters share the name: `$form->ajax()` reads the value and
 above), `render()`, `className()`, `registryAlias()`. `allow()` and `deny()`
 exist but have no effect.
 
-**Set options that change the `<form>` tag in `initialize()`.** The tag's
-attributes are built once. For an entity with an `id`, they are built at the
-end of the constructor, so calling `$form->ajax(false)`, `action()`
-or `disable()` on it later in the controller does not change the tag (`liveValidate()` and `allowFiles()` do update it).
+Every option works with `false` too (`'ajax' => false`, `'clear' => false`),
+and a setter called later, in the controller, still changes the `<form>` tag
+(`ajax`, `action`, `method`, `disable`, `allowFiles`, `confirmPageLeave`,
+`liveValidate`).
+
+**Form-level errors:** `error($message)` / `error()`, see
+[errors from the controller](#errors-from-the-controller).
 
 ## Worked example
 
@@ -792,12 +808,6 @@ These are behaviours of the current code that are easy to trip on:
 
 - **`add('name', [...])` adds a group**, not an element.
   [Adding elements](#adding-elements) shows the right way.
-- **`invalidate()` inside `afterValidation()` does not stop the save.** Also
-  set `$event->data('valid', false)`.
-- **`'ajax' => false` as an option is ignored.** Call `$this->ajax(false)` in
-  `initialize()`.
-- **The `<form>` tag of an edit form is fixed after the constructor.** Set
-  `ajax`, `action` and `disable` in `initialize()`.
 - **`$this->Form->get()` twice for the same form throws.** Keep the instance.
 - **`clear` is applied to every AJAX answer that has it**, errors included.
   Set it after a successful save.
@@ -810,8 +820,6 @@ These are behaviours of the current code that are easy to trip on:
   names. To print the same form twice on a page, change the `form` name, not the `id`.
 - **A GET form with `flattenData` is always "submitted"** (the query is an
   empty array, not null), so `isValid()` runs on the first display.
-- **A post with `$_FILES` and without `allowFiles`** makes `isValid()` false
-  with no message on any field.
 - **A group's `max` is not checked by the server**, and its string `title` is
   called as a function when a PHP function has that name.
 - **Valid fields are written to the entity even when the form is invalid**,

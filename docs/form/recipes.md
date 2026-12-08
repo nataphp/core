@@ -180,14 +180,12 @@ The value is written and posted as `Y-m-d`, while the app keeps its
 ```php
 public function afterValidation($event, $valid) {
     if ($valid && $this->data('ends') < $this->data('starts')) {
-        $this->elements()->get('ends')->error(__('The end must be after the start.'));
-        $event->data('valid', false);
+        $this->invalidate('ends', __('The end must be after the start.'));
     }
 }
 ```
 
-Set `$event->data('valid', false)` as well as the error, or the controller
-still sees a valid form. See [rules across fields](form.md#rules-across-fields-aftervalidation).
+See [rules across fields](form.md#rules-across-fields-aftervalidation).
 
 ### "This email is already registered"
 

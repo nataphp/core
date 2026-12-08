@@ -49,6 +49,26 @@ const validation = {
 
         validation.element.check(form, data.elements);
         validation.group.check(form, data.groups);
+        validation.formError(form, data.error);
+    },
+
+    /**
+     * Show the form's own error (`form.error`) in its box at the top of the
+     * form, or hide the box when there is none.
+     *
+     * @param {HTMLFormElement} form
+     * @param {string|null|undefined} error
+     */
+    formError(form, error) {
+        const box = form.querySelector('[data-nata-form-error]');
+        if (!box) {
+            return;
+        }
+        const msgEl = box.querySelector('[data-nata-form-error-message]');
+        if (msgEl) {
+            msgEl.textContent = error || '';
+        }
+        box.classList.toggle('nata-form-error--visible', !!error);
     },
 
     /**
@@ -59,6 +79,7 @@ const validation = {
     clear(form) {
         validation.element.clearAll(form);
         validation.group.clearAll(form);
+        validation.formError(form, null);
     },
 
     /**

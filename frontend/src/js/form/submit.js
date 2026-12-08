@@ -180,7 +180,7 @@ const submit = {
                 validation.check(form, data.form);
 
                 // Scroll to first error
-                const firstError = form.querySelector('.has-error, .text-error');
+                const firstError = form.querySelector('.nata-form-error--visible, .has-error, .text-error');
                 if (firstError && window.nata && window.nata.dom && window.nata.dom.scrollTo) {
                     window.nata.dom.scrollTo({ target: firstError });
                 } else if (firstError) {

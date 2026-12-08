@@ -116,6 +116,12 @@ What `open` writes:
 - `novalidate` is always there: the browser shows no bubbles, the messages are
   the server's.
 - `data-nata-form-theme` names the theme used, for your CSS or scripts.
+- Right after the tag comes the box of the form's own error
+  (`$form->error()`): `<div id="form-<id>-error" class="nata-form-error"
+  role="alert" data-nata-form-error><span data-nata-form-error-message></span></div>`.
+  It is empty and hidden until there is an error (`nata-form-error--visible`);
+  the script fills it from the JSON after an AJAX submission. Style it with
+  the theme's `formError` class key.
 - `open` never changes the form: the same form opened again starts clean.
 - Between `open` and `close`, the template's `$form` is the form opened; the
   previous value is put back by `close` (so `{$form->form()}` works inside).

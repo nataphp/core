@@ -365,6 +365,34 @@ button[type="submit"]:disabled {
     line-height: 1.4;
 }
 
+/**
+ * The form's own error ($form->error()), at the top of the form:
+ *   <div id="form-{id}-error" class="nata-form-error[ nata-form-error--visible]" data-nata-form-error>
+ *     <span data-nata-form-error-message></span>
+ *   </div>
+ */
+.nata-form-error {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.22s ease;
+}
+.nata-form-error--visible {
+    grid-template-rows: 1fr;
+    margin-bottom: 1.25rem;
+}
+.nata-form-error > [data-nata-form-error-message] {
+    overflow: hidden;
+    min-height: 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--error-color, var(--danger-color, #ef4444));
+}
+.nata-form-error--visible > [data-nata-form-error-message] {
+    padding: 0.75rem 1rem;
+    border: 1px solid currentColor;
+    border-radius: 0.5rem;
+}
+
 /** Highlight */
 .highlight {
     border-radius: 12px;

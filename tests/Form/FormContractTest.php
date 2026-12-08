@@ -221,6 +221,52 @@ class FormContractTest extends TestCase {
         });
     }
 
+    public function testTheFormsOwnErrorMakesItInvalidAndReachesTheJson(): void {
+        $this->_known(null, function () {
+            $form = $this->_form(['submittedData' => ['email' => 'ana@example.com']], ContractForm::class);
+            $form->elements()->loadAll([['element' => 'email', 'name' => 'email']]);
+            $form->afterValidation = function (Form $form) {
+                $form->error('The record was changed by someone else.');
+            };
+
+            $this->assertFalse($form->isValid());
+            $this->assertSame('The record was changed by someone else.', $form->error());
+            $json = $form->toArray();
+            $this->assertFalse($json['isValid']);
+            $this->assertSame('The record was changed by someone else.', $json['error']);
+        });
+    }
+
+    public function testAFormErrorSetAfterTheValidationMakesItInvalid(): void {
+        $this->_known(null, function () {
+            $form = $this->_form(['submittedData' => ['email' => 'ana@example.com']]);
+            $form->elements()->loadAll([['element' => 'email', 'name' => 'email']]);
+            $this->assertTrue($form->isValid());
+            $this->assertNull($form->toArray()['error']);
+
+            $form->error('Could not save.');
+            $this->assertFalse($form->isValid());
+            $this->assertFalse($form->toArray()['isValid']);
+        });
+    }
+
+    public function testOpenShowsTheFormsOwnError(): void {
+        $this->_known(null, function () {
+            $form = $this->_form(['submittedData' => []]);
+            $helper = new \Nata\View\Helper\Form(new \Nata\View\View());
+
+            $html = $helper->open(['form' => $form]);
+            $helper->close();
+            $this->assertMatchesRegularExpression('/<div id="form-[^"]+-error" class="nata-form-error" role="alert" data-nata-form-error><span data-nata-form-error-message><\/span><\/div>/', $html, 'An empty, hidden box for the scripts');
+
+            $form->error('Could not <save>.');
+            $html = $helper->open(['form' => $form]);
+            $helper->close();
+            $this->assertStringContainsString('nata-form-error nata-form-error--visible', $html);
+            $this->assertStringContainsString('Could not &lt;save&gt;.', $html);
+        });
+    }
+
     public function testInvalidateReachesAFieldsetElement(): void {
         $this->_known(null, function () {
             $form = self::_fieldsetForm($this->_form(['submittedData' => ['name' => 'Ana', 'city' => 'Lisboa']]));
@@ -266,7 +312,7 @@ class FormContractTest extends TestCase {
     }
 
     public function testFilesWithoutAllowFilesGiveAMessage(): void {
-        $this->_known('FORM-32', function () {
+        $this->_known(null, function () {
             $_FILES = ['f' => ['name' => ['doc' => 'a.pdf'], 'tmp_name' => ['doc' => '/tmp/x'], 'error' => ['doc' => 0], 'size' => ['doc' => 1], 'type' => ['doc' => 'application/pdf']]];
             $form = $this->_form(['submittedData' => ['name' => 'Ana']]);
             $form->elements()->loadAll([['element' => 'text', 'name' => 'name']]);

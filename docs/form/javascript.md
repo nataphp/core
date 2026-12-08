@@ -133,6 +133,7 @@ The Form component answers `{"form": {…}}` (see [Building forms](form.md)):
   "form": {
     "form": "post",
     "isValid": false,
+    "error": null,
     "timestamp": null,
     "clear": false,
     "disable": false,
@@ -155,8 +156,10 @@ In order:
    `detail.data`.
 3. A valid answer with `timestamp` updates the hidden `[___timestamp]` field,
    and clears the "leave the page?" state.
-4. The errors are shown (see [Validation display](#validation-display)), and
-   the page scrolls to the first field with an error.
+4. The errors are shown (see [Validation display](#validation-display)): the
+   form's own `error` in its box at the top of the form
+   (`[data-nata-form-error]`, written by `{Form->open}`), each field's in its
+   field. The page scrolls to the first error.
 5. `clear: true` resets the form (and removes the uploaded previews);
    `disable: true` disables every control and submit button.
 6. The buttons get back their HTML and state.

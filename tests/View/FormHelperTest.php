@@ -123,7 +123,7 @@ class FormHelperTest extends TestCase {
 
         $this->assertStringContainsString('data-nata-form-theme="nata"', $open);
         $this->assertMatchesRegularExpression('/class="[^"]*form-horizontal x"/', $open);
-        $this->assertStringNotContainsString('role=', $open);
+        $this->assertStringNotContainsString('role=', strstr($open, '>', true));
         $this->assertStringContainsString('novalidate', $open);
         $this->assertStringContainsString('sm:flex-row', $field);
         $this->assertStringContainsString('rounded-lg', $field);

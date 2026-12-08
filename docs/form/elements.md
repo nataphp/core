@@ -318,9 +318,8 @@ $this->addElement('username', [
 (`_usernameTaken()` stands for a method of your form class.) An empty value
 still gets the `required` message and a long one the `maxLength` message.
 
-For a rule on several fields, use the form's `afterValidation()`: set the
-error and also `$event->data('valid', false)`, or the controller still sees
-a valid form ([Rules across fields](form.md#rules-across-fields-aftervalidation)).
+For a rule on several fields, use the form's `afterValidation()` and
+`$this->invalidate(…)` ([Rules across fields](form.md#rules-across-fields-aftervalidation)).
 
 ### Errors from outside
 
@@ -332,11 +331,11 @@ $form->invalidate('email', __('This email is already registered.'));
 $form->elements()->get('email')->error(__('This email is already registered.'));
 ```
 
-Either, called in the controller after `isValid()`, makes the form invalid
-and reaches the AJAX answer and the rendered field (inside
-`afterValidation()` see above). `invalidate()` finds only the form's own elements (not those of a
-fieldset or a group row: set their `error()` directly) and throws
-`InvalidArgumentException` for an unknown name.
+Either makes the form invalid, in `afterValidation()` or in the controller
+after `isValid()`, and reaches the AJAX answer and the rendered field.
+`invalidate()` finds the form's elements, a fieldset's (by its own name) and a
+group row's (`items.2.qty`), and throws `InvalidArgumentException` for an
+unknown name. For an error that belongs to no field, use `$form->error(…)`.
 
 ## What the browser gets
 

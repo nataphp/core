@@ -46,7 +46,6 @@ trait KnownIssues {
         'FORM-29' => 'Form: valid fields are set on the entity even when the form is invalid (4.0)',
         'FORM-30' => 'Form: submittedData() changes the Request (removes the form\'s key) (4.0: apps read the form\'s fields flat from the request)',
         'FORM-31' => 'Form: render() with fieldsets leaves out the form\'s own elements, _csrfToken included',
-        'FORM-32' => 'Form: a request with $_FILES and no allowFiles is invalid with no message anywhere',
         'FORM-33' => 'Form: flattenData never reaches the elements; names keep the form prefix while the request is read flat',
         'FORM-34' => 'Form: an unknown element key falls back to the base Element silently and fails only when rendered',
         'FORM-35' => 'decimal: min and max are not checked on the server',

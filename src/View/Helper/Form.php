@@ -134,7 +134,24 @@ class Form extends Helper {
             'previous' => $previous,
         ];
 
-        return '<form ' . $attrs . '>';
+        return '<form ' . $attrs . '>' . $this->_formError($form);
+    }
+
+/**
+ * The box of the form's own error ($form->error()), at the top of the form.
+ * Always there, empty and hidden when there is no error, so the form
+ * scripts can fill it from the JSON response: keep `[data-nata-form-error]`
+ * and `[data-nata-form-error-message]`.
+ *
+ * @param \Nata\Form\Form $form Form
+ * @return string
+ */
+    protected function _formError(FormInstance $form) {
+        $error = (string)$form->error();
+        $class = Widget::classes('nata-form-error', $error !== '' ? 'nata-form-error--visible' : '', Renderer::theme()->class('formError'));
+
+        return '<div id="form-' . h($form->id()) . '-error" class="' . h($class) . '" role="alert" data-nata-form-error>'
+            . '<span data-nata-form-error-message>' . h($error) . '</span></div>';
     }
 
 /**
