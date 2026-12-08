@@ -3,7 +3,7 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
-## 3.0.0 (unreleased)
+## 3.0.0 (2026-12-08)
 
 The form builder is rewritten: the form (validation) no longer knows the
 design. Controls are written in PHP (widgets), the theme gives their classes
