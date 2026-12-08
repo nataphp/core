@@ -20,25 +20,29 @@ const submit = {
             // Track which submit button was clicked
             form.querySelectorAll('button[type="submit"]').forEach(btn => {
                 btn.addEventListener('click', function () {
-                    form.querySelectorAll('button[type="submit"]').forEach(b => b.classList.remove('nata-form-submitted'));
-                    this.classList.add('nata-form-submitted');
+                    _markSubmitted(form, this);
                 });
             });
             // Buttons outside the form (form="id")
             if (form.id) {
                 document.querySelectorAll('button[type="submit"][form="' + form.id + '"]').forEach(btn => {
                     btn.addEventListener('click', function () {
-                        form.querySelectorAll('button[type="submit"]').forEach(b => b.classList.remove('nata-form-submitted'));
-                        this.classList.add('nata-form-submitted');
+                        _markSubmitted(form, this);
                     });
                 });
             }
 
             form.addEventListener('submit', function (event) {
-                if (this.classList.contains('form-ajax')) {
+                // event.submitter also covers Enter in a field and a <button> without type
+                if (event.submitter && event.submitter !== this) {
+                    _markSubmitted(this, event.submitter);
+                }
+                const submitter = event.submitter || _getSubmittedButton(this);
+
+                if (this.classList.contains('form-ajax') && !submitsNatively(submitter)) {
                     event.preventDefault();
                     submit.send(this);
-                } else {
+                } else if (!_opensElsewhere(this, submitter)) {
                     // Non-AJAX: just show loading state on submit button
                     const btn = _getSubmitButton(this);
                     btn.forEach(b => _setLoading(b));
@@ -57,8 +61,7 @@ const submit = {
         options = options || {};
 
         const allSubmitBtns = _getSubmitButton(form);
-        const submittedBtn = form.querySelector('button[type="submit"].nata-form-submitted')
-            || (form.id && document.querySelector('button[type="submit"][form="' + form.id + '"].nata-form-submitted'));
+        const submittedBtn = _getSubmittedButton(form);
         const disabledClass = 'disabled';
 
         // Abort if already disabled
@@ -80,8 +83,7 @@ const submit = {
         form.classList.add('processing');
         form.dispatchEvent(new CustomEvent('nata:form:before:submit', { bubbles: true, detail: { options } }));
 
-        const url = options.url || form.getAttribute('action');
-        const method = (options.method || form.getAttribute('method') || 'POST').toUpperCase();
+        let { url, method } = requestTarget(form, submittedBtn, options);
         const contentType = form.dataset.contentType || 'json';
 
         // Build request body
@@ -98,7 +100,12 @@ const submit = {
             formData.append(submittedBtn.getAttribute('name'), submittedBtn.getAttribute('value'));
         }
 
-        if (contentType === 'json') {
+        if (method === 'GET' || method === 'HEAD') {
+            // fetch() refuses a body here: the fields go in the query string,
+            // replacing the URL's own, as a native GET submission does
+            url = _withQuery(url, new URLSearchParams(formData).toString());
+            body = undefined;
+        } else if (contentType === 'json') {
             body = JSON.stringify(_formDataToJson(formData));
             headers['Content-Type'] = 'application/json';
         } else {
@@ -212,6 +219,92 @@ const submit = {
             });
     }
 };
+
+/**
+ * Where and how the form is sent: the URL and method of the button that was
+ * pressed (formaction, formmethod) win over the form's, and options over both.
+ *
+ * @param {HTMLFormElement} form
+ * @param {HTMLElement|null} btn The submit button that was pressed
+ * @param {object} [options] {url, method}
+ * @return {{url: string, method: string}}
+ */
+export function requestTarget(form, btn, options) {
+    options = options || {};
+    let url = options.url;
+    if (!url) {
+        // btn.formAction comes already resolved against the page URL
+        url = btn && btn.hasAttribute('formaction') ? btn.formAction : form.getAttribute('action');
+    }
+    const method = options.method
+        || (btn && btn.getAttribute('formmethod'))
+        || form.getAttribute('method')
+        || 'POST';
+    return { url, method: method.toUpperCase() };
+}
+
+/**
+ * Whether the button sends the form the browser's way, without AJAX: when its
+ * answer opens somewhere else (a formtarget other than _self) or when it asks
+ * for it with data-nata-no-ajax.
+ *
+ * @param {HTMLElement|null} btn
+ * @return {boolean}
+ */
+export function submitsNatively(btn) {
+    if (!btn) {
+        return false;
+    }
+    return btn.hasAttribute('data-nata-no-ajax') || _isElsewhere(btn.getAttribute('formtarget'));
+}
+
+/**
+ * Whether the answer opens outside this page (another tab or frame): the
+ * button must not then be left in its loading state.
+ */
+function _opensElsewhere(form, btn) {
+    const target = btn && btn.hasAttribute('formtarget') ? btn.getAttribute('formtarget') : form.getAttribute('target');
+    return _isElsewhere(target);
+}
+
+function _isElsewhere(target) {
+    return !!target && target.toLowerCase() !== '_self';
+}
+
+/**
+ * Replace the query string of a URL, keeping its fragment.
+ */
+function _withQuery(url, query) {
+    url = url || '';
+    const hashAt = url.indexOf('#');
+    const hash = hashAt === -1 ? '' : url.slice(hashAt);
+    const base = (hashAt === -1 ? url : url.slice(0, hashAt)).split('?')[0];
+    return base + (query ? '?' + query : '') + hash;
+}
+
+/**
+ * The submit button that was pressed, inside the form or outside it (form="id").
+ *
+ * @param {HTMLFormElement} form
+ * @return {HTMLElement|null}
+ */
+function _getSubmittedButton(form) {
+    return form.querySelector('.nata-form-submitted')
+        || (form.id && document.querySelector('[form="' + form.id + '"].nata-form-submitted'))
+        || null;
+}
+
+/**
+ * Mark the button that was pressed and unmark the others.
+ */
+function _markSubmitted(form, btn) {
+    form.querySelectorAll('.nata-form-submitted').forEach(b => b.classList.remove('nata-form-submitted'));
+    if (form.id) {
+        document.querySelectorAll('[form="' + form.id + '"].nata-form-submitted')
+            .forEach(b => b.classList.remove('nata-form-submitted'));
+    }
+    btn.classList.add('nata-form-submitted');
+}
 
 /**
  * Get all submit buttons associated with a form.

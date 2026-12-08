@@ -3,6 +3,21 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.1.4 (2026-12-08)
+
+### Fixed
+
+- **An AJAX form ignored the button's `formaction`, `formmethod` and
+  `formtarget`**: it was always sent to the form's `action` and `method`,
+  so "Save draft" and "Publish" did the same, a button outside the form
+  (`form="id"`) sent to the form's URL, and "Preview" with
+  `formtarget="_blank"` opened nothing. The pressed button's `formaction`
+  and `formmethod` now win (`formmethod="get"` sends the fields in the query
+  string, where before fetch() refused the body), and a button with a
+  `formtarget` other than `_self`, or with `data-nata-no-ajax`, is submitted
+  natively, without AJAX. The pressed button is now also known when the form
+  is submitted with Enter or by a `<button>` without `type`.
+
 ## 3.1.3 (2026-12-08)
 
 ### Fixed

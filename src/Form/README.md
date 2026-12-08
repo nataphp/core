@@ -301,6 +301,25 @@ The Form component answers JSON only to an AJAX request (`X-Requested-With:
 XMLHttpRequest` or `Accept: application/json`); a form submitted natively
 gets the page as HTML, with the errors in it.
 
+### Several submit buttons
+
+An AJAX form is sent the way the browser would send it for the button that
+was pressed, inside the form or outside it (`form="id"`):
+
+- `formaction` and `formmethod` on the button replace the form's `action`
+  and `method` ("Save draft" and "Publish" to different URLs, a "Delete"
+  button outside the form). With `formmethod="get"` the fields go in the
+  query string.
+- A button with a `formtarget` other than `_self` ("Preview" in another
+  tab), or with `data-nata-no-ajax`, is left to the browser: the form is
+  submitted natively, without AJAX and without a loading spinner.
+
+```html
+<button type="submit" formaction="?do=draft">{__('Save draft')}</button>
+<button type="submit" formaction="?do=publish">{__('Publish')}</button>
+<button type="submit" formaction="/news/preview" formtarget="_blank">{__('Preview')}</button>
+```
+
 ## 4. Elements
 
 The element keeps the semantics:
