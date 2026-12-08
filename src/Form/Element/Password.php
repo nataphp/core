@@ -24,6 +24,17 @@ use Nata\Utility\Validation;
 class Password extends Input {
 
 /**
+ * The element as an array (the form's JSON), without the password.
+ *
+ * @return array
+ */
+    public function toArray() {
+        $array = parent::toArray();
+        $array['value'] = null;
+        return $array;
+    }
+
+/**
  * Never an array.
  *
  * @return bool

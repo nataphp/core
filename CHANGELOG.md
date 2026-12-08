@@ -3,6 +3,32 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.0.1 (2026-12-08)
+
+### Fixed
+
+- **Security: a password is never written back into the page.** A refused
+  native form (no AJAX: a login without JavaScript) showed the typed
+  password in `value="…"`; 2.x did too, unless the theme's template removed
+  it, and in 3.0 the theme no longer writes the control. The password widget
+  never writes a value (submitted or of the model), and the form's JSON
+  (`toArray()`) has no password either.
+- **A field with only a maximum length and no counter** (the theme turned it
+  off, a translated field) got no hint at all: it gets the sentence
+  "Maximum length of %d characters" again. `'description' => false` still
+  hides it, and a theme with `'lengthHint' => false` leaves out every
+  automatic sentence of the length rules (a generous technical limit needs
+  none), without touching the counter or the app's descriptions.
+- **The show-password button works without the app's JavaScript and CSS:**
+  the core had no script for it (it only worked with the app's), and its
+  icons needed Tailwind classes the app may not build. The form scripts now
+  show and hide the password (`aria-pressed`, the label follows), the icons
+  are sized by their attributes and switched with `hidden`, and the wrapper's
+  `relative` is the theme key `password.group`. `'show' => false` leaves the
+  button out.
+- A select that is not `multiple` no longer starts with the
+  `<optgroup disabled hidden>` (it is for iOS multiple selects only).
+
 ## 3.0.0 (2026-12-08)
 
 The form builder is rewritten: the form (validation) no longer knows the

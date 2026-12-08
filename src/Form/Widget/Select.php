@@ -79,7 +79,7 @@ class Select extends Widget {
  */
     public static function select(Element $element, array $attrs, ?string $placeholder = null): string {
         // iOS shows the first option of a multiple select as chosen without it
-        $items = static::tag('optgroup', ['disabled' => true, 'hidden' => true]);
+        $items = !empty($attrs['multiple']) ? static::tag('optgroup', ['disabled' => true, 'hidden' => true]) : '';
         if ($placeholder !== null) {
             $items .= static::tag('option', ['value' => ''], static::h($placeholder));
         }

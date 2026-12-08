@@ -80,6 +80,7 @@ change only some keys: `Configure::write('Form.themes.daisyui.classes.input', 'i
 | `choice` | the `<label>` around each option; `choice.inline` added when the element is inline |
 | `choice.label`, `choice.description` | the option's text and help line |
 | `group` | the wrapper when there are addons (prepend/append); `addon`, `addon.button` the addons; `grouped` added to the control |
+| `password.group`, `password.toggle` | the password's wrapper (`relative`) and its show/hide button |
 | `invalid` | added to the control when it has an error |
 | `button`, `button.submit`, `button.link` | buttons |
 | `fieldset`, `legend` | fieldsets |
@@ -242,6 +243,13 @@ from the request.
 - A theme can leave out a generated constraint for all its forms:
   `'constraints' => ['maxlength' => false]` (e.g. text with a character
   counter, where a cut paste would go unnoticed).
+- Hints of the length rules, per theme: a field with only a maximum shows a
+  counter (`37/100`); `'counter' => false` in the theme shows the sentence
+  "Maximum length of 100 characters" instead. `'lengthHint' => false` leaves
+  out every automatic length sentence (maximum, minimum, range, exact), not
+  the counter nor a description of the element or the render. For no hint
+  at all: `'counter' => false, 'lengthHint' => false`, and a counter widget
+  only where the limit is short and matters.
 - Order of the attributes, fixed: `id`, `name`, `type`, `value`, `class`,
   the element's and render's other attributes, constraints (`required`,
   `minlength`, `maxlength`, `min`, `max`, `step`, `pattern`), `aria-*`,

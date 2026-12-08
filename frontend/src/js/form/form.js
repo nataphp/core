@@ -12,6 +12,7 @@ import groups        from './groups.js';
 import changes       from './changes.js';
 import livevalidation from './livevalidation.js';
 import counter       from './counter.js';
+import password      from './password.js';
 import { showWhen, hideWhen } from './showwhen.js';
 import translate     from './translate.js';
 import datetime      from './components/datetime.js';
@@ -57,6 +58,7 @@ const form = {
     changes,
     livevalidation,
     counter,
+    password,
     showWhen,
     hideWhen,
     translate,
@@ -71,6 +73,7 @@ const form = {
         changes.init();
         livevalidation.init();
         counter.init();
+        password.init();
         showWhen.init();
         hideWhen.init();
         translate.init();

@@ -44,6 +44,13 @@ class Input extends Element {
     protected $_multiple = false;
 
 /**
+ * Whether the description is the automatic sentence of the length rules.
+ *
+ * @var bool
+ */
+    protected $_lengthDescription = false;
+
+/**
  * Prepend HTML button to input.
  *
  * @var string
@@ -193,6 +200,7 @@ class Input extends Element {
         if ($this->_description !== null) {
             return;
         }
+        $this->_lengthDescription = true;
 
         // Only a maximum: the field shows a counter instead (see Theme::counter())
         $min = $this->_minLength;
@@ -207,6 +215,16 @@ class Input extends Element {
         } elseif ($min) {
             $this->_description = __('Minimum length of %d characters', $min);
         }
+    }
+
+/**
+ * Whether the description is the automatic sentence of the length rules
+ * (not one of the app), which a theme may leave out (Theme::lengthHint()).
+ *
+ * @return bool
+ */
+    public function hasLengthDescription(): bool {
+        return $this->_lengthDescription;
     }
 
 /**

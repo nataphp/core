@@ -91,6 +91,7 @@ class Theme {
                 'invalid' => 'border-red-500',
                 'static' => 'text-sm text-gray-900',
                 'empty' => 'text-sm text-gray-500 italic',
+                'password.group' => 'relative',
                 'password.toggle' => 'absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600 transition cursor-pointer z-20',
                 'search.button' => 'shrink-0 inline-flex items-center px-4 py-2.5 text-sm font-medium text-white bg-blue-600 border border-blue-600 hover:bg-blue-700 transition cursor-pointer',
                 'button' => 'inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition cursor-pointer',
@@ -142,6 +143,7 @@ class Theme {
                 'invalid.select' => 'select-error',
                 'static' => 'text-base-content',
                 'empty' => 'text-base-content/70 text-sm italic',
+                'password.group' => 'relative',
                 'password.toggle' => 'btn btn-ghost btn-sm absolute right-2 top-1/2 -translate-y-1/2 z-20',
                 'search.button' => 'btn btn-primary join-item',
                 'button' => 'btn',
@@ -210,6 +212,13 @@ class Theme {
  * @var bool|null
  */
     protected $_counter;
+
+/**
+ * Automatic sentences of the length rules; null: as the parent.
+ *
+ * @var bool|null
+ */
+    protected $_lengthHint;
 
 /**
  * Resolved classes (cache of class()).
@@ -282,6 +291,8 @@ class Theme {
         $this->_groups = $config['groups'] ?? $core['groups'] ?? null;
         $counter = $config['counter'] ?? $core['counter'] ?? null;
         $this->_counter = $counter === null ? null : (bool)$counter;
+        $lengthHint = $config['lengthHint'] ?? $core['lengthHint'] ?? null;
+        $this->_lengthHint = $lengthHint === null ? null : (bool)$lengthHint;
 
         // A theme of the app extends 'nata' unless it says otherwise; a core
         // theme extends nothing
@@ -381,6 +392,23 @@ class Theme {
             }
         }
         return 'role';
+    }
+
+/**
+ * Whether the fields get the automatic sentences of their length rules
+ * ("Maximum length of 100 characters", "Minimum length of 3 characters"…).
+ * Off: `'lengthHint' => false` in the theme; a description of the element
+ * or of the render, and the counter, are not touched.
+ *
+ * @return bool
+ */
+    public function lengthHint(): bool {
+        for ($theme = $this; $theme !== null; $theme = $theme->_parent) {
+            if ($theme->_lengthHint !== null) {
+                return $theme->_lengthHint;
+            }
+        }
+        return true;
     }
 
 /**

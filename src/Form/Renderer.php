@@ -439,6 +439,15 @@ class Renderer {
         }
 
         $counterMax = static::_counterMax($element, $options, $theme, $widget);
+        $automatic = ($options['description'] ?? null) === null;
+        if ($automatic && !$theme->lengthHint()) {
+            // The theme says no to the sentences of the length rules
+            if (method_exists($element, 'hasLengthDescription') && $element->hasLengthDescription()) {
+                $description = '';
+            }
+        } elseif ($automatic && $counterMax === null && $description === '' && $element->description() === null) {
+            $description = static::_maxLengthSentence($element, $widget);
+        }
         $counter = '';
         if ($counterMax !== null) {
             $value = $element->getValueOutput();
@@ -625,6 +634,26 @@ class Renderer {
         $hasMin = $element->length() || $element->minLength() || (is_array($between) && count($between) === 2);
         $max = $element->maxLength();
         return !$hasMin && $max ? (int)$max : null;
+    }
+
+/**
+ * The sentence of a field with only a maximum length, when it has no
+ * counter (the theme turned it off, a translated field…).
+ *
+ * @param \Nata\Form\Element $element Element
+ * @param \Nata\Form\Widget\Widget $widget Widget
+ * @return string
+ */
+    protected static function _maxLengthSentence(Element $element, Widget $widget): string {
+        if (!$widget->textConstraints($element) || $element instanceof \Nata\Form\Element\Number) {
+            return '';
+        }
+        $between = $element->between();
+        if ($element->length() || $element->minLength() || (is_array($between) && count($between) === 2)) {
+            return '';
+        }
+        $max = $element->maxLength();
+        return $max ? __('Maximum length of %d characters', (int)$max) : '';
     }
 
 /**
