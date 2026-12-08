@@ -163,6 +163,20 @@ class LabelTest extends TestCase {
 
         $html = $this->_html(['type' => 'checkbox', 'name' => 'news', 'label' => 'Newsletter', 'multiple' => false, 'options' => [1 => 'Subscribe']]);
         $this->assertStringNotContainsString('(optional)', $html, 'Not on a lone checkbox');
+
+        $html = $this->_html(['type' => 'checkbox', 'name' => 'sensitive', 'label' => 'Sensitive data', 'options' => [1 => 'Has sensitive data']]);
+        $this->assertStringNotContainsString('(optional)', $html, 'Not on a checkbox of one option that posts a list');
+
+        $html = $this->_html(['type' => 'checkbox', 'name' => 'sensitive', 'label' => 'Sensitive data', 'options' => [1 => 'Has sensitive data'], 'widget' => 'toggle']);
+        $this->assertStringNotContainsString('(optional)', $html, 'Nor as a switch');
+
+        $html = $this->_html(['type' => 'checkbox', 'name' => 'days', 'label' => 'Days', 'options' => [1 => 'Mon', 2 => 'Tue']]);
+        $this->assertStringContainsString('(optional)', $html, 'A list of checkboxes is optional');
+
+        Configure::write('Form.themes.opt.groups', 'fieldset');
+        Theme::reset();
+        $html = $this->_html(['type' => 'checkbox', 'name' => 'sensitive', 'label' => 'Sensitive data', 'options' => [1 => 'Has sensitive data']]);
+        $this->assertStringNotContainsString('(optional)', $html, 'Nor in a fieldset');
     }
 
     public function testTheLabelsOwnOptionalCue(): void {

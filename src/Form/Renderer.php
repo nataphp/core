@@ -490,9 +490,11 @@ class Renderer {
 
         // The cue of a field that is not required ("(optional)"): the
         // label's, else the theme's; not on a lone checkbox or switch, where
-        // "no" is an answer
+        // "no" is an answer. A checkbox of one option is lone even when it
+        // posts a list (multiple, the default), drawn as a group
         $optional = '';
-        $lone = in_array($widgetName, ['checkbox', 'toggle'], true) && !$group;
+        $lone = in_array($widgetName, ['checkbox', 'checkboxes', 'toggle'], true)
+            && (!$group || (method_exists($element, 'options') && $element->options()->count() === 1));
         if (!$required && $label !== '' && !$placeholder && !$lone) {
             $optional = $labelObject->optional() ?? $theme->optionalCue();
             $optional = $optional === true ? __('(optional)') : (is_string($optional) ? $optional : '');

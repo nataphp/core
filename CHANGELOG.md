@@ -3,6 +3,16 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.1.3 (2026-12-08)
+
+### Fixed
+
+- **"(optional)" on a checkbox of one option**: written without
+  `'multiple' => false` (the usual yes/no box), it posts a list and is drawn
+  as a group, so the theme's `optionalCue` was shown, though unchecked is an
+  answer ("no"). A checkbox of one option has no optional cue, as a list, a
+  switch or in a fieldset; a list of two or more still has it.
+
 ## 3.1.2 (2026-12-08)
 
 ### Fixed
