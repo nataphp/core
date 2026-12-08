@@ -58,6 +58,34 @@ class Form extends NataObject implements Listener, JsonSerializable {
     private $_request;
 
 /**
+ * Request field naming the one field to validate (live validation).
+ *
+ * @var string
+ */
+    const VALIDATE_FIELD = '_validate_field';
+
+/**
+ * Check fields with the server as they change (`data-live-validate`).
+ *
+ * @var bool
+ */
+    protected $_liveValidate = false;
+
+/**
+ * Field being validated alone: its HTML or dotted name; false: none.
+ *
+ * @var string|false|null
+ */
+    protected $_validateField;
+
+/**
+ * Element of the field validated alone.
+ *
+ * @var \Nata\Form\Element|null
+ */
+    protected $_validatedElement;
+
+/**
  * Form action.
  * Accepts any valid Router::url() parameter.
  *
@@ -262,6 +290,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
             'elements' => null,
             'groups' => null,
             'buttons' => null,
+            'liveValidate' => false,
             'attrs' => []
         ];
 
@@ -274,6 +303,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->_duplicate = $config['duplicate'];
         $this->_confirmPageLeave = $config['confirmPageLeave'];
         $this->_flattenData = $config['flattenData'];
+        $this->_liveValidate = (bool)$config['liveValidate'];
 
         if ($config['id']) {
             $this->id($config['id']);
@@ -888,6 +918,10 @@ class Form extends NataObject implements Listener, JsonSerializable {
             if ($this->_allowFiles) {
                 $this->_attributes->set('enctype', 'multipart/form-data');
             }
+
+            if ($this->_liveValidate) {
+                $this->_attributes->addData('live-validate', 1);
+            }
         }
         return $this->_attributes;
     }
@@ -1000,6 +1034,9 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @return boolean True if valid, false otherwise
  */
     public function isValid($callback = null) {
+        if ($this->validateField()) {
+            return $this->_isValidField();
+        }
         if ($this->_isValid === null) {
             $valid = true;
             if (!$this->submitted()) {
@@ -1026,6 +1063,138 @@ class Form extends NataObject implements Listener, JsonSerializable {
             $this->_isValid = $event->data('valid');
         }
         return $this->_isValid;
+    }
+
+/**
+ * Get/set live validation: the fields are checked with the server as they
+ * change (`data-live-validate` on the form; an element can opt in or out
+ * with its own `liveValidate`).
+ *
+ * @param bool|null $liveValidate Live validation
+ * @return bool|$this
+ */
+    public function liveValidate($liveValidate = null) {
+        if ($liveValidate === null) {
+            return $this->_liveValidate;
+        }
+        $this->_liveValidate = (bool)$liveValidate;
+        if ($this->_attributes !== null) {
+            $this->_attributes->addData('live-validate', $this->_liveValidate ? 1 : null);
+        }
+        return $this;
+    }
+
+/**
+ * The field a live validation asks for (request field `_validate_field`,
+ * the HTML name `form[email]` or the dotted one `email`), or null on a
+ * normal submit.
+ *
+ * @param string|false|null $field Set the field (tests); false: none
+ * @return string|null|$this
+ */
+    public function validateField($field = null) {
+        if ($field !== null) {
+            $this->_validateField = $field === '' ? false : $field;
+            $this->_validatedElement = null;
+            $this->_isValid = null;
+            return $this;
+        }
+        if ($this->_validateField === null) {
+            $this->_validateField = false;
+            $request = $this->_request;
+            if ($request && !$request->is('get') && $this->submitted()) {
+                $value = $request->data(static::VALIDATE_FIELD);
+                if (is_string($value) && $value !== '') {
+                    $this->_validateField = $value;
+                }
+            }
+        }
+        return $this->_validateField === false ? null : $this->_validateField;
+    }
+
+/**
+ * Validate only the field of a live validation. The form never counts as
+ * valid (the action does not save), and the response has that field only.
+ *
+ * @return bool Always false
+ */
+    protected function _isValidField() {
+        if ($this->_isValid === null) {
+            $this->dispatchEvent('Form.beforeValidation');
+
+            $this->_validatedElement = $this->_fieldElement($this->validateField());
+            $valid = $this->_validatedElement ? $this->_validatedElement->isValid() : false;
+
+            $this->dispatchEvent('Form.afterValidation', compact('valid'));
+            $this->_isValid = false;
+        }
+        return false;
+    }
+
+/**
+ * Element of a field name: `form[items][0][qty]`, `items.0.qty`, `email`;
+ * the trailing parts of a translation or a list (`[pt]`, `[]`) are dropped
+ * until an element is found.
+ *
+ * @param string $name Field name
+ * @return \Nata\Form\Element|null
+ */
+    protected function _fieldElement($name) {
+        $name = preg_replace('/\[\]$/', '', (string)$name);
+        if (strpos($name, '[') !== false) {
+            $parts = preg_split('/\]?\[|\]/', $name, -1, PREG_SPLIT_NO_EMPTY);
+            if (!$this->_flattenData && $parts && $parts[0] === $this->_form) {
+                array_shift($parts);
+            }
+        } else {
+            $parts = explode('.', $name);
+        }
+
+        while ($parts) {
+            $element = $this->_elementAt($parts);
+            if ($element) {
+                return $element;
+            }
+            array_pop($parts);
+        }
+        return null;
+    }
+
+/**
+ * Element at a path: of the form, of a fieldset, or of a group row
+ * (`group, index, field`).
+ *
+ * @param array $parts Path
+ * @return \Nata\Form\Element|null
+ */
+    protected function _elementAt(array $parts) {
+        $path = implode('.', $parts);
+        if ($this->elements()->has($path)) {
+            return $this->elements()->get($path);
+        }
+        foreach ($this->fieldsets()->get() as $fieldset) {
+            if ($fieldset->elements()->has($path)) {
+                return $fieldset->elements()->get($path);
+            }
+        }
+
+        if (count($parts) >= 3 && ctype_digit((string)$parts[1])) {
+            $groups = [$this->groups()];
+            foreach ($this->fieldsets()->get() as $fieldset) {
+                $groups[] = $fieldset->groups();
+            }
+            foreach ($groups as $collection) {
+                if (!$collection->has($parts[0])) {
+                    continue;
+                }
+                $row = $collection->get($parts[0])->rows((int)$parts[1]);
+                $field = implode('.', array_slice($parts, 2));
+                if ($row !== null && $row->elements()->has($field)) {
+                    return $row->elements()->get($field);
+                }
+            }
+        }
+        return null;
     }
 
 /**
@@ -1121,6 +1290,17 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @return array
  */
     public function toArray() {
+        if ($this->validateField()) {
+            $element = $this->_validatedElement;
+            return [
+                'form' => $this->_form,
+                'validateField' => $this->validateField(),
+                'isValid' => false,
+                'fieldsets' => [],
+                'elements' => $element ? [$element->attrs()->id() => $element->toArray()] : [],
+                'groups' => []
+            ];
+        }
         return [
             'form' => $this->_form,
             'timestamp' => $this->timestamp() ? $this->timestamp()->timestamp() : null,

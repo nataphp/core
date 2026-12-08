@@ -51,6 +51,14 @@ layout and classes. See `src/Form/README.md`.
   of checkboxes and radios are a `role="group"` (or a `<fieldset>`, per
   theme), without `required` on each checkbox.
 - Element options `widget`, `widgetOptions` and `showRequired`.
+- **Live validation** (`'liveValidate' => true` on a form or an element): a
+  field is checked with the server when it changes. The whole form is posted
+  to its action with `_validate_field=<name>`; the action runs as on a
+  submit, `$form->isValid()` validates only that field and returns false,
+  and the JSON has that element only. `$form->validateField()` tells an
+  action it is such a request. Not a middleware: the form needs the
+  controller's context (data, options, permissions).
+- The form scripts set and clear `aria-invalid` with the error.
 - Rendering is about 15× faster (one Smarty for every field instead of one
   View per element): a 30-field form went from ~49 ms to ~3.3 ms.
 

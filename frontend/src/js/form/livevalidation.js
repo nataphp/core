@@ -1,122 +1,123 @@
 /**
- * Live field validation — checks individual field values with the server in real time.
+ * Live field validation: a field is checked with the server when it changes,
+ * before the form is submitted.
  *
  * Opt-in:
- *   • data-live-validate on the <form> — enables for all text/date inputs in that form
- *   • data-live-validate on a single <input> — enables only for that field
+ *   • data-live-validate on the <form> (Form option `liveValidate`): every
+ *     text-like field of the form (input, textarea);
+ *   • data-live-validate="true" on a control (element option `liveValidate`):
+ *     that field, of any kind (select, checkbox list…);
+ *   • data-live-validate="false" on a control: never that one.
  *
- * Only applies to text-like inputs and date pickers (not checkboxes, radios, selects,
- * uploaders). Sends a POST to the form's action URL with just that field's value plus
- * a _validate_field=1 flag, then updates the validation state.
+ * On `change` (not on each key) the whole form is POSTed to its action with
+ * `_validate_field=<field name>`: the other fields count (a conditional
+ * `required`, a range, a group row). The action runs as on a submit, and
+ * `$form->isValid()` validates only that field and returns false; the answer
+ * is the usual JSON with that element only, shown as after a submit.
  *
- * The server is expected to return the same JSON shape as a regular form submit,
- * but only with the relevant element in data.form.elements.
+ * A field is not checked before the user changed it, so an untouched
+ * required field is not reported as empty. Files are not sent.
  */
 import validation from './validation.js';
 
-const TEXT_INPUT_SELECTOR = 'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), textarea';
+const TEXT_SELECTOR = 'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="submit"]):not([type="button"]), textarea';
+
+const FIELD = '_validate_field';
 
 const liveValidation = {
     /**
-     * Initialize live validation listeners.
+     * Bind the fields of every form that asks for it.
      */
     init() {
         document.querySelectorAll('form.nata').forEach(form => {
-            const formLevel = form.hasAttribute('data-live-validate');
+            const selector = form.hasAttribute('data-live-validate')
+                ? TEXT_SELECTOR + ', [data-live-validate="true"]'
+                : '[data-live-validate="true"]';
 
-            // Field-level selectors
-            const selector = formLevel
-                ? TEXT_INPUT_SELECTOR
-                : '[data-live-validate]';
-
-            form.querySelectorAll(selector).forEach(input => {
-                if (input.dataset.liveValidateBound) {
+            form.querySelectorAll(selector).forEach(control => {
+                if (control.dataset.liveValidateBound || control.closest('[data-live-validate="false"]')) {
                     return;
                 }
-                input.dataset.liveValidateBound = '1';
-                liveValidation._bindInput(form, input);
+                if (control.matches('[readonly], [disabled]')) {
+                    return;
+                }
+                control.dataset.liveValidateBound = '1';
+                liveValidation._bind(form, control);
             });
         });
     },
 
     /**
-     * Bind debounced blur/input events to a single input.
+     * Check a control when it changes (`change` bubbles from the inputs of a
+     * checkbox list or a radio group to their wrapper).
      *
      * @param {HTMLFormElement} form
-     * @param {HTMLInputElement|HTMLTextAreaElement} input
+     * @param {HTMLElement} control
      */
-    _bindInput(form, input) {
-        let timeout = null;
-
-        const validate = () => {
-            clearTimeout(timeout);
-            timeout = setTimeout(() => liveValidation._validate(form, input), 600);
-        };
-
-        input.addEventListener('input', validate);
-        input.addEventListener('change', validate);
-        // Also validate on blur without debounce
-        input.addEventListener('blur', () => {
-            clearTimeout(timeout);
-            liveValidation._validate(form, input);
-        });
+    _bind(form, control) {
+        control.addEventListener('change', () => liveValidation.validate(form, control));
     },
 
     /**
-     * Send the field value to the server and update its validation state.
+     * Name sent as `_validate_field`: the control's, or that of the first
+     * input inside it (a checkbox list).
+     *
+     * @param {HTMLElement} control
+     * @return {string|null}
+     */
+    _name(control) {
+        const named = control.getAttribute('name') ? control : control.querySelector('[name]:not([type="hidden"])');
+        return named ? named.getAttribute('name') : null;
+    },
+
+    /**
+     * POST the form with the field to validate and show its state.
      *
      * @param {HTMLFormElement} form
-     * @param {HTMLInputElement|HTMLTextAreaElement} input
+     * @param {HTMLElement} control
+     * @return {Promise<void>}
      */
-    _validate(form, input) {
-        const name = input.getAttribute('name');
-        if (!name) {
-            return;
-        }
-
-        const value = input.value;
+    validate(form, control) {
+        const name = liveValidation._name(control);
         const url = form.getAttribute('action');
-        if (!url) {
-            return;
+        if (!name || !url) {
+            return Promise.resolve();
         }
 
-        // Find CSRF/timestamp token if present
-        const tsField = form.querySelector('input[type="hidden"][name$="[___timestamp]"]');
-
-        const body = {};
-        body[name] = value;
-        body['_validate_field'] = '1';
-        if (tsField) {
-            body[tsField.name] = tsField.value;
+        const body = new FormData(form);
+        for (const [key, value] of [...body.entries()]) {
+            if (typeof File !== 'undefined' && value instanceof File) {
+                body.delete(key);
+            }
         }
+        body.set(FIELD, name);
 
-        fetch(url, {
+        // Only the last answer for a control counts
+        if (control._nataLiveAbort) {
+            control._nataLiveAbort.abort();
+        }
+        const abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        control._nataLiveAbort = abort;
+
+        return fetch(url, {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
             },
-            body: JSON.stringify(body)
+            body,
+            signal: abort ? abort.signal : undefined
         })
-            .then(r => r.json())
+            .then(response => (response.ok ? response.json() : null))
             .catch(() => null)
             .then(data => {
-                if (!data || !data.form || !data.form.elements) {
+                if (abort && abort.signal.aborted) {
                     return;
                 }
-                // Only apply validation for this specific field
-                const id = input.getAttribute('id') || name;
-                for (const [, element] of Object.entries(data.form.elements)) {
-                    if (element.id === id) {
-                        if (element.error) {
-                            validation.element.clear(form, element);
-                            validation.element.invalid(form, element);
-                        } else {
-                            validation.element.valid(form, element);
-                            validation.element.clear(form, element);
-                        }
-                        break;
-                    }
+                const elements = data && data.form && data.form.elements;
+                if (elements && Object.keys(elements).length) {
+                    validation.element.check(form, elements);
                 }
             });
     }

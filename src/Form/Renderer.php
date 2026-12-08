@@ -519,6 +519,12 @@ class Renderer {
             }
         }
 
+        // Live validation of this field (on or off; null: the form's choice)
+        $live = $element->liveValidate();
+        if ($live !== null) {
+            $attrs['data-live-validate'] = $live ? 'true' : 'false';
+        }
+
         // The render's attributes win; false/null removes (not data-*)
         foreach ($options['attrs'] as $name => $value) {
             $attrs[$name] = $value;

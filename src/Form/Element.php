@@ -152,6 +152,14 @@ class Element extends NataObject implements Listener {
     protected $_showRequired;
 
 /**
+ * Check with the server as it changes: true, false (not even when the form
+ * has liveValidate), null (the form's choice).
+ *
+ * @var bool|null
+ */
+    protected $_liveValidate;
+
+/**
  * Field template of the theme by default ('field', 'horizontal'…; null: the form's).
  *
  * @var string|null
@@ -377,6 +385,7 @@ class Element extends NataObject implements Listener {
             'widget' => null,
             'widgetOptions' => null,
             'showRequired' => null,
+            'liveValidate' => null,
             'required' => null,
             'empty' => null,
             'translate' => null,
@@ -445,6 +454,9 @@ class Element extends NataObject implements Listener {
         }
         if ($config['widgetOptions']) {
             $this->_widgetOptions = (array)$config['widgetOptions'];
+        }
+        if ($config['liveValidate'] !== null) {
+            $this->_liveValidate = (bool)$config['liveValidate'];
         }
         if ($config['showRequired'] !== null) {
             $this->_showRequired = $config['showRequired'];
@@ -790,6 +802,21 @@ class Element extends NataObject implements Listener {
             return (bool)$show;
         }
         $this->_showRequired = $showRequired;
+        return $this;
+    }
+
+/**
+ * Get/set live validation of this field: true, false (not even when the
+ * form has liveValidate), null (the form's choice).
+ *
+ * @param bool|null $liveValidate Live validation
+ * @return $this|bool|null
+ */
+    public function liveValidate($liveValidate = null) {
+        if (func_num_args() === 0) {
+            return $this->_liveValidate;
+        }
+        $this->_liveValidate = $liveValidate === null ? null : (bool)$liveValidate;
         return $this;
     }
 

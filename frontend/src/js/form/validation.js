@@ -122,6 +122,7 @@ const validation = {
 
             if (ctrl) {
                 ctrl.classList.add('is-invalid');
+                ctrl.setAttribute('aria-invalid', 'true');
             }
 
             const errorContainer = document.getElementById(element.id + '-error');
@@ -160,6 +161,7 @@ const validation = {
             const ctrl = document.getElementById(element.id);
             if (ctrl) {
                 ctrl.classList.remove('is-invalid');
+                ctrl.removeAttribute('aria-invalid');
             }
 
             const wrapper = form.querySelector('.' + element.id);

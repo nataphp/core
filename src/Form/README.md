@@ -250,9 +250,20 @@ middleware: it would see a form without the controller's context, before the
 authentication). `$form->isValid()` then validates only that element, never
 calls its callback and returns false; the Form component answers that
 element's JSON, shown as after a submit. CSRF is checked as on a submit. An
-action with side effects before `isValid()` has them here too. The simple rules are
+action with side effects before `isValid()` (or after it fails: a flash
+message) has them here too: skip them with `if ($form->validateField())`. The
+simple rules are
 already in the constraint attributes; this is for what only the server knows
 (an email already registered, a fiscal ID, a rule with the database).
+
+Markup: the form gets `data-live-validate`; an element's own `liveValidate`
+gives `data-live-validate="true"` (any kind of field: a select, a list of
+checkboxes) or `"false"` (never that one). The name sent is the field's HTML
+name (`post[email]`, `post[items][0][qty]`, `post[title][pt]`); the server
+finds the element of the form, of a fieldset or of a group row. A form's
+`afterValidation()` runs too, so an error it adds (`$this->invalidate()`)
+reaches the answer. Files are not sent; only the last answer of a field is
+shown.
 
 ### Responses
 
