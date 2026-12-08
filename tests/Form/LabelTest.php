@@ -111,7 +111,7 @@ class LabelTest extends TestCase {
         Theme::reset();
 
         $html = $this->_html(['label' => 'Name']);
-        $this->assertStringContainsString('<span class="nata-label-optional font-normal text-gray-500">(optional)</span>', $html);
+        $this->assertStringContainsString('<span class="nata-label-optional">(optional)</span>', $html);
 
         $html = $this->_html(['label' => 'Name', 'required' => true]);
         $this->assertStringNotContainsString('(optional)', $html, 'Not on a required field');

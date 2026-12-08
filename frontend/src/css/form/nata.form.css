@@ -528,9 +528,17 @@ button[type="submit"]:disabled {
 /**
  * Prefix and suffix of a label (Label::prefix(), Label::suffix()) and the
  * "(optional)" cue: extra text next to the label's, which is often bold.
+ * The suffix and the cue are subtler: normal weight and a lower opacity
+ * (0.75 keeps a dark grey label above 4.5:1 on white, WCAG AA; set
+ * --nata-label-muted to change it).
  */
 .nata-label-prefix,
 .nata-label-suffix,
 .nata-label-optional {
     font-weight: 400;
+}
+
+.nata-label-suffix,
+.nata-label-optional {
+    opacity: var(--nata-label-muted, 0.75);
 }

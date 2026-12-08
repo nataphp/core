@@ -368,7 +368,7 @@ $element->label()->text(__('Name'))->suffix(__('(as on your ID)'));
 | Option / method | |
 |---|---|
 | `text` | the text; a Closure gets the element and its group row |
-| `prefix`, `suffix` | texts before and after it (`span.nata-label-prefix`, `span.nata-label-suffix`, normal weight next to a bold label: `nata.form.css`), escaped unless `allowHtml`; e.g. `'suffix' => __('(optional)')` |
+| `prefix`, `suffix` | texts before and after it (`span.nata-label-prefix`, `span.nata-label-suffix`, normal weight next to a bold label, and the suffix at opacity 0.75, `--nata-label-muted`: `nata.form.css`), escaped unless `allowHtml`; e.g. `'suffix' => __('(optional)')` |
 | `required` | the required cue: `true`, `false`, or `null` (as the element: `required`, `showRequired`) |
 | `cue` | the required cue (`*`); `requiredLabelCue` on the element is the same |
 | `optional` | the cue of a field that is not required: a text, `false`, or `null` (the theme's `optionalCue`) |

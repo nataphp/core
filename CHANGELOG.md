@@ -3,6 +3,16 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.1.1 (2026-12-08)
+
+### Changed
+
+- **A label's suffix and the "(optional)" cue are subtler**: normal weight
+  and opacity 0.75 (`nata.form.css`, `--nata-label-muted` to change it; 0.75
+  keeps a dark grey label above 4.5:1 on white). The core themes' `optional`
+  classes are now empty (they faded it a second time); the prefix keeps the
+  label's colour, as it is often part of the name ("1.").
+
 ## 3.1.0 (2026-12-08)
 
 ### Added
