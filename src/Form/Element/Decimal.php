@@ -44,7 +44,6 @@ class Decimal extends Number {
  */
     public function beforeRender($event) {
         parent::beforeRender($event);
-        $this->_getView()->extend(array('input'));
     }
 
 }

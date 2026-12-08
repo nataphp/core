@@ -271,7 +271,6 @@ class Location extends Input {
             'name-address-control' => $addressAttr->name()
         ]);
 
-        $this->_getView()->extend(['input']);
     }
 
 }

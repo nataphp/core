@@ -21,7 +21,6 @@ use Nata\Utility\Inflector;
 use Nata\Event\Listener;
 use Nata\Event\Manager;
 use Nata\Event\Event;
-use Nata\View\ViewBuilder;
 use Nata\I18n\I18n;
 use FormException;
 use Closure;
@@ -97,13 +96,6 @@ class Element extends NataObject implements Listener {
     protected $_languages;
 
 /**
- * Element type.
- *
- * @var string
- */
-    protected $_labelAsPlaceholder;
-
-/**
  * Element label.
  *
  * @var string
@@ -132,39 +124,39 @@ class Element extends NataObject implements Listener {
     protected $_tooltip;
 
 /**
- * Element theme.
+ * Widget of the control (null: from the element type).
  *
- * @var string
+ * @var string|null
  */
-    protected $_theme;
+    protected $_widget;
 
 /**
- * Element template.
+ * Type the widget is chosen by (null: the element type, underscored).
  *
- * @var string
+ * @var string|null
  */
-    protected $_template;
+    protected $_widgetType;
 
 /**
- * Element layout.
+ * Widget options: values for the widget that are not HTML attributes.
  *
- * @var string
+ * @var array
+ */
+    protected $_widgetOptions = [];
+
+/**
+ * Show the required cue without the required rule.
+ *
+ * @var bool|callable|null
+ */
+    protected $_showRequired;
+
+/**
+ * Field template of the theme by default ('field', 'horizontal'…; null: the form's).
+ *
+ * @var string|null
  */
     protected $_layout;
-
-/**
- * Horizontal layout column size.
- *
- * @var int
- */
-    private $_columnSize;
-
-/**
- * Element view path.
- *
- * @var string
- */
-    protected $_viewPath = 'Form';
 
 /**
  * Element value.
@@ -312,13 +304,6 @@ class Element extends NataObject implements Listener {
     protected $_error;
 
 /**
- * View instance.
- *
- * @var \Nata\View\View
- */
-    protected $_View;
-
-/**
  * Group row that element is part of.
  *
  * @var \Nata\Form\GroupRow
@@ -375,21 +360,23 @@ class Element extends NataObject implements Listener {
  * @param \Nata\Form\GroupRow|Fieldset|null $groupRow Parent instance
  */
     public function __construct(Form $form, array $config, GroupRow|Fieldset|null $groupRow = null) {
+        static::assertNoRemovedOptions($config, 'element "' . ($config['name'] ?? '?') . '"');
+
         $config += [
             'className' => null,
             'id' => null,
             'name' => null,
             'type' => null,
             'element' => null,
-            'columnSize' => null,
             'value' => null,
             'valueType' => null,
             'label' => null,
             'row' => null,
             'description' => null,
-            'labelAsPlaceholder' => null,
             'tooltip' => null,
-            'template' => null,
+            'widget' => null,
+            'widgetOptions' => null,
+            'showRequired' => null,
             'required' => null,
             'empty' => null,
             'translate' => null,
@@ -409,7 +396,6 @@ class Element extends NataObject implements Listener {
             'data' => null,
             'eventManager' => null,
             'dataManager' => null,
-            'theme' => null,
             'layout' => null,
             'requiredLabelCue' => null,
             'allowHtml' => false,
@@ -428,9 +414,7 @@ class Element extends NataObject implements Listener {
         $this->name($config['name']);
         $this->_data = $config['data'];
         $this->_element = $config['element'];
-        $this->_columnSize = $config['columnSize'];
         $this->_className = $config['className'];
-        $this->_labelAsPlaceholder = $config['labelAsPlaceholder'];
         $this->_required = $config['required'];
         $this->_empty = $config['empty'];
         $this->_translate = $config['translate'];
@@ -456,11 +440,14 @@ class Element extends NataObject implements Listener {
         if ($config['tooltip']) {
             $this->tooltip($config['tooltip']);
         }
-        if ($config['theme']) {
-            $this->_theme = $config['theme'];
+        if ($config['widget']) {
+            $this->_widget = $config['widget'];
         }
-        if ($config['template']) {
-            $this->_template = $config['template'];
+        if ($config['widgetOptions']) {
+            $this->_widgetOptions = (array)$config['widgetOptions'];
+        }
+        if ($config['showRequired'] !== null) {
+            $this->_showRequired = $config['showRequired'];
         }
         if ($config['layout'] !== null) {
             $this->_layout = $config['layout'];
@@ -747,37 +734,71 @@ class Element extends NataObject implements Listener {
     }
 
 /**
- * Get/set element's template.
+ * Get/set the widget of the control ('toggle', 'select', a theme's
+ * `widget/<name>.tpl`…). Null: chosen from the element type.
  *
- * @param string $template Element template
+ * @param string|null $widget Widget name
+ * @return $this|string|null
+ */
+    public function widget($widget = null) {
+        return $this->_property('_widget', $widget);
+    }
+
+/**
+ * Get/set the type the widget is chosen by (the element type, underscored:
+ * 'fiscal_id', 'datetimelocal'…).
+ *
+ * @param string|null $type Type
  * @return $this|string
  */
-    public function template($template = null) {
-        if ($template === null) {
-            if ($this->_template === null) {
-                $this->_template = Inflector::underscore($this->_element);
-            }
-            return $this->_template;
+    public function widgetType($type = null) {
+        if ($type === null) {
+            return $this->_widgetType ?? Inflector::underscore((string)$this->_element);
         }
-        $this->_template = $template;
+        $this->_widgetType = $type;
         return $this;
     }
 
 /**
- * Get/set element's theme.
+ * Get/set widget options: values for the widget that are not HTML attributes
+ * (a button text, an icon, the current file). They never reach the markup.
  *
- * @param string $theme Element theme
- * @return $this|string
+ * @param array|null $options Widget options
+ * @return $this|array
  */
-    public function theme($theme = null) {
-        return $this->_property('_theme', $theme);
+    public function widgetOptions(?array $options = null) {
+        if ($options === null) {
+            return $this->_widgetOptions;
+        }
+        $this->_widgetOptions = $options;
+        return $this;
     }
 
 /**
- * Get/set element's layout.
+ * Get/set whether the required cue is shown without the required rule
+ * (e.g. a file needed only on a new record). A callable gets the element.
  *
- * @param string $layout Element layout
- * @return $this|string
+ * @param bool|callable|null $showRequired Show the cue
+ * @return $this|bool
+ */
+    public function showRequired($showRequired = null) {
+        if ($showRequired === null) {
+            $show = $this->_showRequired;
+            if ($show instanceof Closure || (is_callable($show) && !is_string($show))) {
+                return (bool)$show($this, $this->_groupRow);
+            }
+            return (bool)$show;
+        }
+        $this->_showRequired = $showRequired;
+        return $this;
+    }
+
+/**
+ * Get/set the field template of the theme used by default ('field',
+ * 'horizontal', any `<layout>.tpl` of the theme).
+ *
+ * @param string|null $layout Layout
+ * @return $this|string|null
  */
     public function layout($layout = null) {
         if ($layout === null) {
@@ -790,12 +811,25 @@ class Element extends NataObject implements Listener {
     }
 
 /**
- * Get column size value for 'horizontal' layout.
+ * Throw on options removed in 3.0, naming their replacement.
  *
- * @return int
+ * @param array $config Configuration of a form or element
+ * @param string $what What is configured (for the message)
+ * @return void
+ * @throws \FormException
  */
-    public function columnSize() {
-        return $this->_columnSize;
+    public static function assertNoRemovedOptions(array $config, string $what): void {
+        $removed = [
+            'theme' => "set Configure 'Form.theme', or {Form->open theme=…}",
+            'template' => "use 'widget' (the control) or 'layout' (the whole field)",
+            'columnSize' => 'the label width is the theme\'s horizontal.tpl',
+            'labelAsPlaceholder' => "use the render option label='placeholder'",
+        ];
+        foreach ($removed as $option => $replacement) {
+            if (isset($config[$option]) && $config[$option] !== null && $config[$option] !== false) {
+                throw new FormException(sprintf('The option "%s" of %s was removed in NataPHP 3.0: %s.', $option, $what, $replacement));
+            }
+        }
     }
 
 /**
@@ -946,16 +980,6 @@ class Element extends NataObject implements Listener {
     }
 
 /**
- * Get/Set label as placeholder setting state.
- *
- * @param bool $labelAsPlaceholder
- * @return $this|bool
- */
-    public function labelAsPlaceholder($labelAsPlaceholder = null) {
-        return $this->_property('_labelAsPlaceholder', $labelAsPlaceholder);
-    }
-
-/**
  * Get/Set show when.
  *
  * @param bool $showWhen
@@ -1048,21 +1072,6 @@ class Element extends NataObject implements Listener {
             unset($options);
         }
         return $this->_options;
-    }
-
-/**
- * Check and set placeholder with the label.
- *
- * Fields elements uses this method to place label
- * as placeholder.
- *
- * @return void
- */
-    protected function _setPlaceholderWithLabel() {
-        if ($this->_labelAsPlaceholder && !empty($this->_label)) {
-            $this->attrs()->set('placeholder', $this->_label . ($this->required() ? ' ' . $this->_requiredLabelCue : ''));
-            $this->label(false);
-        }
     }
 
 /**
@@ -1508,35 +1517,59 @@ class Element extends NataObject implements Listener {
     }
 
 /**
- * Get view instance.
+ * Render the whole field (label, control, description, error) with the
+ * theme's field template.
  *
- * @return \Nata\View\View
+ * Options apply to this render only (the element does not change): class,
+ * replace_class, attrs, label (text, false or 'placeholder'), description,
+ * placeholder, layout, field_class, widget, widget_options, show_required,
+ * theme. See src/Form/README.md.
+ *
+ * @param array $options Render options
+ * @return string
  */
-    protected function _getView() {
-        if ($this->_View === null) {
-            $this->_View = ViewBuilder::build()
-                ->set('element', $this)
-                ->templatePath('Form/' . $this->_theme)
-                ->layout($this->_layout);
-        }
-        return $this->_View;
+    public function render(array $options = []) {
+        return Renderer::field($this, $options);
     }
 
 /**
- * Render.
- * If translate-able, load Language helper.
+ * Render the control only (the input, select…), without label or error.
  *
- * @param \Nata\View\View $view View instance
- * @return sring
+ * @param array $options Render options (as render())
+ * @return string
  */
-    public function render() {
-        if ($this->_render === false) {
-            return;
-        }
+    public function control(array $options = []): string {
+        return Renderer::control($this, $options);
+    }
 
-        if ($this->_required) {
-            $this->attributes()->set('required', ($this->_required ? true : null));
-        }
+/**
+ * The `$field` the field template gets (without the control), for a custom
+ * renderer.
+ *
+ * @param array $options Render options (as render())
+ * @return array
+ */
+    public function fieldData(array $options = []): array {
+        return Renderer::fieldData($this, $options);
+    }
+
+/**
+ * Whether the element is rendered at all ('render' => false: never).
+ *
+ * @return bool
+ */
+    public function renderable(): bool {
+        return $this->_render !== false;
+    }
+
+/**
+ * Prepare the element for a render: the show/hide conditions and the
+ * `<name>.beforeRender` event (where elements set their attributes).
+ *
+ * @return void
+ */
+    public function prepareRender(): void {
+        $this->attributes()->removeData('show-when')->removeData('hide-when');
 
         $showWhen = $this->_toggleVisibilityWhen($this->_showWhen);
         if (!empty($showWhen)) {
@@ -1550,13 +1583,16 @@ class Element extends NataObject implements Listener {
 
         $event = new Event($this->name() . '.beforeRender', $this);
         $this->eventManager()->dispatch($event);
+    }
 
-        $view = $this->_getView();
-        $render = $this->_getView()->render('element/' . $this->template());
-
+/**
+ * After a render: the `<name>.afterRender` event.
+ *
+ * @return void
+ */
+    public function finishRender(): void {
         $event = new Event($this->name() . '.afterRender', $this);
         $this->eventManager()->dispatch($event);
-        return $render;
     }
 
 /**

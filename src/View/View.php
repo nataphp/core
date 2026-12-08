@@ -131,6 +131,13 @@ class View extends NataObject implements Listener {
     protected $_paths = array();
 
 /**
+ * Helpers and variables already given to Smarty for fetchFile().
+ *
+ * @var bool
+ */
+    protected $_fileRenderReady = false;
+
+/**
  * Cache configuration.
  *
  * @var array
@@ -780,6 +787,40 @@ class View extends NataObject implements Listener {
     }
 
 /**
+ * Render a template file given by its absolute path, with its own variables
+ * (the view's variables and helpers are also there). Used to render many small
+ * templates (the fields of a form) with one Smarty instance.
+ *
+ * @param string $file Absolute path of the template
+ * @param array $vars Variables of this render
+ * @return string
+ */
+    public function fetchFile(string $file, array $vars = []): string {
+        $smarty = $this->_loadSmarty();
+
+        if (!$this->_fileRenderReady) {
+            $this->loadHelpers();
+            foreach ($this->helpers()->loaded() as $objectName) {
+                $smarty->registerObject($objectName, $this->{$objectName});
+            }
+            $this->_setNataVars();
+            $smarty->assign($this->vars);
+            $this->_fileRenderReady = true;
+        }
+
+        try {
+            $template = $smarty->createTemplate('file:' . $file, null, null, $smarty);
+            $template->assign($vars);
+            return $template->fetch();
+        } catch (SmartyException $e) {
+            if ($e instanceof SmartyCompilerException) {
+                throw new \TemplateCompilerException($e->getMessage(), 500, $e);
+            }
+            throw new \MissingTemplateException(['message' => sprintf('Template file "%s" could not be rendered: %s', $file, $e->getMessage())], 500, $e);
+        }
+    }
+
+/**
  * Template inheritance.
  *
  * @param string $template Template name.
@@ -1160,10 +1201,10 @@ class View extends NataObject implements Listener {
 
         $this->vars['nata'] = new Entity([
             'configure' => $configure,
-            'config' => $configure['Config'],
+            'config' => $configure['Config'] ?? [],
             'lang' => I18n::catalog(),
             'request' => $this->request,
-            'app' => (array)$configure['App'] + (array)$configure['Config']
+            'app' => (array)($configure['App'] ?? []) + (array)($configure['Config'] ?? [])
         ]);
 
     }

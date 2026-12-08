@@ -37,9 +37,6 @@ class Month extends Input {
  */
     public function initialize($config) {
         parent::initialize($config);
-        if (!$this->_prepend) {
-             $this->prepend('<i class="fa fa-calendar"></i>');
-        }
     }
 
 /**
@@ -63,7 +60,6 @@ class Month extends Input {
  */
     public function beforeRender($event) {
         parent::beforeRender($event);
-        $this->_getView()->extend(array('input'));
     }
 
 }

@@ -38,7 +38,7 @@ class Hidden extends Input {
 
         $attributes = $this->attributes();
         $attributes
-            ->addClass('form-control')
+            
             ->set('value', $this->value());
 
         if (!$attributes->get('name')) {

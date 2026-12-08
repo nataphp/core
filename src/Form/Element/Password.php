@@ -241,7 +241,6 @@ class Password extends Input {
             $this->attrs()->addClass('input-show-password');
         }
 
-        $this->_getView()->extend(['input']);
     }
 
 /**

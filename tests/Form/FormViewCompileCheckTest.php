@@ -3,14 +3,14 @@
  * NATAPHP-21 – the views of the form elements were built with
  * compileCheck(false): in development an edited element template kept
  * rendering its old compiled version until the Smarty cache was cleared.
+ * Since 3.0 one view renders every theme template (Renderer::view()).
  */
 
 namespace Nata\Test\Form;
 
 use Nata\Core\Configure;
-use Nata\Form\Form;
+use Nata\Form\Renderer;
 use PHPUnit\Framework\TestCase;
-use ReflectionMethod;
 
 class FormViewCompileCheckTest extends TestCase {
 
@@ -22,15 +22,13 @@ class FormViewCompileCheckTest extends TestCase {
 
     protected function tearDown(): void {
         Configure::write('development', $this->_development);
+        Renderer::reset();
     }
 
     private function _compileCheck(): bool {
-        $form = new Form(['form' => 'test', 'submittedData' => []]);
-        $form->elements()->loadAll([['type' => 'text', 'name' => 'title', 'label' => 'Title']]);
-        $method = new ReflectionMethod($form->elements()->get('title'), '_getView');
-        $method->setAccessible(true);
+        Renderer::reset();
 
-        return (bool)$method->invoke($form->elements()->get('title'))->compileCheck();
+        return (bool)Renderer::view()->compileCheck();
     }
 
     public function testOnInDevelopment(): void {

@@ -22,6 +22,7 @@ use Nata\Http\Request;
 use Nata\Routing\Router;
 use JsonSerializable;
 use Nata\I18n\Time;
+use FormException;
 
 /**
  * Extends funcionality for form objects.
@@ -104,35 +105,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @var string
  */
     protected $_id;
-
-/**
- * Form theme.
- *
- * @var string
- */
-    protected $_theme = 'nata';
-
-/**
- * Form layout.
- *
- * @var string
- */
-    protected $_layout = 'default';
-
-/**
- * Labels column size.
- * Used when layout is set to 'horizontal'
- *
- * @var int
- */
-    protected $_columnSize;
-
-/**
- * Label as placeholder setting.
- *
- * @var bool
- */
-    protected $_labelAsPlaceholder = false;
 
 /**
  * Clear form if is valid.
@@ -264,6 +236,8 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @return void
  */
     public function __construct(array $config = []) {
+        Element::assertNoRemovedOptions($config, 'form "' . ($config['form'] ?? static::class) . '"');
+
         $config += [
             'className' => null,
             'form' => null,
@@ -276,10 +250,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
             'ajax' => null,
             'allowFiles' => null,
             'duplicate' => null,
-            'layout' => null,
-            'theme' => null,
-            'columnSize' => null,
-            'labelAsPlaceholder' => null,
             'confirmPageLeave' => null,
             'refererUrl' => null,
             'flattenData' => false,
@@ -307,18 +277,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
 
         if ($config['id']) {
             $this->id($config['id']);
-        }
-        if ($config['layout']) {
-            $this->layout($config['layout']);
-        }
-        if ($config['theme']) {
-            $this->theme($config['theme']);
-        }
-        if ($config['columnSize']) {
-            $this->columnSize($config['columnSize']);
-        }
-        if ($config['labelAsPlaceholder']) {
-            $this->labelAsPlaceholder($config['labelAsPlaceholder']);
         }
         if ($config['clear']) {
             $this->clear($config['clear']);
@@ -443,21 +401,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Get/set horizontal layout column size.
- * This setting is used in horizontal layout.
- *
- * @param int $columnSize Column size
- * @return int|$this
- */
-    public function columnSize($columnSize = null) {
-        if ($columnSize === null) {
-            return $this->_columnSize;
-        }
-        $this->_columnSize = $columnSize;
-        return $this;
-    }
-
-/**
  * Clear form after validation.
  *
  * @param bool $clear Clear form
@@ -510,21 +453,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
             return $this->_translate;
         }
         $this->_translate = $translate;
-        return $this;
-    }
-
-/**
- * Get/set label as placeholder.
- * Form setting.
- *
- * @param bool $labelAsPlaceholder Allowed field(s)
- * @return bool|$this
- */
-    public function labelAsPlaceholder($labelAsPlaceholder = null) {
-        if ($labelAsPlaceholder === null) {
-            return $this->_labelAsPlaceholder;
-        }
-        $this->_labelAsPlaceholder = $labelAsPlaceholder;
         return $this;
     }
 
@@ -668,34 +596,41 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Get/Set layout.
- * Valid values are 'default', 'horizontal' and 'inline'.
+ * Removed in 3.0: the theme is the app's (Configure 'Form.theme') or the
+ * template's ({Form->open theme=…}).
  *
- * @param string $layout Layout
- * @return string|\Nata\Form\Form
+ * @throws \FormException
  */
-    public function layout($layout = null) {
-        if ($layout === null) {
-            return $this->_layout;
-        }
-        $this->_layout = $layout;
-        return $this;
+    public function theme($theme = null) {
+        throw new FormException("Form::theme() was removed in NataPHP 3.0: set Configure 'Form.theme', or {Form->open theme=…}.");
     }
 
 /**
- * Get/Set form theme.
+ * Removed in 3.0: the layout is the template's ({Form->open layout=…}).
  *
- * @param string $form Form name
- * @return string|$this Form name
+ * @throws \FormException
  */
-    public function theme($theme = null) {
-        if ($theme === null) {
-            return $this->_theme;
-        }
-        $this->_theme = $theme;
-        return $this;
+    public function layout($layout = null) {
+        throw new FormException('Form::layout() was removed in NataPHP 3.0: use {Form->open layout=…} or the render option layout.');
     }
 
+/**
+ * Removed in 3.0: the label width is the theme's horizontal.tpl.
+ *
+ * @throws \FormException
+ */
+    public function columnSize($columnSize = null) {
+        throw new FormException("Form::columnSize() was removed in NataPHP 3.0: the label width is the theme's horizontal.tpl.");
+    }
+
+/**
+ * Removed in 3.0: the render option label='placeholder'.
+ *
+ * @throws \FormException
+ */
+    public function labelAsPlaceholder($labelAsPlaceholder = null) {
+        throw new FormException("Form::labelAsPlaceholder() was removed in NataPHP 3.0: use the render option label='placeholder'.");
+    }
 /**
  * Get/Set confirm page leave setting.
  *
@@ -933,8 +868,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
                 'name' => $this->form(),
                 'class' => [
                     'nata',
-                    'form-' . $this->form(),
-                    'form-' . $this->layout()
+                    'form-' . $this->form()
                 ],
                 'role' => 'form',
                 'novalidate' => true,
@@ -968,25 +902,34 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Render form.
+ * Render the form's fields, groups, fieldsets and buttons (not the <form>
+ * tag: that is the helper's {Form->open}/{Form->close}).
  *
+ * @param array $options 'theme' and 'layout' of this render (default: the
+ *     ones being rendered, or Configure 'Form.theme')
  * @return string
  */
-    public function render() {
+    public function render(array $options = []) {
         $this->attributes()->addData('detect-changes', $this->config('detectChanges'));
 
-        $this->dispatchEvent('Form.beforeRender');
+        Renderer::push($options['theme'] ?? null, $options['layout'] ?? null);
+        try {
+            $this->dispatchEvent('Form.beforeRender');
 
-        $html = '';
-        if ($this->fieldsets()->has()) {
-            $html .= $this->fieldsets()->render();
-        } else {
-            $html .= $this->elements()->render();
-            $html .= $this->groups()->render();
+            $html = '';
+            if ($this->fieldsets()->has()) {
+                $html .= $this->fieldsets()->render();
+            } else {
+                $html .= $this->elements()->render();
+                $html .= $this->groups()->render();
+            }
+            $html .= $this->buttons()->render();
+
+            $this->dispatchEvent('Form.afterRender');
+        } finally {
+            Renderer::pop();
         }
-        $html .= $this->buttons()->render();
 
-        $this->dispatchEvent('Form.afterRender');
         return $html;
     }
 

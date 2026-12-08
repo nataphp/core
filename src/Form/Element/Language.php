@@ -62,7 +62,7 @@ class Language extends Select {
  */
     public function beforeRender($event) {
         parent::beforeRender($event);
-        $this->template('select');
+        $this->widgetType('select');
     }
 
 }

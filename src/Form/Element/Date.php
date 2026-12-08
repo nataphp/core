@@ -47,7 +47,6 @@ class Date extends BaseTime {
 
         parent::beforeRender($event);
 
-        $this->_getView()->extend(['input']);
 
         $this->attributes()
             ->set(array(
@@ -61,10 +60,6 @@ class Date extends BaseTime {
                 )
             ))
             ->addClass('form-datetimepicker');
-
-        if ($this->_prepend === null) {
-             $this->prepend('<i class="fa fa-calendar"></i>');
-        }
 
     }
 

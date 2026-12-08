@@ -96,7 +96,7 @@ class Phone extends Input {
             $this->_prefix->attrs()->name($this->_prefix->id());
         }
 
-        $this->_prefix->attrs()->addClass('form-control form-control-phone-prefixes');
+        $this->_prefix->attrs()->addClass('form-control-phone-prefixes');
 
         return $this;
     }

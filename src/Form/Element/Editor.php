@@ -218,7 +218,6 @@ class Editor extends Textarea {
  */
     public function beforeRender($event) {
         parent::beforeRender($event);
-        $this->template('textarea');
         $this->attributes()
             ->addClass('form-text-editor');
 

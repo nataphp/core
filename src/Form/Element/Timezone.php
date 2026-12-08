@@ -37,7 +37,7 @@ class Timezone extends Select {
         }
 
 		parent::initialize($config);
-        $this->template('select');
+        $this->widgetType('select');
     }
 
 /**

@@ -175,19 +175,12 @@ class Input extends Element {
             ->set('value', $this->getValueOutput())
             ->name($name);
 
-        // Add default class if none set
-        $class = $attrs->get('class');
-        if (empty($class)) {
-            $attrs->addClass('form-control');
-        }
-
         $placeholder = $this->placeholder();
         if (!$this->attributes()->has('placeholder') && $placeholder) {
            $this->attributes()->set('placeholder', $placeholder);
         }
 
         $this->_setLengthDescription();
-        $this->_setPlaceholderWithLabel();
     }
 
 /**

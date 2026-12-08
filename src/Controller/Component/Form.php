@@ -28,13 +28,6 @@ use Nata\Http\Middleware\CsrfProtection;
 class Form extends Component {
 
 /**
- * CSRF field set.
- *
- * @var boolean
- */
-    protected $_csrfSet = false;
-
-/**
  * Submitted form registration alias.
  *
  * @var string
@@ -66,7 +59,8 @@ class Form extends Component {
         ];
 
         $instance = FormRegistry::get($form, $options);
-        if (!$instance->ajax() && $options['csrfToken']) {
+        // Every POST form, AJAX or not: without JavaScript it is a native POST
+        if ($options['csrfToken'] && strtoupper((string)$instance->method()) === 'POST') {
             $this->_setCsrfField($instance);
         }
 
@@ -110,13 +104,14 @@ class Form extends Component {
 
         $csrfToken = $request->_csrfToken;
 
-        if (!empty($csrfToken) && !$this->_csrfSet) {
+        // Once per form; read-only, so its value never comes from the request
+        if (!empty($csrfToken) && !$form->elements()->has('_csrfToken')) {
             $form->elements()->load([
                 'type' => 'hidden',
                 'name' => '_csrfToken',
-                'value' => $csrfToken
+                'value' => $csrfToken,
+                'readOnly' => true
             ])->attributes()->set('name', '_csrfToken');
-            $this->_csrfSet = true;
         }
     }
 
@@ -127,7 +122,9 @@ class Form extends Component {
  * @return void
  */
     public function beforeRender($event) {
-        if ($this->_submitted) {
+        // JSON only to an AJAX request; a native submit gets the page, with the errors
+        $request = $this->_controller->request;
+        if ($this->_submitted && ($request->is('ajax') || $request->accepts('application/json'))) {
             $form = FormRegistry::get($this->_submitted);
 
             $this->_controller->response->type('json');

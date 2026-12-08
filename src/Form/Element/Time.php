@@ -50,7 +50,6 @@ class Time extends BaseTime {
  * @param \Nata\Event\Event $event Event instance
  */
     public function beforeRender($event) {
-        $this->_getView()->extend(array('input'));
 		/*
 		 * An empty value stays empty. strtotime('') is false and date() reads
 		 * that as the epoch, so coercing it produced 00:00 -- which means an
@@ -78,10 +77,6 @@ class Time extends BaseTime {
                 )
             ))
             ->addClass('form-datetimepicker');
-
-        if ($this->_prepend === null) {
-            $this->prepend('<i class="fa fa-clock-o"></i>');
-        }
 
     }
 

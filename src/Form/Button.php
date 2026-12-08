@@ -255,33 +255,35 @@ class Button extends NataObject {
  * @param string $id Button id
  * @return $this|string
  */
-    public function render() {
-        $attr = $this->attributes()
-            ->set(array(
-                'id' => $this->_id
-            ));
+    public function render(array $options = []) {
+        $attrs = $this->attributes()->set(['id' => $this->_id])->get();
+        $theme = Renderer::theme();
 
-        $class = $attr->get('class');
-
-        if (empty($class)) {
-            $attr->addClass('btn');
-            if ($this->_block) {
-                $attr->addClass('btn-block');
-            }
-            if (!$this->_link) {
-                $attr->addClass('btn-primary');
-            }
+        // Without classes of its own, the theme's: button, button.submit or button.link
+        $class = Widget\Widget::classes($attrs['class'] ?? []);
+        if ($class === '') {
+            $key = $this->isLink() ? 'button.link' : ($this->_type === 'submit' ? 'button.submit' : 'button');
+            $class = Widget\Widget::classes($theme->class($key), $this->_block ? $theme->class('button.block') : '');
+        }
+        if (isset($options['class'])) {
+            $class = !empty($options['replace_class']) || !empty($options['replaceClass'])
+                ? Widget\Widget::classes($options['class'])
+                : Widget\Widget::classes($class, $options['class']);
+        }
+        $attrs['class'] = $class;
+        foreach ((array)($options['attrs'] ?? []) as $name => $value) {
+            $attrs[$name] = $value;
         }
 
         if ($this->isLink()) {
-            $attr->set('href', $this->_url);
+            $attrs['href'] = $this->_url;
             $element = '<a>';
         } else {
-            $attr->set('type', $this->_type);
+            $attrs['type'] = $this->_type;
             $element = '<button>';
         }
 
-        return Html::elem($element, $this->_text, $attr->get());
+        return Html::elem($element, $this->_text, $attrs);
     }
 
 /**

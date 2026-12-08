@@ -15,7 +15,6 @@
 
 namespace Nata\Form;
 
-use Nata\View\ViewBuilder;
 use Closure;
 
 /**
@@ -80,13 +79,6 @@ class Group {
     private $_translate;
 
 /**
- * Label as placeholder setting.
- *
- * @var bool
- */
-    private $_labelAsPlaceholder;
-
-/**
  * Layout.
  *
  * @var string
@@ -99,20 +91,6 @@ class Group {
  * @var bool
  */
     private $_required;
-
-/**
- * Horizontal layout column size.
- *
- * @var int
- */
-    private $_columnSize;
-
-/**
- * Theme.
- *
- * @var string
- */
-    private $_theme;
 
 /**
  * Template.
@@ -224,23 +202,14 @@ class Group {
         if ($config['elements']) {
             $this->elements($config['elements']);
         }
-        if ($config['theme']) {
-            $this->theme($config['theme']);
-        }
         if ($config['template']) {
             $this->_template = $config['template'];
         }
         if ($config['layout']) {
             $this->_layout = $config['layout'];
         }
-        if ($config['labelAsPlaceholder']) {
-            $this->_labelAsPlaceholder = $config['labelAsPlaceholder'];
-        }
         if ($config['translate']) {
             $this->_translate = $config['translate'];
-        }
-        if ($config['columnSize']) {
-            $this->_columnSize = $config['columnSize'];
         }
         if ($config['eventManager']) {
             $this->_eventManager = $config['eventManager'];
@@ -271,20 +240,6 @@ class Group {
  */
     public function id($id = null) {
         return $this->_id;
-    }
-
-/**
- * Get/Set group theme.
- *
- * @param mixed Multiple arguments
- * @return mixed group id
- */
-    public function theme($theme = null) {
-        if ($theme === null) {
-            return $this->_theme;
-        }
-        $this->_theme = $theme;
-        return $this;
     }
 
 /**
@@ -533,11 +488,8 @@ class Group {
             'index' => $index,
             'group' => $this->_group,
             'submitted' => $this->_submitted,
-            'labelAsPlaceholder' => $this->_labelAsPlaceholder,
             'translate' => $this->_translate,
-            'theme' => $this->_theme,
             'layout' => $this->_layout,
-            'columnSize' => $this->_columnSize,
             'eventManager' => $this->_eventManager,
             'data' => $this->_dataManager->nested($index),
             'required' => $this->_required,
@@ -661,9 +613,7 @@ class Group {
  * @return sring
  */
     public function render() {
-        $view = ViewBuilder::build(); // compile check as the other views: on in development
-        $view->set('group', $this);
-        return $view->render('/Form/' . $this->_theme . '/' . $this->template());
+        return Renderer::fetch(Fieldset::themeTemplate($this->template() ?: 'group'), ['group' => $this]);
     }
 
 /**

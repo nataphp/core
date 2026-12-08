@@ -1,0 +1,371 @@
+# Forms (3.0)
+
+Status: **spec for 3.0, being implemented** on `feature/form-3.0`. Anything
+here that changes during the implementation is noted in this file and in the
+CHANGELOG.
+
+A form has three parts, each with one job:
+
+| Part | Job | Where |
+|---|---|---|
+| **Form / Element** | name, value, validation, options, semantic attributes (`required`, `maxlength`, `inputmode`, `autocomplete`, `rows`…) | `App\Form\*` classes |
+| **Widget** | the control alone (`<input>`, `<select>`, a list of checkboxes…), written in PHP with `Nata\Utility\Html` | `Nata\Form\Widget\*` |
+| **Theme** | the classes of each control and the markup around it (label, description, error, rows, groups, fieldsets) | `Form.themes.<name>` config + `templates/Form/<name>/*.tpl` |
+
+A form class says *what* is asked and how it is validated. It does not say
+how it looks: no theme, layout, column size or design classes.
+
+## 1. What changes from 2.x
+
+Removed (an exception names the replacement when they are used):
+
+| 2.x | 3.0 |
+|---|---|
+| `Form::theme()`, `'theme'` in a form's config | `Configure::write('Form.theme', 'daisyui')` for the app, `{Form->open theme=…}` for one form |
+| `Form::layout()`, `Form::columnSize()`, `'columnSize'` on an element | `{Form->open layout='horizontal'}`, `{Form->field … layout=…}`; label width is the theme's `horizontal.tpl` |
+| `'template' => 'x'` on an element | `'widget' => 'x'` (the control) or `'layout' => 'x'` (the whole field), see 4 and 5 |
+| `'labelAsPlaceholder' => true` | render option `label='placeholder'` (or the element option `'label' => …` plus `'placeholder' => …`) |
+| `templates/Form/<theme>/element/*.tpl` and `default.tpl` | `field.tpl` (one template for every field) and, only for custom controls, `widget/<name>.tpl` |
+| the `bootstrap`, `bootstrap4` and `bootstrap5` themes | removed; the core ships `nata` and `daisyui` |
+| `form-control`, `btn btn-primary`… added by PHP when an element has no class | the theme's class map |
+| `{Form->render field=… add_class=…}`, `fields=`, `types=`, `first=`, `buttons=` | `{Form->field}`, `{Form->control}`, `{Form->fields}`, `{Form->buttons}`; `render field=`/`add_class=` still work in 3.0 and trigger `E_USER_DEPRECATED` |
+| `Attributes::consumeClass()` | gone: rendering never changes the element |
+
+Unchanged: form classes, `FormRegistry`, validation, `isValid()`, `toArray()`,
+options, groups and fieldsets as data, the JSON sent to `nata.form.js`.
+
+## 2. Themes
+
+A theme is a class map plus a few templates:
+
+```php
+// config/bootstrap.inc.php
+Configure::write('Form.theme', 'junta');                // the app's default theme
+
+Configure::write('Form.themes.junta', [
+    'extends' => 'nata',          // templates and classes not given here come from 'nata'
+    'classes' => [
+        'field'       => 'field-group',
+        'label'       => 'field-label',
+        'required'    => 'field-required',
+        'description' => 'field-description',
+        'error'       => 'field-error',
+        'input'       => 'field',
+        'textarea'    => 'field field-textarea',
+        'select'      => 'field field-select',
+        'checkbox'    => '',
+        'radio'       => '',
+        'choice'      => 'field-checkbox',
+        'invalid'     => '',
+        'button'        => 'button',
+        'button.submit' => 'button button-primary',
+    ],
+]);
+```
+
+The core themes `nata` and `daisyui` are defined the same way; an app can
+change only some keys: `Configure::write('Form.themes.daisyui.classes.input', 'input input-sm w-full')`.
+
+### Class keys
+
+| Key | On |
+|---|---|
+| `field` | the field wrapper (`field.tpl`) |
+| `label`, `required`, `description`, `error`, `tooltip` | the parts of the field |
+| `input` | text-like `<input>`s (text, email, password, number, date, time, url, search, tel, decimal…) |
+| `input.<type>` | one type only (`input.color`, `input.range`, `input.file`); falls back to `input` |
+| `textarea`, `select` | |
+| `checkbox`, `radio`, `toggle` | the `<input>` of each option |
+| `choice` | the `<label>` around each option; `choice.inline` added when the element is inline |
+| `choice.label`, `choice.description` | the option's text and help line |
+| `group` | the wrapper when there are addons (prepend/append); `addon`, `addon.button` the addons; `grouped` added to the control |
+| `invalid` | added to the control when it has an error |
+| `button`, `button.submit`, `button.link` | buttons |
+| `fieldset`, `legend` | fieldsets |
+
+Behaviour hooks are written by the core whatever the theme says, so the
+JavaScript works in every theme: `form-group` and the field id on the wrapper,
+`nata-field--invalid`, the error container `#<id>-error.nata-field-error`
+with `[data-nata-form-error-message]`, `form-lang-container`,
+`form-text-editor`, `form-file-uploader`, `flexdatalist`, `form-datetimepicker`…
+
+### Templates of a theme
+
+`templates/Form/<theme>/` (the app's folder first, then the core's, then the
+theme it `extends`):
+
+| Template | What |
+|---|---|
+| `field.tpl` | one field: label, control, description, error. The default layout. |
+| `horizontal.tpl` | the same, label beside the control |
+| `<layout>.tpl` | any other layout an app defines (`'layout' => 'checkbox_described'`) |
+| `row.tpl`, `group.tpl`, `fieldset.tpl` | rows of a group, repeatable groups, fieldsets (as in 2.x) |
+| `widget/<name>.tpl` | optional: a control written in Smarty instead of PHP (see 5) |
+
+### `field.tpl` contract
+
+The template gets `$field` (an array; every string is already escaped, print
+it as is) and `$element` (escape hatch):
+
+| Key | Value |
+|---|---|
+| `$field.id` | the control's id |
+| `$field.class` | wrapper classes, hooks included: `form-group <id> [nata-field--invalid] <theme field> <option field_class>` |
+| `$field.label` | label HTML, or `''` when there is none |
+| `$field.labelTag`, `$field.labelAttrs` | `label` + `for="<id>"` for a labelable control; `span` + `id="<id>-label"` otherwise: a list of checkboxes/radios (then a `role="group"`) and any widget that is not a form control (`upload`, `rating`, `editor`, or a theme widget that says so, see 5). The core puts `aria-labelledby="<id>-label"` on such a control. |
+| `$field.labelClass` | theme `label` |
+| `$field.required` | bool: show the required cue. True when the element is required, or when `showRequired` (element) / `show_required` (render) says so without validating it, e.g. a file needed only on a new record. `$field.requiredCue` the cue (`*`), `$field.requiredClass` theme `required` |
+| `$field.tooltip` | text or `''` |
+| `$field.control` | the control's HTML (already has `aria-describedby`, `aria-invalid`, `required`) |
+| `$field.description`, `$field.descriptionId`, `$field.descriptionClass` | |
+| `$field.error`, `$field.errorId`, `$field.errorClass` | `errorClass` already has `nata-field-error[ nata-field-error--visible]` |
+| `$field.invalid` | bool |
+| `$field.widget` | the widget's name (`input`, `select`…), for small variations |
+
+```smarty
+{* templates/Form/junta/field.tpl *}
+<div class="{$field.class}">
+    {if $field.label}
+        <{$field.labelTag} {$field.labelAttrs} class="{$field.labelClass}">{$field.label}{if $field.required}<span class="{$field.requiredClass}" aria-hidden="true"> {$field.requiredCue}</span>{/if}</{$field.labelTag}>
+    {/if}
+    {if $field.description}<p id="{$field.descriptionId}" class="{$field.descriptionClass}">{$field.description}</p>{/if}
+    {$field.control}
+    <p id="{$field.errorId}" class="{$field.errorClass}"><span data-nata-form-error-message>{$field.error}</span></p>
+</div>
+```
+
+The error container must always be there (empty when valid): `nata.form.js`
+fills it after an AJAX submission.
+
+## 3. Rendering in a template (View helper)
+
+```smarty
+{Form->open form='Users'}                               {* theme and layout from Form.theme *}
+{Form->open form='Users' theme='daisyui' layout='horizontal' class='space-y-4' attrs=['data-x' => 1]}
+
+{Form->field name='email'}                              {* the whole field *}
+{Form->field name='name' class='input-lg'}              {* classes added to the theme's *}
+{Form->field name='bio' attrs=['rows' => 6] label='Sobre si'}
+{Form->field name='q' label='placeholder'}              {* label as placeholder *}
+{Form->field name='terms' layout='checkbox_described'}
+{Form->field name='status' replace_class=true class='select select-ghost'}
+
+{Form->control name='status'}                           {* the control only *}
+{Form->label name='status'}  {Form->error name='status'} {* for hand-made layouts *}
+
+{Form->fields}                                          {* every field not yet rendered in this form *}
+{Form->fields names='name,email'}
+{Form->group name='staff_entries'}
+{Form->fieldset name='basic'}
+{Form->buttons}  {Form->button name='submit' class='w-full'}
+{Form->element name='email' assign=el}                  {* the Element, escape hatch *}
+{Form->close}                                           {* hidden fields not yet rendered, CSRF token, </form> *}
+
+{Form->render form='Users'}                             {* the whole form, open to close *}
+```
+
+`name` finds an element of the form, of any of its fieldsets, or of a group
+row (`group.0.field`).
+
+### Render options
+
+`field`, `control` and `fields` take them; they apply to that render only and
+never change the element (rendering twice gives the same HTML):
+
+| Option | |
+|---|---|
+| `class` | added to the theme's class of the control |
+| `replace_class` | `true`: `class` replaces the theme's class instead |
+| `attrs` | extra attributes of the control (`class` inside is added as `class`) |
+| `label` | text, `false` (none) or `'placeholder'` |
+| `description` | text or `false` |
+| `placeholder` | |
+| `layout` | `default` (`field.tpl`), `horizontal`, any `<layout>.tpl` of the theme, or `false` (the control only, as in 2.x) |
+| `field_class` | added to the wrapper |
+| `widget` | another widget for the control (`toggle` for a checkbox…) |
+| `widget_options` | values for the widget that are not HTML attributes (merged over the element's `widgetOptions`) |
+| `show_required` | show the required cue without validating it (bool) |
+| `theme` | another theme for this field |
+
+Precedence, lowest first: theme classes, element `attrs` (form class), render
+options.
+
+`group` and `fieldset` take them too and pass them to every field inside
+(`{Form->group name='items' class='input-sm'}`); a field's own options win.
+`buttons`/`button` take `class`, `replace_class` and `attrs`.
+
+### 2.x calls
+
+`{Form->render field=…}` (and `fields=`, `group=`, `fieldset=`, `button=`,
+`types=`) and `add_class=` still work, as `field`/`fields`/`group`/`fieldset`/
+`buttons` and `class`, and raise `E_USER_DEPRECATED` once per template.
+`{Form->render form=…}` alone, the whole form, is not deprecated.
+`{Form->get}`, `{Form->has}` and `{Form->refererUrl}` are unchanged.
+
+### Per opening
+
+What the helper remembers belongs to each `{Form->open}` … `{Form->close}`,
+not to the form's name: the fields already rendered and the hidden fields are
+counted per opening. Two forms of the same page with a field of the same name
+both get it (NATAPHP-26), and the same form opened twice gets its hidden
+fields twice.
+
+Every form with method POST, AJAX or not, gets its `_csrfToken` (a form sent
+without JavaScript is a native POST and needs it too); `FormComponent::get($form, ['csrfToken' => false])`
+leaves it out. The token is a read-only hidden field: its value never comes
+from the request.
+
+### Attributes
+
+- `attrs` (element or render) wins over what the core generates; `false` or
+  `null` for an attribute that is not `data-*` **removes** it
+  (`attrs=['maxlength' => false]`). A `data-*` attribute keeps `false` as the
+  string `"false"`, which the scripts read.
+- `<form>` always has `novalidate`: the constraint attributes are there for
+  CSS and keyboards, the browser does not block a native POST; the messages
+  are the server's.
+- In a list of checkboxes `required` is never put on each `<input>` (the
+  browser would ask for all of them).
+- `pattern` comes out only when the PHP rule is a regular expression anchored
+  with `^…$`, with no flags but `u`, and without PHP-only syntax (`(?P<`,
+  atomic/possessive groups, inline modifiers, `\A`, `\z`, `\Z`); otherwise
+  only the server checks it.
+- A theme can leave out a generated constraint for all its forms:
+  `'constraints' => ['maxlength' => false]` (e.g. text with a character
+  counter, where a cut paste would go unnoticed).
+- Order of the attributes, fixed: `id`, `name`, `type`, `value`, `class`,
+  the element's and render's other attributes, constraints (`required`,
+  `minlength`, `maxlength`, `min`, `max`, `step`, `pattern`), `aria-*`,
+  `data-*`.
+
+### Live validation of a field
+
+`'liveValidate' => true` on an element (or on the form, for all its text-like
+fields) checks the field with the server when it changes (on `change`/`blur`,
+not on each key; not "required" on a field not touched yet). The script sends
+the whole form (other fields count: conditional `required`, ranges, group
+rows) with `_validate_field=<name>`. The action runs as usual, so the form
+is built with the same data, options and permissions as on a submit (not a
+middleware: it would see a form without the controller's context, before the
+authentication). `$form->isValid()` then validates only that element, never
+calls its callback and returns false; the Form component answers that
+element's JSON, shown as after a submit. CSRF is checked as on a submit. An
+action with side effects before `isValid()` has them here too. The simple rules are
+already in the constraint attributes; this is for what only the server knows
+(an email already registered, a fiscal ID, a rule with the database).
+
+### Responses
+
+The Form component answers JSON only to an AJAX request (`X-Requested-With:
+XMLHttpRequest` or `Accept: application/json`); a form submitted natively
+gets the page as HTML, with the errors in it.
+
+## 4. Elements
+
+The element keeps the semantics:
+
+```php
+$this->add('email', [
+    'element' => 'email',
+    'label' => __('Email'),
+    'required' => true,
+    'attrs' => ['autocomplete' => 'email'],          // semantic attributes
+    'description' => __('We never share it.'),
+]);
+
+$this->add('featured', [
+    'element' => 'checkbox',
+    'options' => [1 => __('Featured on the home page')],
+    'widget' => 'toggle',                             // a different control by default
+    'layout' => 'checkbox_described',                 // a different field template by default
+]);
+```
+
+`widget` and `layout` on an element are defaults; the helper's options win.
+
+`'widgetOptions' => [...]` carries values for the widget that are not HTML
+attributes (a button text, an icon, the current file); they reach the widget
+as `$options` and never the markup. `'showRequired' => true` (or a callable
+`fn ($element) => bool`) shows the required cue without the `required` rule.
+
+The element's rules become the browser's constraint attributes, so the
+browser and CSS (`:user-invalid`) know them too; the server still validates
+everything: `required`, `minlength`/`maxlength` (from `minLength`,
+`maxLength`, `length`, `between` on text), `min`/`max`/`step` (number, range,
+date, time), `pattern` (from `match` when it is a regular expression the
+browser understands), `type`/`inputmode` from the element. An attribute set
+in `attrs` wins.
+`'attrs' => ['class' => …]` still works and is added after the theme's class,
+but design classes belong to the theme or the template.
+
+PHP API:
+
+```php
+$element->render(array $options = []): string   // the whole field
+$element->control(array $options = []): string  // the control only
+$element->fieldData(array $options = []): array  // $field, for a custom renderer
+```
+
+## 5. Widgets
+
+The widget comes from the element: `'widget'` when given, else the one named
+like the element type when it exists (`select`, `textarea`…), else the one of
+its family (every type built on text or number is `input`, on select
+`select`…). Identifiers that are not numbers are not `type="number"`:
+`fiscalId` is `type="text" inputmode="numeric"` (no spinner, leading zeros
+kept), `postal` is `type="text"` (a postal code can have a hyphen, which a
+numeric keyboard lacks) and `phone` is `type="tel"`.
+
+Core widgets (`Nata\Form\Widget\*`):
+
+`input` (every text-like type), `textarea`, `select` (optgroups, multiple),
+`checkboxes`, `radios`, `toggle`, `hidden`, `static`, `phone` (prefix select +
+input), `password` (show-password button), `upload`, `editor`,
+`autocomplete`, `location`, `rating`, `button`.
+
+Translatable elements (`translate`) render one control per language in a
+`form-lang-container`, each with every attribute of the element (`required`,
+`aria-*`, `data-show-when`…).
+
+A custom control, two ways:
+
+- **Smarty**: `templates/Form/<theme>/widget/<name>.tpl`, used by
+  `'widget' => '<name>'`. It gets `$element`, `$field`, `$options` (the
+  element's `widgetOptions` merged with the render's `widget_options`) and
+  `$attrs` (the control's attributes, theme classes and aria included, as an
+  HTML string). A theme widget whose control is not a form control (a `<div>`)
+  says so in the theme config, `'labelable' => ['upload' => false]`, and gets
+  a `span` label with `aria-labelledby` on `$attrs`:
+
+  ```smarty
+  {* widget/textarea_counter.tpl *}
+  <textarea {$attrs} data-char-counter="{$field.id}-count">{$element->getValueOutput()}</textarea>
+  <p id="{$field.id}-count" class="field-description text-right">…</p>
+  ```
+
+  A theme's `widget/<name>.tpl` also replaces a core widget of the same name
+  in that theme.
+
+- **PHP**: a class extending `Nata\Form\Widget\Widget`, registered with
+  `Configure::write('Form.widgets.<name>', MyWidget::class)`. It implements
+  `render(Element $element, array $attrs, array $options, Theme $theme): string`
+  and, for a non-form control, `labelable(): bool` returning false.
+
+## 6. Upgrading an app from 2.x
+
+1. `composer require nataphp/core:^3.0`.
+2. Move the theme out of the form classes: `$this->theme('x')` /
+   `'theme' => 'x'` → `Configure::write('Form.theme', 'x')`.
+3. Theme templates: `default.tpl` → `field.tpl` (contract in 2);
+   `element/*.tpl` that only set classes or aria → delete them and put the
+   classes in `Form.themes.<name>.classes`; real custom controls →
+   `widget/<name>.tpl`; templates that replace label and control together →
+   `<layout>.tpl`.
+4. Elements: `'template' => 'x'` → `'widget' => 'x'` or `'layout' => 'x'`;
+   `'labelAsPlaceholder' => true` → render option `label='placeholder'`;
+   `'columnSize'` → remove.
+5. Templates: `{Form->render field='x' add_class='…'}` → `{Form->field name='x'}`
+   and the repeated classes into the theme's class map; `{Form->render}` (the
+   rest of the fields) → `{Form->fields}`.
+6. Remove contours of NATAPHP-19 and NATAPHP-26 (classes of `open`, CSRF
+   field per form).

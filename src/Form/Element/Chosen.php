@@ -32,7 +32,7 @@ class Chosen extends Select {
     public function initialize($config) {
         $config['enableChosen'] = true;
 
-        $this->template('select');
+        $this->widgetType('select');
 
         parent::initialize($config);
 

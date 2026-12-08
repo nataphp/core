@@ -73,10 +73,10 @@ class ButtonCollection extends BaseCollection {
  * @param string $name Button name
  * @return string
  */
-    public function render($name = null) {
+    public function render(array $options = []) {
         $html = '';
         foreach ($this->_loaded as $button) {
-            $html .= $button->render();
+            $html .= $button->render($options);
         }        
         return $html;
     }

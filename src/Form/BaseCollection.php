@@ -46,32 +46,11 @@ class BaseCollection implements Iterator {
     protected $_id;
 
 /**
- * Theme.
- *
- * @var string
- */
-    protected $_theme;
-
-/**
  * Layout.
  *
  * @var string
  */
     protected $_layout;
-
-/**
- * Label as placeholder.
- *
- * @var boolean
- */
-    protected $_labelAsPlaceholder;
-
-/**
- * Column size.
- *
- * @var int
- */
-    protected $_columnSize;
 
 /**
  * Event Manager instance.
@@ -173,10 +152,8 @@ class BaseCollection implements Iterator {
         }
 
         $this->_id = $instance->id();
-        $this->_theme = $instance->theme();
-        $this->_layout = $instance->layout();
-        $this->_columnSize = $instance->columnSize();
-        $this->_labelAsPlaceholder = $instance->labelAsPlaceholder();
+        // The layout of a fieldset or group is the default of its elements (a form has none: it is the template's)
+        $this->_layout = $instance instanceof Form ? null : $instance->layout();
         $this->_eventManager = $instance->eventManager();
         $this->_submitted = $instance->submitted();
         $this->_dataManager = $instance->dataManager();
@@ -193,10 +170,7 @@ class BaseCollection implements Iterator {
     protected function _defaultConfig() {
         return [
             'id' => $this->_id,
-            'theme' => $this->_theme,
             'layout' => $this->_layout,
-            'columnSize' => $this->_columnSize,
-            'labelAsPlaceholder' => $this->_labelAsPlaceholder,
             'eventManager' => $this->_eventManager,
             'submitted' => $this->_submitted,
             'translate' => $this->_translate,

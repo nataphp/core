@@ -19,7 +19,6 @@ use Nata\Utility\Hash;
 use Nata\Form\BaseCollection;
 use Nata\Form\Element;
 use Nata\Form\Exception\ElementConfigurationException;
-use Nata\View\ViewBuilder;
 
 /**
  * Holds the form's collection of elements.
@@ -233,20 +232,53 @@ class ElementCollection extends BaseCollection {
     }
 
 /**
- * Render loaded elements.
+ * Render loaded elements, by rows.
  *
+ * @param array $options Render options of every field
+ * @param array $skip Names to leave out (already rendered)
  * @return string
  */
-    public function render() {
+    public function render(array $options = [], array $skip = []) {
+        $skip = array_flip($skip);
         $html = '';
-        $view = ViewBuilder::build(); // compile check as the other views: on in development
-        $theme = $this->_theme;
+        $theme = Renderer::theme();
+        $rowTemplate = null;
 
-        foreach ($this->_rowMap as $index => $elements) {
-            $view->set('collection', $this);
-            $view->set('elements', $elements);
-            $view->set('element_count', count($elements));
-            $html .= $view->templatePath('Form/' . $theme)->render('/Form/' . $theme . '/row');
+        foreach ($this->_rowMap as $names) {
+            $fields = [];
+            foreach ($names as $name) {
+                if (isset($skip[$name])) {
+                    continue;
+                }
+                $element = $this->get($name);
+                if ($element === null) {
+                    continue;
+                }
+                $field = $element->render($options);
+                if ($field === '' || $field === null) {
+                    continue;
+                }
+                // A hidden field is not part of the row's layout
+                if (Renderer::widgetName($element, $options) === 'hidden') {
+                    $html .= $field;
+                    continue;
+                }
+                $fields[] = $field;
+            }
+
+            if (count($fields) < 2) {
+                $html .= implode('', $fields);
+                continue;
+            }
+
+            $rowTemplate = $rowTemplate ?? $theme->template('row');
+            $html .= $rowTemplate === null ? implode('', $fields) : Renderer::fetch($rowTemplate, [
+                'fields' => $fields,
+                'count' => count($fields),
+                'class' => $theme->class('row'),
+                'collection' => $this,
+                'elements' => $names,
+            ]);
         }
 
         return $html;

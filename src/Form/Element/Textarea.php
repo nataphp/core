@@ -293,12 +293,11 @@ class Textarea extends Element {
         $name = $this->_flattenData === true ? $this->name() : $id;
 
         $this->attributes()
-            ->addClass('form-control' . ($this->_editor ? ' form-text-editor' : ''))
+            ->addClass($this->_editor ? 'form-text-editor' : '')
             ->id($id)
             ->set('disabled', ($this->disabled() ? true : null))
             ->name($name);
 
-        $this->_setPlaceholderWithLabel();
     }
 
 /**

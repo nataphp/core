@@ -121,7 +121,7 @@ class Select extends Element {
         }
 
         $attr = $this->attributes()
-            ->addClass('form-control')
+            
             ->id($id)
             ->multipleValues($this->_multiple)
             ->set('disabled', ($this->disabled() || $this->readOnly() ? true : null))
@@ -141,7 +141,6 @@ class Select extends Element {
             $attr->addClass('form-select-chosen');
         }
 
-        $this->_setPlaceholderWithLabel();
     }
 
 /**
@@ -220,13 +219,6 @@ class Select extends Element {
  */
     public function placeholder($placeholder = null) {
         if ($placeholder === null) {
-            if ($this->_labelAsPlaceholder) {
-                $label = $this->_label;
-                if ($label && $this->_required) {
-                    $label .= ' *';
-                }
-                return $label;
-            }
             return $this->_placeholder;
         }
         $this->_placeholder = $placeholder;

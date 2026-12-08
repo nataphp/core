@@ -1,0 +1,221 @@
+<?php
+/**
+ * NataPHP 3.0 – the controls are written in PHP (widgets), the theme gives
+ * the classes and the templates around them, and the render options never
+ * change the element.
+ */
+
+namespace Nata\Test\Form;
+
+use FormException;
+use Nata\Core\Configure;
+use Nata\Form\Form;
+use Nata\Form\OptionRegistry;
+use Nata\Form\Renderer;
+use Nata\Form\Theme;
+use PHPUnit\Framework\TestCase;
+
+class RendererTest extends TestCase {
+
+    private $_valueAsKey;
+
+    private $_themes;
+
+    protected function setUp(): void {
+        $this->_valueAsKey = OptionRegistry::valueAsKey();
+        OptionRegistry::valueAsKey(true);
+        $this->_themes = Configure::read('Form');
+        Configure::write('Form.theme', 'daisyui');
+        Renderer::reset();
+    }
+
+    protected function tearDown(): void {
+        OptionRegistry::valueAsKey($this->_valueAsKey);
+        Configure::write('Form', $this->_themes);
+        Renderer::reset();
+    }
+
+    private function _form(array $elements): Form {
+        $form = new Form(['form' => 'test', 'submittedData' => [], 'action' => '/test']);
+        $form->elements()->loadAll($elements);
+        return $form;
+    }
+
+    private function _field(array $element, array $options = []): string {
+        return $this->_form([$element])->elements()->get($element['name'])->render($options);
+    }
+
+    private function _control(array $element, array $options = []): string {
+        return $this->_form([$element])->elements()->get($element['name'])->control($options);
+    }
+
+    public function testFieldHasLabelControlDescriptionAndErrorHooks(): void {
+        $html = $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title', 'required' => true, 'description' => 'Short']);
+
+        $this->assertStringContainsString('class="form-group test-title', $html);
+        $this->assertStringContainsString('<label for="test-title"', $html);
+        $this->assertStringContainsString('aria-hidden="true">*</span>', $html);
+        $this->assertStringContainsString('<p id="test-title-description"', $html);
+        $this->assertStringContainsString('<div id="test-title-error" class="nata-field-error">', $html);
+        $this->assertStringContainsString('<span data-nata-form-error-message>', $html);
+        $this->assertStringContainsString('aria-describedby="test-title-description test-title-error"', $html);
+    }
+
+    public function testAnErrorMarksTheFieldAndTheControl(): void {
+        $form = $this->_form([['type' => 'text', 'name' => 'title', 'label' => 'Title']]);
+        $form->invalidate('title', 'Too <short>');
+        $html = $form->elements()->get('title')->render();
+
+        $this->assertStringContainsString('nata-field--invalid', $html);
+        $this->assertStringContainsString('nata-field-error nata-field-error--visible', $html);
+        $this->assertStringContainsString('aria-invalid="true"', $html);
+        $this->assertStringContainsString('input-error', $html);
+        $this->assertStringContainsString('Too &lt;short&gt;', $html);
+    }
+
+    public function testRenderOptionsDoNotChangeTheElement(): void {
+        $form = $this->_form([['type' => 'text', 'name' => 'title', 'label' => 'Title']]);
+        $element = $form->elements()->get('title');
+
+        $first = $element->render();
+        $element->render(['class' => 'input-lg', 'label' => false, 'attrs' => ['data-x' => 1]]);
+
+        $this->assertSame($first, $element->render());
+    }
+
+    public function testClassIsAddedOrReplaced(): void {
+        $element = ['type' => 'text', 'name' => 'title', 'label' => 'Title'];
+
+        $this->assertStringContainsString('class="input input-bordered w-full input-lg"', $this->_control($element, ['class' => 'input-lg']));
+        $this->assertStringContainsString('class="input-ghost"', $this->_control($element, ['class' => 'input-ghost', 'replace_class' => true]));
+    }
+
+    public function testAttributesOrderAndBooleans(): void {
+        $html = $this->_control(['type' => 'text', 'name' => 'title', 'required' => true, 'maxLength' => 10, 'value' => 'a"b'], ['attrs' => ['data-flag' => false, 'autofocus' => true]]);
+
+        $this->assertSame(
+            '<input id="test-title" name="test[title]" type="text" value="a&quot;b" class="input input-bordered w-full" autofocus required maxlength="10" aria-describedby="test-title-description test-title-error" data-flag="false">',
+            $html
+        );
+    }
+
+    public function testFalseRemovesAnAttribute(): void {
+        $html = $this->_control(['type' => 'text', 'name' => 'title', 'maxLength' => 10], ['attrs' => ['maxlength' => false]]);
+
+        $this->assertStringNotContainsString('maxlength', $html);
+    }
+
+    public function testAThemeCanLeaveOutAConstraint(): void {
+        Configure::write('Form.themes.counter', ['extends' => 'daisyui', 'constraints' => ['maxlength' => false]]);
+
+        $html = $this->_control(['type' => 'text', 'name' => 'title', 'maxLength' => 10], ['theme' => 'counter']);
+
+        $this->assertStringNotContainsString('maxlength', $html);
+    }
+
+    public function testNoRequiredOnADisabledControl(): void {
+        $html = $this->_control(['type' => 'text', 'name' => 'title', 'required' => true, 'disabled' => true]);
+
+        $this->assertStringNotContainsString(' required', $html);
+    }
+
+    public function testLabelAsPlaceholder(): void {
+        $html = $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title', 'required' => true], ['label' => 'placeholder']);
+
+        $this->assertStringNotContainsString('<label', $html);
+        $this->assertStringContainsString('placeholder="Title *"', $html);
+        $this->assertStringContainsString('aria-label="Title"', $html);
+    }
+
+    public function testLabelAsPlaceholderOfASelectIsItsEmptyOption(): void {
+        $html = $this->_control(['type' => 'select', 'name' => 'status', 'label' => 'Status', 'options' => [1 => 'Open']], ['label' => 'placeholder']);
+
+        $this->assertStringContainsString('<option value="">Status</option>', $html);
+        $this->assertStringNotContainsString('placeholder=', $html);
+    }
+
+    public function testHiddenAndLayoutFalseAreTheControlOnly(): void {
+        $this->assertSame('<input id="test-ref" name="test[ref]" type="hidden" value="x">', $this->_field(['type' => 'hidden', 'name' => 'ref', 'value' => 'x']));
+        $this->assertStringNotContainsString('form-group', $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title'], ['layout' => false]));
+    }
+
+    public function testCheckboxListIsAGroupWithoutRequiredOnEachBox(): void {
+        $html = $this->_field(['type' => 'checkbox', 'name' => 'tags', 'label' => 'Tags', 'required' => true, 'options' => [1 => 'A', 2 => 'B']]);
+
+        $this->assertStringContainsString('<span id="test-tags-label"', $html);
+        $this->assertStringContainsString('role="group" aria-labelledby="test-tags-label"', $html);
+        $this->assertStringNotContainsString(' required', $html);
+    }
+
+    public function testSingleCheckboxHasItsZero(): void {
+        $html = $this->_control(['type' => 'checkbox', 'name' => 'terms', 'multiple' => false, 'options' => [1 => 'I accept']]);
+
+        $this->assertStringContainsString('type="hidden" value="0"', $html);
+        $this->assertStringNotContainsString('role="group"', $html);
+    }
+
+    public function testFiscalIdIsText(): void {
+        $html = $this->_control(['type' => 'fiscalId', 'name' => 'nif']);
+
+        $this->assertStringContainsString('type="text"', $html);
+        $this->assertStringContainsString('inputmode="numeric"', $html);
+    }
+
+    public function testAnotherWidget(): void {
+        $html = $this->_control(['type' => 'checkbox', 'name' => 'active', 'multiple' => false, 'options' => [1 => 'On']], ['widget' => 'toggle']);
+
+        $this->assertStringContainsString('role="switch"', $html);
+    }
+
+    public function testHorizontalLayout(): void {
+        $html = $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title'], ['layout' => 'horizontal']);
+
+        $this->assertStringContainsString('sm:flex-row', $html);
+    }
+
+    public function testMissingLayoutTemplateThrows(): void {
+        $this->expectException(FormException::class);
+        $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title'], ['layout' => 'nope']);
+    }
+
+    public function testThemeClassFallsBackToItsParentAndShorterKey(): void {
+        Configure::write('Form.themes.mine', ['extends' => 'daisyui', 'classes' => ['input' => 'my-input']]);
+        $theme = Theme::get('mine');
+
+        $this->assertSame('my-input', $theme->class('input.color'));
+        $this->assertSame(Theme::get('daisyui')->class('select'), $theme->class('select'));
+    }
+
+    public function testPattern(): void {
+        $this->assertSame('[0-9]{4}-[0-9]{3}', Renderer::pattern('/^[0-9]{4}-[0-9]{3}$/'));
+        $this->assertSame('[à-ü]+', Renderer::pattern('/^[à-ü]+$/u'));
+        // \p{…} names differ between PHP and JavaScript
+        $this->assertNull(Renderer::pattern('/^\p{L}+$/u'));
+        $this->assertNull(Renderer::pattern('/^[a-z]+$/i'));
+        $this->assertNull(Renderer::pattern('/[a-z]+/'));
+        $this->assertNull(Renderer::pattern('/^(?P<a>x)$/'));
+        $this->assertNull(Renderer::pattern('/^x\z/'));
+    }
+
+    public function testRemovedOptionsThrow(): void {
+        foreach (['theme' => 'daisyui', 'labelAsPlaceholder' => true, 'columnSize' => 3, 'template' => 'x'] as $option => $value) {
+            try {
+                $this->_form([['type' => 'text', 'name' => 'title', $option => $value]]);
+                $this->fail("$option did not throw");
+            } catch (FormException $e) {
+                $this->assertStringContainsString($option, $e->getMessage());
+            }
+        }
+
+        $this->expectException(FormException::class);
+        (new Form(['form' => 'test', 'submittedData' => []]))->theme('daisyui');
+    }
+
+    public function testTheNataTheme(): void {
+        $html = $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title'], ['theme' => 'nata']);
+
+        $this->assertStringContainsString('rounded-lg', $html);
+        $this->assertStringContainsString('class="form-group test-title', $html);
+    }
+
+}

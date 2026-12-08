@@ -1,0 +1,666 @@
+<?php
+/**
+ * NataPHP Framework
+ *
+ * Copyright (c) Sérgio Dinis Lopes. (http://nataphp.com)
+ *
+ * Licensed under The MIT License
+ * For full copyright and license information, please see the LICENSE.txt
+ * Redistributions of files must retain the above copyright notice.
+ *
+ * @copyright     Copyright (c) Sérgio Dinis Lopes. (http://nataphp.com)
+ * @link          http://nataphp.com NataPHP Project
+ * @since         NataPHP 3.0.0
+ * @license       http://www.opensource.org/licenses/mit-license.php MIT License
+ */
+
+namespace Nata\Form;
+
+use FormException;
+use Nata\Core\Configure;
+use Nata\Form\Element\Checkbox;
+use Nata\Form\Element\Input as InputElement;
+use Nata\Form\Element\Radio;
+use Nata\Form\Element\Select as SelectElement;
+use Nata\Form\Element\Textarea as TextareaElement;
+use Nata\Form\Widget\Template;
+use Nata\Form\Widget\Widget;
+use Nata\View\View;
+use Nata\View\ViewBuilder;
+
+/**
+ * Renders elements: the field (label, control, description, error) through the
+ * theme's field template, the control through a widget.
+ *
+ * Rendering never changes the element: the render options apply to that
+ * render only.
+ *
+ * The theme and layout of the form being rendered are a context
+ * (push()/pop()), so the templates of groups and fieldsets that call
+ * `$row->elements()->render()` render with the form's theme.
+ */
+class Renderer {
+
+/**
+ * Widgets of the core, by name.
+ *
+ * @var array<string, string>
+ */
+    protected static $_widgets = [
+        'input' => \Nata\Form\Widget\Input::class,
+        'range' => \Nata\Form\Widget\Range::class,
+        'search' => \Nata\Form\Widget\Search::class,
+        'phone' => \Nata\Form\Widget\Phone::class,
+        'password' => \Nata\Form\Widget\Password::class,
+        'textarea' => \Nata\Form\Widget\Textarea::class,
+        'editor' => \Nata\Form\Widget\Textarea::class,
+        'select' => \Nata\Form\Widget\Select::class,
+        'checkbox' => \Nata\Form\Widget\Checkboxes::class,
+        'checkboxes' => \Nata\Form\Widget\Checkboxes::class,
+        'radio' => \Nata\Form\Widget\Radios::class,
+        'radios' => \Nata\Form\Widget\Radios::class,
+        'toggle' => \Nata\Form\Widget\Toggle::class,
+        'hidden' => \Nata\Form\Widget\Hidden::class,
+        'static_text' => \Nata\Form\Widget\StaticText::class,
+        'static' => \Nata\Form\Widget\StaticText::class,
+        'upload' => \Nata\Form\Widget\Upload::class,
+        'rating' => \Nata\Form\Widget\Rating::class,
+    ];
+
+/**
+ * Element types that are a text input (widget 'input').
+ *
+ * @var array<int, string>
+ */
+    protected static $_inputTypes = [
+        'text', 'email', 'number', 'decimal', 'fiscal_id', 'postal', 'url', 'month', 'week',
+        'time', 'date', 'datetime', 'datetimelocal', 'color', 'name', 'autocomplete', 'input',
+    ];
+
+/**
+ * Render options and their defaults.
+ *
+ * @var array
+ */
+    protected static $_defaults = [
+        'class' => null,
+        'replace_class' => false,
+        'attrs' => [],
+        'label' => null,
+        'description' => null,
+        'placeholder' => null,
+        'layout' => null,
+        'field_class' => null,
+        'widget' => null,
+        'widget_options' => [],
+        'show_required' => null,
+        'theme' => null,
+    ];
+
+/**
+ * Contexts being rendered (theme, layout).
+ *
+ * @var array<int, array>
+ */
+    protected static $_stack = [];
+
+/**
+ * Widget instances.
+ *
+ * @var array<string, Widget>
+ */
+    protected static $_instances = [];
+
+/**
+ * Field of the control being rendered.
+ *
+ * @var array|null
+ */
+    protected static $_field;
+
+/**
+ * View that renders the theme's templates.
+ *
+ * @var \Nata\View\View|null
+ */
+    protected static $_view;
+
+/**
+ * Start rendering with a theme and layout (a form, a fieldset).
+ *
+ * @param string|Theme|null $theme Theme; null: the current one
+ * @param string|null $layout Layout; null: the current one
+ * @param array $options Render options of every field inside (a group's
+ *     `class`…), over the current ones; a field's own options win
+ * @return void
+ */
+    public static function push($theme = null, ?string $layout = null, array $options = []): void {
+        $current = static::current();
+        unset($options['theme'], $options['layout']);
+        static::$_stack[] = [
+            'theme' => $theme instanceof Theme ? $theme : ($theme ? Theme::get($theme) : $current['theme']),
+            'layout' => $layout ?? $current['layout'],
+            'options' => array_filter($options, fn($value) => $value !== null) + $current['options'],
+        ];
+    }
+
+/**
+ * End the context started by push().
+ *
+ * @return void
+ */
+    public static function pop(): void {
+        array_pop(static::$_stack);
+    }
+
+/**
+ * Current context.
+ *
+ * @return array ['theme' => Theme, 'layout' => ?string, 'options' => array]
+ */
+    public static function current(): array {
+        if (static::$_stack) {
+            return end(static::$_stack);
+        }
+        return ['theme' => Theme::get(), 'layout' => null, 'options' => []];
+    }
+
+/**
+ * Theme being rendered.
+ *
+ * @return \Nata\Form\Theme
+ */
+    public static function theme(): Theme {
+        return static::current()['theme'];
+    }
+
+/**
+ * Forget contexts, widgets and the view (tests).
+ *
+ * @return void
+ */
+    public static function reset(): void {
+        static::$_stack = [];
+        static::$_instances = [];
+        static::$_view = null;
+        Theme::reset();
+    }
+
+/**
+ * Normalize render options.
+ *
+ * @param array $options Options
+ * @return array
+ */
+    public static function options(array $options): array {
+        $options = array_filter($options, fn($value) => $value !== null) + static::current()['options'];
+        // camelCase spellings from PHP
+        foreach (['replaceClass' => 'replace_class', 'fieldClass' => 'field_class', 'widgetOptions' => 'widget_options', 'showRequired' => 'show_required'] as $camel => $snake) {
+            if (array_key_exists($camel, $options) && !array_key_exists($snake, $options)) {
+                $options[$snake] = $options[$camel];
+            }
+        }
+        $options += static::$_defaults;
+        $options['attrs'] = (array)$options['attrs'];
+        $options['widget_options'] = (array)$options['widget_options'];
+        return $options;
+    }
+
+/**
+ * Render the whole field.
+ *
+ * @param \Nata\Form\Element $element Element
+ * @param array $options Render options
+ * @return string HTML
+ */
+    public static function field(Element $element, array $options = []): string {
+        if (!$element->renderable()) {
+            return '';
+        }
+
+        $options = static::options($options);
+        $element->prepareRender();
+        $theme = static::_theme($options);
+        $widgetName = static::widgetName($element, $options);
+        $widget = static::widget($widgetName, $theme);
+
+        $layout = $options['layout'] ?? $element->layout() ?? static::current()['layout'] ?? 'field';
+
+        // A hidden field, or layout false (as in 2.x), is only its control
+        if ($widget instanceof \Nata\Form\Widget\Hidden || $layout === false) {
+            $html = static::_control($element, $options, $theme, $widget, null);
+            $element->finishRender();
+            return $html;
+        }
+
+        $field = static::_fieldData($element, $options, $theme, $widget, $widgetName);
+        $field['control'] = static::_control($element, $options, $theme, $widget, $field);
+
+        if ($layout === 'default') {
+            $layout = 'field';
+        }
+        $template = $theme->template($layout);
+        if ($template === null) {
+            throw new FormException(sprintf('The form theme "%s" has no template "%s.tpl" (Form/%s/%s.tpl).', $theme->name(), $layout, $theme->name(), $layout));
+        }
+
+        $html = static::fetch($template, ['field' => $field, 'element' => $element]);
+        $element->finishRender();
+
+        return $html;
+    }
+
+/**
+ * Render the control only.
+ *
+ * @param \Nata\Form\Element $element Element
+ * @param array $options Render options
+ * @return string HTML
+ */
+    public static function control(Element $element, array $options = []): string {
+        if (!$element->renderable()) {
+            return '';
+        }
+
+        $options = static::options($options);
+        $element->prepareRender();
+        $theme = static::_theme($options);
+        $widgetName = static::widgetName($element, $options);
+        $widget = static::widget($widgetName, $theme);
+        $field = $widget instanceof \Nata\Form\Widget\Hidden ? null : static::_fieldData($element, $options, $theme, $widget, $widgetName);
+        $html = static::_control($element, $options, $theme, $widget, $field);
+        $element->finishRender();
+
+        return $html;
+    }
+
+/**
+ * The `$field` of the field template, without the control.
+ *
+ * @param \Nata\Form\Element $element Element
+ * @param array $options Render options
+ * @return array
+ */
+    public static function fieldData(Element $element, array $options = []): array {
+        $options = static::options($options);
+        $element->prepareRender();
+        $theme = static::_theme($options);
+        $widgetName = static::widgetName($element, $options);
+        $field = static::_fieldData($element, $options, $theme, static::widget($widgetName, $theme), $widgetName);
+        $element->finishRender();
+        return $field;
+    }
+
+/**
+ * Theme of a render.
+ *
+ * @param array $options Render options
+ * @return \Nata\Form\Theme
+ */
+    protected static function _theme(array $options): Theme {
+        return $options['theme'] ? Theme::get($options['theme']) : static::theme();
+    }
+
+/**
+ * Name of the widget of an element: the render's, the element's, the one
+ * named like the element type, or the one of its family.
+ *
+ * @param \Nata\Form\Element $element Element
+ * @param array $options Render options
+ * @return string
+ */
+    public static function widgetName(Element $element, array $options = []): string {
+        $name = $options['widget'] ?? $element->widget();
+        if ($name) {
+            return $name;
+        }
+
+        $type = $element->widgetType();
+        if (isset(static::$_widgets[$type]) || static::_registered($type) || static::theme()->template('widget/' . $type)) {
+            return $type;
+        }
+        if (in_array($type, static::$_inputTypes, true)) {
+            return 'input';
+        }
+
+        if ($element instanceof Checkbox) {
+            return 'checkbox';
+        }
+        if ($element instanceof Radio) {
+            return 'radio';
+        }
+        if ($element instanceof SelectElement) {
+            return 'select';
+        }
+        if ($element instanceof TextareaElement) {
+            return 'textarea';
+        }
+        if ($element instanceof InputElement) {
+            return 'input';
+        }
+
+        return $type;
+    }
+
+/**
+ * Widget class registered by the app (`Form.widgets.<name>`).
+ *
+ * @param string $name Widget name
+ * @return string|null
+ */
+    protected static function _registered(string $name): ?string {
+        $class = Configure::read('Form.widgets.' . $name);
+        return is_string($class) && $class !== '' ? $class : null;
+    }
+
+/**
+ * Widget instance: the theme's template `widget/<name>.tpl` first, then a
+ * widget registered by the app, then the core's.
+ *
+ * @param string $name Widget name
+ * @param \Nata\Form\Theme $theme Theme
+ * @return \Nata\Form\Widget\Widget
+ */
+    public static function widget(string $name, Theme $theme): Widget {
+        $template = $theme->template('widget/' . $name);
+        $key = $template ? 'tpl:' . $template : $name;
+        if (isset(static::$_instances[$key])) {
+            return static::$_instances[$key];
+        }
+
+        if ($template) {
+            $widget = new Template($name, $template);
+        } else {
+            $class = static::_registered($name) ?? static::$_widgets[$name] ?? null;
+            if ($class === null) {
+                throw new FormException(sprintf('Form widget "%s" not found: no %s widget and no template "widget/%s.tpl" in the theme "%s".', $name, $name, $name, $theme->name()));
+            }
+            $widget = new $class();
+            if (!$widget instanceof Widget) {
+                throw new FormException(sprintf('Form widget "%s" (%s) must extend %s.', $name, $class, Widget::class));
+            }
+        }
+
+        return static::$_instances[$key] = $widget;
+    }
+
+/**
+ * Build the `$field` of the field template, without the control.
+ *
+ * @param \Nata\Form\Element $element Element
+ * @param array $options Render options
+ * @param \Nata\Form\Theme $theme Theme
+ * @param \Nata\Form\Widget\Widget $widget Widget
+ * @param string $widgetName Widget name
+ * @return array
+ */
+    protected static function _fieldData(Element $element, array $options, Theme $theme, Widget $widget, string $widgetName): array {
+        // attrs=['id' => …] of the render names the control, and so the label's for
+        $id = isset($options['attrs']['id']) && is_scalar($options['attrs']['id']) && $options['attrs']['id'] !== ''
+            ? (string)$options['attrs']['id']
+            : (string)$element->attributes()->id();
+        $error = $element->hasError() ? (string)$element->error() : '';
+        $invalid = $error !== '';
+        $allowHtml = (bool)$element->config('allowHtml');
+
+        $label = $options['label'] ?? $element->label();
+        $placeholder = false;
+        if ($label === 'placeholder') {
+            $label = $element->label();
+            $placeholder = true;
+        }
+        $label = $label === false || $label === null ? '' : (string)$label;
+
+        $description = $options['description'] ?? $element->description();
+        $description = $description === false || $description === null ? '' : (string)$description;
+
+        $tooltip = $element->tooltip();
+        if ($tooltip instanceof Tooltip) {
+            $tooltip = $tooltip->content();
+        }
+
+        $showRequired = $options['show_required'] ?? $element->showRequired();
+        $required = $element->isRequired() || (bool)$showRequired;
+
+        $labelable = $theme->labelable($widgetName) ?? $widget->labelable($element);
+        $group = $widget->group($element);
+        $fieldset = $group && $theme->groups() === 'fieldset';
+
+        if ($fieldset) {
+            $labelTag = 'legend';
+            $labelAttrs = '';
+        } elseif ($labelable && !$group) {
+            $labelTag = 'label';
+            $labelAttrs = 'for="' . Widget::h($id) . '"';
+        } else {
+            $labelTag = 'span';
+            $labelAttrs = 'id="' . Widget::h($id . '-label') . '"';
+        }
+
+        $describedBy = trim(($description !== '' ? $id . '-description ' : '') . $id . '-error');
+
+        return [
+            'id' => $id,
+            'name' => $element->name(),
+            'widget' => $widgetName,
+            'class' => Widget::classes('form-group', $id, $invalid ? 'nata-field--invalid' : '', $theme->class('field'), $options['field_class']),
+            'label' => $placeholder ? '' : ($allowHtml ? $label : Widget::h($label)),
+            'labelText' => $label,
+            'labelTag' => $labelTag,
+            'labelAttrs' => $labelAttrs,
+            'labelId' => $id . '-label',
+            'labelClass' => $theme->class('label'),
+            'placeholder' => $placeholder,
+            'required' => $required,
+            'requiredCue' => Widget::h($element->requiredLabelCue()),
+            'requiredClass' => $theme->class('required'),
+            'tooltip' => Widget::h($tooltip),
+            'description' => $description === '' ? '' : ($allowHtml ? $description : Widget::h($description)),
+            'descriptionId' => $id . '-description',
+            'descriptionClass' => $theme->class('description'),
+            'error' => Widget::h($error),
+            'errorId' => $id . '-error',
+            'errorClass' => Widget::classes('nata-field-error', $invalid ? 'nata-field-error--visible' : '', $theme->class('error')),
+            'invalid' => $invalid,
+            'group' => $group,
+            'fieldset' => $fieldset,
+            'groupAttrs' => $fieldset ? 'aria-describedby="' . Widget::h($describedBy) . '"' : '',
+            'describedBy' => $describedBy,
+            'labelable' => $labelable,
+        ];
+    }
+
+/**
+ * Build the control's attributes and call the widget.
+ *
+ * @param \Nata\Form\Element $element Element
+ * @param array $options Render options
+ * @param \Nata\Form\Theme $theme Theme
+ * @param \Nata\Form\Widget\Widget $widget Widget
+ * @param array|null $field Field data (null for a hidden field)
+ * @return string HTML
+ */
+    protected static function _control(Element $element, array $options, Theme $theme, Widget $widget, ?array $field): string {
+        $attrs = static::_elementAttrs($element);
+
+        // Classes: the theme's, the element's, the render's
+        $classKey = $widget->classKey($element);
+        $themeClass = $classKey === '' ? '' : $theme->class($classKey);
+        $elementClass = $attrs['class'] ?? '';
+        $renderClass = $options['class'];
+        if (isset($options['attrs']['class'])) {
+            $renderClass = Widget::classes($renderClass, $options['attrs']['class']);
+            unset($options['attrs']['class']);
+        }
+        $invalid = $field !== null && $field['invalid'];
+        $attrs['class'] = $options['replace_class'] && $renderClass !== null
+            ? Widget::classes($renderClass)
+            : Widget::classes($themeClass, $elementClass, $renderClass, $invalid && $classKey !== '' ? $theme->class('invalid.' . $classKey) : '');
+
+        if ($field !== null) {
+            $attrs = static::_constraints($element, $attrs, $theme, $widget);
+
+            if ($field['placeholder'] && $field['labelText'] !== '') {
+                $attrs['placeholder'] = $field['labelText'] . ($field['required'] ? ' ' . $element->requiredLabelCue() : '');
+                $attrs['aria-label'] = $field['labelText'];
+            }
+            if ($options['placeholder'] !== null) {
+                $attrs['placeholder'] = $options['placeholder'];
+            }
+
+            if (!$field['labelable'] && !$field['fieldset'] && $field['label'] !== '') {
+                $attrs['aria-labelledby'] = $field['labelId'];
+            }
+            if (!$field['fieldset']) {
+                $attrs['aria-describedby'] = $field['describedBy'];
+            }
+            if ($invalid) {
+                $attrs['aria-invalid'] = 'true';
+            }
+        }
+
+        // The render's attributes win; false/null removes (not data-*)
+        foreach ($options['attrs'] as $name => $value) {
+            $attrs[$name] = $value;
+        }
+
+        $widgetOptions = $options['widget_options'] + (array)$element->widgetOptions();
+
+        $previous = static::$_field;
+        static::$_field = $field;
+        try {
+            return $widget->render($element, $attrs, $widgetOptions, $theme);
+        } finally {
+            static::$_field = $previous;
+        }
+    }
+
+/**
+ * `$field` of the control being rendered (for widgets written in Smarty).
+ *
+ * @return array|null
+ */
+    public static function currentField(): ?array {
+        return static::$_field;
+    }
+
+/**
+ * The element's attributes as a flat array (data-* expanded).
+ *
+ * @param \Nata\Form\Element $element Element
+ * @return array
+ */
+    protected static function _elementAttrs(Element $element): array {
+        $attrs = [];
+        foreach ($element->attributes()->toArray() as $name => $value) {
+            if ($name === 'data') {
+                foreach ((array)$value as $key => $data) {
+                    $attrs['data-' . $key] = $data;
+                }
+                continue;
+            }
+            if ($name === 'class') {
+                $value = Widget::classes($value);
+            }
+            $attrs[$name] = $value;
+        }
+        return $attrs;
+    }
+
+/**
+ * Constraint attributes from the element's rules (what the element did not
+ * set already; what the theme leaves out is removed).
+ *
+ * @param \Nata\Form\Element $element Element
+ * @param array $attrs Attributes
+ * @param \Nata\Form\Theme $theme Theme
+ * @param \Nata\Form\Widget\Widget $widget Widget
+ * @return array
+ */
+    protected static function _constraints(Element $element, array $attrs, Theme $theme, Widget $widget): array {
+        if ($element->isRequired() && !$element->disabled() && !$element->readOnly()) {
+            $attrs['required'] = $attrs['required'] ?? true;
+        } elseif (($attrs['required'] ?? null) === true) {
+            // required by a callback that says no now
+            unset($attrs['required']);
+        }
+
+        if ($widget->textConstraints($element)) {
+            $length = $element->length();
+            $min = $element->minLength();
+            $max = $element->maxLength();
+            $between = $element->between();
+            if ($length) {
+                $min = $max = $length;
+            } elseif (is_array($between) && count($between) === 2) {
+                [$min, $max] = array_values($between);
+            }
+            if ($min && !isset($attrs['minlength'])) {
+                $attrs['minlength'] = (int)$min;
+            }
+            if ($max && !isset($attrs['maxlength'])) {
+                $attrs['maxlength'] = (int)$max;
+            }
+            if (!isset($attrs['pattern'])) {
+                $pattern = static::pattern($element->match());
+                if ($pattern !== null) {
+                    $attrs['pattern'] = $pattern;
+                }
+            }
+        }
+
+        foreach (['required', 'minlength', 'maxlength', 'min', 'max', 'step', 'pattern'] as $name) {
+            if (!$theme->constraint($name)) {
+                unset($attrs[$name]);
+            }
+        }
+
+        return $attrs;
+    }
+
+/**
+ * HTML `pattern` from a PHP regular expression, when the browser reads it the
+ * same: delimited by '/', anchored with ^…$, no flag but 'u', no syntax only
+ * PHP has. Null otherwise (only the server checks it).
+ *
+ * @param mixed $match The element's match rule
+ * @return string|null
+ */
+    public static function pattern($match): ?string {
+        if (!is_string($match) || !preg_match('#^/\^(.*)\$/(u?)$#s', $match, $parts)) {
+            return null;
+        }
+        $body = $parts[1];
+        if ($body === '' || preg_match('/\(\?P?<(?![=!])|\(\?>|\(\?[a-zA-Z-]+[:)]|\\\\[AzZGQEK]|[*+?}]\+|\(\?\(|\\\\[pP]\{/', $body)) {
+            return null;
+        }
+        if (@preg_match('/' . $body . '/u', '') === false) {
+            return null;
+        }
+        return $body;
+    }
+
+/**
+ * Render a theme template with variables.
+ *
+ * @param string $file Absolute path of the template
+ * @param array $vars Variables
+ * @return string HTML
+ */
+    public static function fetch(string $file, array $vars): string {
+        return static::view()->fetchFile($file, $vars);
+    }
+
+/**
+ * View of the theme templates (one for all the fields: one Smarty).
+ *
+ * @return \Nata\View\View
+ */
+    public static function view(): View {
+        if (static::$_view === null) {
+            static::$_view = ViewBuilder::build();
+        }
+        return static::$_view;
+    }
+
+}

@@ -115,7 +115,16 @@ class FiscalId extends Number {
     public function beforeRender($event) {
         parent::beforeRender($event);
 
+        // An identifier, not a number: no spinner, no min/step, leading zeros kept
         $this->attributes()
+            ->set([
+                'type' => 'text',
+                'inputmode' => $this->attributes()->get('inputmode') ?? 'numeric',
+                'min' => null,
+                'max' => null,
+                'step' => null,
+            ])
+            ->removeData('spinner')
             ->addData([
                 'country' => $this->_country
             ]);

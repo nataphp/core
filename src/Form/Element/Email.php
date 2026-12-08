@@ -118,7 +118,6 @@ class Email extends Input {
 
         parent::beforeRender($event);
 
-        $this->_getView()->extend(['input']);
     }
 
 }

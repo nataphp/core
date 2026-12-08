@@ -58,7 +58,7 @@ class Yesno extends Radio {
         $this->inline(true)
             ->options()->loadAll($options);
 
-        $this->template('radio');
+        $this->widgetType('radio');
     }
 
 }

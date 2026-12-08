@@ -217,7 +217,7 @@ class Autocomplete extends Text {
  *
  * @var string
  */
-    protected $_template = 'text';
+    protected $_widgetType = 'text';
 
 /**
  * Per value validation.
@@ -375,7 +375,7 @@ class Autocomplete extends Text {
             $this->_addNewUrl = $config['addNewUrl'];
         }
 
-        $this->template('text');
+        $this->widgetType('text');
     }
 
 /**
@@ -399,7 +399,7 @@ class Autocomplete extends Text {
         parent::beforeRender($event);
 
         $this->attributes()
-            ->addClass('flexdatalist form-control')
+            ->addClass('flexdatalist')
             ->set('data', [
                 'url' => $this->url(),
                 'cache' => $this->_cache,

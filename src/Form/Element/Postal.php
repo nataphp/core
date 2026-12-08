@@ -91,7 +91,6 @@ class Postal extends Input {
  */
     public function beforeRender($event) {
         parent::beforeRender($event);
-        $this->_getView()->extend(array('input'));
     }
 
 }

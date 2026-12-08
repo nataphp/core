@@ -28,7 +28,7 @@ class Name extends Text {
  *
  * @var string
  */
-    protected $_template = 'text';
+    protected $_widgetType = 'text';
 
 
 /**

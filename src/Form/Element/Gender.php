@@ -27,7 +27,7 @@ class Gender extends Select {
  */
     public function beforeRender($event) {
         parent::beforeRender($event);
-        $this->template('select')
+        $this->widgetType('select')
             ->options()->loadAll(array(
                 __('Male') => 'male',
                 __('Female') => 'female'

@@ -342,7 +342,6 @@ class Number extends Input {
     public function beforeRender($event) {
         parent::beforeRender($event);
 
-        $this->_getView()->extend(['input']);
 
         if ($this->_length) {
             $this->attributes()->set('maxlength', $this->_realLength($this->_length));

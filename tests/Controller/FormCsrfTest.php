@@ -54,6 +54,7 @@ class FormCsrfTest extends TestCase {
         $form = new class {
             public array $loaded = [];
             public function elements() { return $this; }
+            public function has($name) { return false; }
             public function attributes() { return $this; }
             public function set($name, $value) { return $this; }
             public function load(array $element) { $this->loaded[] = $element; return $this; }

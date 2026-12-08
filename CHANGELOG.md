@@ -3,6 +3,77 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.0.0 (unreleased)
+
+The form builder is rewritten: the form (validation) no longer knows the
+design. Controls are written in PHP (widgets), the theme gives their classes
+and the Smarty templates around them, and the template chooses the theme,
+layout and classes. See `src/Form/README.md`.
+
+### Breaking
+
+- **Removed the `bootstrap`, `bootstrap4` and `bootstrap5` themes**, and the
+  2.x element templates (`templates/Form/<theme>/element/*.tpl`,
+  `default.tpl`). A theme is now a class map (`Configure 'Form.themes.<name>'`,
+  extending `nata` by default) plus `field.tpl`, `horizontal.tpl`, `row.tpl`,
+  `group.tpl`, `fieldset.tpl` and, optionally, `widget/<name>.tpl`.
+- **Removed options throw a `FormException` with the replacement:** `theme`,
+  `template`, `columnSize` and `labelAsPlaceholder` on elements and forms, and
+  `Form::theme()`, `layout()`, `columnSize()`, `labelAsPlaceholder()`. The
+  theme is `Configure 'Form.theme'` or `{Form->open theme=…}`; the label as
+  placeholder is the render option `label='placeholder'`.
+- **No default classes on the elements** (`form-control` and the like): the
+  theme's classes are added when rendering. The FontAwesome icons prepended to
+  date, datetime, month and time inputs are gone.
+- **A row with one field has no row wrapper** (`row.tpl` is used from two
+  fields up); `row.tpl` receives `$fields` (HTML), `$count` and `$class`.
+- **The theme templates receive `$field`** (escaped texts, ids, classes and
+  `$field.control`) instead of the element; app templates that extended the
+  2.x `default.tpl` with `{block}` must be rewritten.
+- **The JSON response of a submitted form only goes to AJAX requests**
+  (`X-Requested-With: XMLHttpRequest` or `Accept: application/json`); a
+  native submit gets the page, with the errors in it.
+
+### Added
+
+- **View helper:** `{Form->field}`, `control`, `label`, `error`, `fields`,
+  `group`, `fieldset`, `buttons`, `button`, `element`, with render options
+  (`class`, `replace_class`, `attrs`, `label`, `description`, `placeholder`,
+  `layout`, `field_class`, `widget`, `widget_options`, `show_required`,
+  `theme`) that apply to that render only and never change the element.
+  `attrs=['maxlength' => false]` removes an attribute.
+- **Constraint attributes from the rules:** `required`, `minlength`,
+  `maxlength`, `min`, `max`, `step` and `pattern` (only for a regular
+  expression the browser reads the same way). A theme can leave one out
+  (`'constraints' => ['maxlength' => false]`). `<form>` keeps `novalidate`.
+- **Accessibility:** `aria-describedby` (description and error),
+  `aria-invalid`, `aria-labelledby` for controls that are not labelable; lists
+  of checkboxes and radios are a `role="group"` (or a `<fieldset>`, per
+  theme), without `required` on each checkbox.
+- Element options `widget`, `widgetOptions` and `showRequired`.
+- Rendering is about 15× faster (one Smarty for every field instead of one
+  View per element): a 30-field form went from ~49 ms to ~3.3 ms.
+
+### Fixed
+
+- **NATAPHP-26:** what the helper remembers belongs to each `{Form->open}` …
+  `{Form->close}`: two forms of a page with a hidden field of the same name
+  both get it, and the same form opened twice gets its hidden fields twice.
+- **The CSRF token goes into every POST form**, AJAX or not (it was left out
+  of AJAX forms, and only the first form of a controller got it). It is
+  read-only: its value never comes from the request, so a non-AJAX form
+  refused once and shown again no longer comes out with an empty token (the
+  second submit got 403).
+- `{Form->open}` no longer changes the form's attributes.
+- A group row without title no longer raises a deprecation (`strpos(null)`).
+
+### Deprecated
+
+- `{Form->render field=…}`, `fields=`, `group=`, `fieldset=`, `button=`,
+  `types=` and `add_class=` still work (as `field`, `fields`, `group`,
+  `fieldset`, `buttons` and `class`) and raise `E_USER_DEPRECATED` once per
+  template. `{Form->render form=…}` alone (the whole form) is not deprecated.
+
 ## 2.2.3 (2026-12-07)
 
 ### Fixed

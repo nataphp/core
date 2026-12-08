@@ -109,7 +109,7 @@ class Year extends Select {
     public function beforeRender($event) {
         $this->_yearsAsOptions();
         parent::beforeRender($event);
-        $this->template('select');
+        $this->widgetType('select');
     }
 
 /**

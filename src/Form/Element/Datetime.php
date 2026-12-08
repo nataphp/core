@@ -85,12 +85,7 @@ class Datetime extends BaseTime {
             ])
             ->addClass('form-datetimepicker');
 
-        if ($this->_prepend === null) {
-            $this->prepend('<i class="fa fa-calendar"></i>');
-        }
-
-        $this->template('datetimelocal');
-        $this->_getView()->extend(['input']);
+        $this->widgetType('datetimelocal');
     }
 
 }

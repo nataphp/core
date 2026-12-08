@@ -58,25 +58,11 @@ class GroupRow {
     private $_titlePattern;
 
 /**
- * Label as placeholder setting.
- *
- * @var bool
- */
-    private $_labelAsPlaceholder;
-
-/**
  * Element translate.
  *
  * @var bool
  */
     private $_translate;
-
-/**
- * Theme.
- *
- * @var string
- */
-    private $_theme;
 
 /**
  * Element Layout.
@@ -91,13 +77,6 @@ class GroupRow {
  * @var bool
  */
     private $_required;
-
-/**
- * Form horizontal layout column size.
- *
- * @var int
- */
-    private $_columnSize;
 
 /**
  * Element collection instance.
@@ -177,15 +156,12 @@ class GroupRow {
         $this->_title = $config['title'];
         $this->_submitted = $config['submitted'];
         $this->_required = $config['required'];
-        $this->_labelAsPlaceholder = $config['labelAsPlaceholder'];
         $this->_defaultTitle = $config['defaultTitle'];
-        $this->_theme = $config['theme'];
         $this->_translate = $config['translate'];
         $this->_layout = $config['layout'];
-        $this->_columnSize = $config['columnSize'];
         $this->_eventManager = $config['eventManager'];
         $this->_setElements($config['elements']);
-        if (strpos($this->_title, '{') !== false) {
+        if (strpos((string)$this->_title, '{') !== false) {
             $this->_titlePattern = $this->_title;
         }
     }
@@ -269,26 +245,6 @@ class GroupRow {
     }
 
 /**
- * Get/set label as placeholder.
- * Form setting.
- *
- * @param bool $labelAsPlaceholder Allowed field(s)
- * @return bool|$this
- */
-    public function labelAsPlaceholder() {
-        return $this->_labelAsPlaceholder;
-    }
-
-/**
- * Get theme.
- *
- * @return string
- */
-    public function theme() {
-        return $this->_theme;
-    }
-
-/**
  * Submittion state.
  *
  * @return bool True if form was submitted, false otherwise
@@ -304,15 +260,6 @@ class GroupRow {
  */
     public function layout() {
         return $this->_layout;
-    }
-
-/**
- * Get column size value for 'horizontal' layout.
- *
- * @return int
- */
-    public function columnSize() {
-        return $this->_columnSize;
     }
 
 /**

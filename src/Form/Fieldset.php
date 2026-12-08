@@ -15,7 +15,6 @@
 
 namespace Nata\Form;
 
-use Nata\View\ViewBuilder;
 
 /**
  * Provides a registry/factory for Form objects.
@@ -68,32 +67,11 @@ class Fieldset {
     private $_translate;
 
 /**
- * Label as placeholder setting.
- *
- * @var bool
- */
-    private $_labelAsPlaceholder;
-
-/**
  * Layout.
  *
  * @var string
  */
     private $_layout;
-
-/**
- * Theme.
- *
- * @var string
- */
-    private $_theme;
-
-/**
- * Horizontal layout column size.
- *
- * @var int
- */
-    private $_columnSize;
 
 /**
  * Template.
@@ -169,7 +147,6 @@ class Fieldset {
         $this->_form = $form;
         $this->_fieldset = $config['fieldset'];
         $this->_dataManager = $config['data'];
-        $this->_columnSize = $config['columnSize'];
         $this->_submitted = !$this->_dataManager->request()->isEmpty();
         $this->_id = (array)$config['id'];
         if ($config['title']) {
@@ -178,17 +155,11 @@ class Fieldset {
         if ($config['description']) {
             $this->description($config['description']);
         }
-        if ($config['theme']) {
-            $this->_theme = $config['theme'];
-        }
         if ($config['template']) {
             $this->_template = $config['template'];
         }
         if ($config['layout']) {
             $this->_layout = $config['layout'];
-        }
-        if ($config['labelAsPlaceholder']) {
-            $this->_labelAsPlaceholder = $config['labelAsPlaceholder'];
         }
         if ($config['translate']) {
             $this->_translate = $config['translate'];
@@ -233,35 +204,6 @@ class Fieldset {
  */
     public function translate() {
         return $this->_translate;
-    }
-
-/**
- * Get/set label as placeholder.
- * Form setting.
- *
- * @param bool $labelAsPlaceholder Allowed field(s)
- * @return bool|$this
- */
-    public function labelAsPlaceholder() {
-        return $this->_labelAsPlaceholder;
-    }
-
-/**
- * Get/Set fieldset theme.
- *
- * @return mixed fieldset id
- */
-    public function theme() {
-        return $this->_theme;
-    }
-
-/**
- * Get column size value for 'horizontal' layout.
- *
- * @return int
- */
-    public function columnSize() {
-        return $this->_columnSize;
     }
 
 /**
@@ -444,9 +386,23 @@ class Fieldset {
  * @return \Nata\Form\Attributes
  */
     public function render() {
-        $view = ViewBuilder::build(); // compile check as the other views: on in development
-        $view->set('fieldset', $this);
-        return $view->render('/Form/' . $this->_theme . '/' . $this->template());
+        return Renderer::fetch(static::themeTemplate($this->template() ?: 'fieldset'), ['fieldset' => $this]);
+    }
+
+/**
+ * Path of a template of the theme being rendered.
+ *
+ * @param string $name Template name
+ * @return string
+ * @throws \FormException When the theme has no such template
+ */
+    public static function themeTemplate(string $name): string {
+        $theme = Renderer::theme();
+        $file = $theme->template($name);
+        if ($file === null) {
+            throw new \FormException(sprintf('The form theme "%s" has no template "%s.tpl".', $theme->name(), $name));
+        }
+        return $file;
     }
 
 }
