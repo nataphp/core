@@ -1,8 +1,8 @@
 # Forms (3.0)
 
-Status: **spec for 3.0, being implemented** on `feature/form-3.0`. Anything
-here that changes during the implementation is noted in this file and in the
-CHANGELOG.
+This file is the architecture of the forms. The developer guide, with the
+reference of every element, the template helper, the JavaScript and
+recipes, is in [docs/form/](../../docs/form/README.md).
 
 A form has three parts, each with one job:
 
@@ -325,7 +325,8 @@ was pressed, inside the form or outside it (`form="id"`):
 The element keeps the semantics:
 
 ```php
-$this->add('email', [
+$this->add([
+    'name' => 'email',
     'element' => 'email',
     'label' => __('Email'),
     'required' => true,
@@ -333,9 +334,10 @@ $this->add('email', [
     'description' => __('We never share it.'),
 ]);
 
-$this->add('featured', [
+$this->add([
+    'name' => 'featured',
     'element' => 'checkbox',
-    'options' => [1 => __('Featured on the home page')],
+    'options' => ['@valueAsKey' => true, 1 => __('Featured on the home page')],
     'widget' => 'toggle',                             // a different control by default
     'layout' => 'checkbox_described',                 // a different field template by default
 ]);
@@ -413,7 +415,8 @@ model ─ _formatValue() ─ format ─ control
 ```
 
 ```php
-$this->add('price', [
+$this->add([
+    'name' => 'price',
     'element' => 'number',
     'decimals' => 2,
     'parse' => fn($euros) => is_float($euros) || is_int($euros) ? (int)round($euros * 100) : $euros,
