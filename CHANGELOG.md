@@ -3,6 +3,18 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.1.2 (2026-12-08)
+
+### Fixed
+
+- **A text label next to `label.*` keys was lost**, or the keys were: the
+  configuration's dotted keys are expanded (`'label.text'`,
+  `'attrs.class'`), and `'label' => 'Name', 'label.suffix' => '(optional)'`
+  kept only the suffix (or, in the other order, only the text). A `label`
+  given as a text, `false` or a Closure next to `label.*` keys is now its
+  text, in any order; a `label.*` key wins over the same key of a `label`
+  array; a Label object with `label.*` keys throws.
+
 ## 3.1.1 (2026-12-08)
 
 ### Changed

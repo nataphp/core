@@ -361,7 +361,8 @@ id>` named by `aria-labelledby` for a group or an upload).
 'label' => fn ($element, $row) => …,                   // the text, when read
 'label' => ['text' => __('Price'), 'suffix' => '(€)', 'tooltip' => __('VAT included')],
 'label' => new Label([...]),                           // a Label made elsewhere
-
+'label.text' => __('Email'), 'label.suffix' => __('(work)'),  // dot notation
+'label' => __('Name'), 'label.suffix' => __('(optional)'),    // the text, and more
 $element->label()->text(__('Name'))->suffix(__('(as on your ID)'));
 ```
 
@@ -374,6 +375,7 @@ $element->label()->text(__('Name'))->suffix(__('(as on your ID)'));
 | `optional` | the cue of a field that is not required: a text, `false`, or `null` (the theme's `optionalCue`) |
 | `hidden` | for screen readers only (`nata-sr-only`) |
 | `tooltip` | a text, a Closure (tooltip, element, row) or a Tooltip; `tooltip` on the element is the same |
+| (dot notation) | any key of an element's configuration can be dotted (`'attrs.class'`, `'label.suffix'`); a `label` given as a text, `false` or a Closure next to `label.*` keys is the text, in any order; a `label.*` key wins over the same key of a `label` array |
 | `id`, `class` | the id of the label's tag (a group's `aria-labelledby` follows it), classes added to the theme's `label` |
 
 "(optional)" on every field that is not required, per theme:

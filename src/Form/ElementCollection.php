@@ -18,6 +18,7 @@ namespace Nata\Form;
 use Nata\Utility\Hash;
 use Nata\Form\BaseCollection;
 use Nata\Form\Element;
+use Nata\Form\Label;
 use Nata\Form\Exception\ElementConfigurationException;
 
 /**
@@ -72,7 +73,7 @@ class ElementCollection extends BaseCollection {
             $config['name'] = $name;
         }
 
-        $config = Hash::expand($config);
+        $config = Hash::expand($this->_dottedLabel($config));
         $config = $this->_compatibility($config);
 
         if (!$config['className'] && !$config['element']) {
@@ -138,6 +139,50 @@ class ElementCollection extends BaseCollection {
             'row' => null
         ]);
         $this->_set($element->name(), $element);
+    }
+
+/**
+ * A `label` given as a text (or false, a Closure) next to `label.*` keys is
+ * `label.text`: `'label' => 'Name', 'label.suffix' => '(optional)'` keeps
+ * both, in any order (expanded as they are, the last one replaced the
+ * other). A `label.*` key wins over the same key in a `label` array.
+ *
+ * @param array $config Element configuration, not expanded
+ * @return array
+ * @throws \Nata\Form\Exception\ElementConfigurationException A Label object
+ *   with `label.*` keys
+ */
+    private function _dottedLabel(array $config): array {
+        if (!array_key_exists('label', $config)) {
+            return $config;
+        }
+        $dotted = false;
+        foreach (array_keys($config) as $key) {
+            if (is_string($key) && strncmp($key, 'label.', 6) === 0) {
+                $dotted = true;
+                break;
+            }
+        }
+        if (!$dotted) {
+            return $config;
+        }
+
+        $label = $config['label'];
+        if ($label instanceof Label) {
+            throw new ElementConfigurationException(sprintf(
+                'Element "%s": set the options of a Label object on the object, not as "label.*" keys.',
+                $config['name'] ?? ''
+            ), $config);
+        }
+        unset($config['label']);
+        if (is_array($label)) {
+            foreach ($label as $key => $value) {
+                $config += ['label.' . $key => $value];
+            }
+        } elseif ($label !== null) {
+            $config += ['label.text' => $label];
+        }
+        return $config;
     }
 
 /**

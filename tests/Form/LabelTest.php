@@ -67,6 +67,48 @@ class LabelTest extends TestCase {
         $this->assertSame($element, $given->element());
     }
 
+    public function testDotNotationSetsTheLabelsOptions(): void {
+        $label = $this->_element(['label.text' => 'Email', 'label.suffix' => 'Professional'])->label();
+        $this->assertSame('Email', $label->text());
+        $this->assertSame('Professional', $label->suffix());
+    }
+
+    public function testATextLabelAndDottedKeysAreBothKept(): void {
+        $label = $this->_element(['label' => 'Name', 'label.suffix' => '(optional)'])->label();
+        $this->assertSame('Name', $label->text());
+        $this->assertSame('(optional)', $label->suffix());
+
+        $label = $this->_element(['label.suffix' => '(optional)', 'label' => 'Name'])->label();
+        $this->assertSame('Name', $label->text(), 'In any order');
+        $this->assertSame('(optional)', $label->suffix());
+
+        $label = $this->_element(['label' => fn($element) => 'Of ' . $element->name(), 'label.suffix' => 'x'])->label();
+        $this->assertSame('Of a', $label->text(), 'A Closure is the text too');
+    }
+
+    public function testADottedKeyWinsOverTheSameKeyOfALabelArray(): void {
+        $label = $this->_element(['label' => ['text' => 'Name', 'suffix' => 'a'], 'label.suffix' => 'b'])->label();
+        $this->assertSame('Name', $label->text());
+        $this->assertSame('b', $label->suffix());
+    }
+
+    public function testFalseAndDottedKeysIsNoText(): void {
+        $label = $this->_element(['label' => false, 'label.hidden' => true])->label();
+        $this->assertTrue($label->isEmpty());
+        $this->assertTrue($label->hidden());
+    }
+
+    public function testALabelObjectWithDottedKeysThrows(): void {
+        $this->expectException(\Nata\Form\Exception\ElementConfigurationException::class);
+        $this->_element(['label' => new Label(['text' => 'Name']), 'label.suffix' => 'x']);
+    }
+
+    public function testDottedAttributes(): void {
+        $html = Renderer::control($this->_element(['attrs.class' => 'my-class', 'attrs.data-foo' => 'bar']));
+        $this->assertStringContainsString('my-class', $html);
+        $this->assertStringContainsString('data-foo="bar"', $html);
+    }
+
     public function testTheSetterKeepsWorking(): void {
         $element = $this->_element([]);
         $this->assertSame($element, $element->label('Name'));
