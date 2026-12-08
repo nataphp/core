@@ -75,13 +75,22 @@ change only some keys: `Configure::write('Form.themes.daisyui.classes.input', 'i
 | `input` | text-like `<input>`s (text, email, password, number, date, time, url, search, tel, decimal…) |
 | `input.<type>` | one type only (`input.color`, `input.range`, `input.file`); falls back to `input` |
 | `textarea`, `select` | |
-| `checkbox`, `radio`, `toggle` | the `<input>` of each option |
+| `checkbox`, `radio`, `toggle` | the `<input>` of each option (`toggle`: a switch) |
+| `segmented`, `segmented.option`, `segmented.input` | the segmented control: the group, the `<label>` of each option (styled with `has-[:checked]`), the radio (`sr-only`) |
 | `choice` | the `<label>` around each option; `choice.inline` added when the element is inline |
 | `choice.label`, `choice.description` | the option's text and help line |
 | `group` | the wrapper when there are addons (prepend/append); `addon`, `addon.button` the addons; `grouped` added to the control |
 | `invalid` | added to the control when it has an error |
 | `button`, `button.submit`, `button.link` | buttons |
 | `fieldset`, `legend` | fieldsets |
+
+The classes of the `nata` and `daisyui` themes are in
+`src/Form/Theme.php`: an app that builds its CSS with Tailwind scans it too,
+or the classes it does not use itself are missing:
+
+```css
+@source "../vendor/nataphp/core/src/Form/Theme.php";
+```
 
 Behaviour hooks are written by the core whatever the theme says, so the
 JavaScript works in every theme: `form-group` and the field id on the wrapper,
@@ -293,6 +302,15 @@ $this->add('featured', [
 ```
 
 `widget` and `layout` on an element are defaults; the helper's options win.
+
+Choices drawn differently, same element and same posted values:
+
+- `'widget' => 'toggle'` on a **yes/no** (a radio of two options, as
+  `yesno`): one switch named by the field's label; on sends the first option,
+  off the second, so "no" is an answer. On checkboxes, each box is a switch.
+- `'widget' => 'segmented'` on a **radio**: the options side by side as
+  buttons (`role="radiogroup"`), still radios underneath, so it works without
+  JavaScript and with the keyboard.
 
 `'widgetOptions' => [...]` carries values for the widget that are not HTML
 attributes (a button text, an icon, the current file); they reach the widget

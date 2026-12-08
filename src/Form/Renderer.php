@@ -60,6 +60,7 @@ class Renderer {
         'radio' => \Nata\Form\Widget\Radios::class,
         'radios' => \Nata\Form\Widget\Radios::class,
         'toggle' => \Nata\Form\Widget\Toggle::class,
+        'segmented' => \Nata\Form\Widget\Segmented::class,
         'hidden' => \Nata\Form\Widget\Hidden::class,
         'static_text' => \Nata\Form\Widget\StaticText::class,
         'static' => \Nata\Form\Widget\StaticText::class,

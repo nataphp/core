@@ -92,6 +92,12 @@ layout and classes. See `src/Form/README.md`.
   Datetime makes a `Time`, Time and Date are shown in their format,
   Autocomplete reads and writes its JSON or CSV. These were done in
   `_valid()`, `initialize()`, `beforeRender()` and `getValueOutput()`.
+- **Switches and segmented controls:** `'widget' => 'toggle'` on a yes/no
+  (a radio of two options) is one switch, named by the field's label, that
+  sends "no" when off; `'widget' => 'segmented'` draws radios side by side as
+  buttons (still radios: no JavaScript, keyboard and screen readers as
+  radios). Theme keys `segmented`, `segmented.option`, `segmented.input`; the
+  `nata` theme's `toggle` is now a switch (it was drawn as a checkbox).
 - **Character counter** (`<span data-nata-counter-for>`, updated by the form
   scripts as the user types; `aria-describedby` points to it), with the
   theme classes `counter` and `counter.limit`.
