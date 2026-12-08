@@ -50,9 +50,6 @@ class Article extends Form {
 }
 ```
 
-Use the array form of `add()`: `$this->add('body', [...])` (a name and an
-array) creates a *group* named `body`, not an element.
-
 ```smarty
 {Form->field name='summary'}
 {Form->field name='body' description=__('Images: JPG, PNG or WebP, 2 MB at most.')}

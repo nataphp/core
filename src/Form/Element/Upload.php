@@ -444,7 +444,8 @@ class Upload extends Element {
  *
  * Via config:
  * ```php
- * $this->add('Nata\Form\Element\Upload', [
+ * $this->add('photos', [
+ *     'element' => 'upload',
  *     'editMetadata' => [
  *         ['key' => 'caption', 'label' => 'Caption',  'type' => 'textarea'],
  *         ['key' => 'name',    'label' => 'Filename',  'type' => 'text'],

@@ -804,27 +804,38 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Add element/group/button/fieldset to form.
+ * Add an element, a button or a group to the form, and return it.
  *
- * @param string|array $name Name or array with config
- * @param array $elements Fieldset/Group elements configuration
- * @param array $config Fieldset/Group configuration
- * @return \Nata\Form\Form
+ * - `add(['name' => 'email', 'element' => 'email'])`: an element;
+ * - `add('email', ['element' => 'email'])`: the same, by name;
+ * - `add(['name' => 'save', 'type' => 'submit'])`: a button (`type`
+ *   button, submit or link, or a `button` key);
+ * - `add(['group' => 'items', 'elements' => [...]])`: a group.
+ *
+ * `add('items', [list of elements], [config])` still adds a group, but is
+ * deprecated: use addGroup().
+ *
+ * @param string|array $name Name, or the configuration
+ * @param array $elements Configuration of the element named $name; a list
+ *     of element configurations makes a group (deprecated)
+ * @param array $config Group configuration (deprecated form)
+ * @return \Nata\Form\Element|\Nata\Form\Button|\Nata\Form\Group
  */
     public function add($name, $elements = [], $config = []) {
-        if (!empty($elements) || (is_array($name) && isset($name['group']))) {
-            if (!is_array($name)) {
-                $name = array(
-                    'group' => $name,
-                    'elements' => $elements
-                ) + $config;
-            }
-            return $this->groups()->load($name);
-        } elseif (isset($name['button']) || (isset($name['type']) && in_array($name['type'], array('button', 'submit', 'link')))) {
-            return $this->buttons()->load($name);
-        } else {
-            return $this->elements()->load($name);
+        if (!is_array($name) && !empty($elements) && array_is_list($elements)) {
+            trigger_error(sprintf('Form::add(\'%s\', [elements]) adding a group is deprecated: use addGroup([\'group\' => \'%1$s\', \'elements\' => [...]]).', $name), E_USER_DEPRECATED);
+            return $this->groups()->load(['group' => $name, 'elements' => $elements] + $config);
         }
+        if (!is_array($name)) {
+            $name = ['name' => $name] + (array)$elements;
+        }
+        if (isset($name['group'])) {
+            return $this->groups()->load($name);
+        }
+        if (isset($name['button']) || (isset($name['type']) && in_array($name['type'], ['button', 'submit', 'link'], true))) {
+            return $this->buttons()->load($name);
+        }
+        return $this->elements()->load($name);
     }
 
 /**
@@ -832,10 +843,10 @@ class Form extends NataObject implements Listener, JsonSerializable {
  *
  * @param string|array $fieldset Fieldset name string or config
  * @param array $config Fieldset configuration
- * @return void
+ * @return \Nata\Form\Fieldset
  */
     public function addFieldset($fieldset, $config = array()) {
-        $this->fieldsets()->load($fieldset, $config);
+        return $this->fieldsets()->load($fieldset, $config);
     }
 
 /**
@@ -843,10 +854,10 @@ class Form extends NataObject implements Listener, JsonSerializable {
  *
  * @param string|array $element Element unique name or config array
  * @param array $config Element configuration
- * @return void
+ * @return \Nata\Form\Element
  */
     public function addElement($element, $config = array()) {
-        $this->elements()->load($element, $config);
+        return $this->elements()->load($element, $config);
     }
 
 /**
@@ -854,10 +865,10 @@ class Form extends NataObject implements Listener, JsonSerializable {
  *
  * @param string|array $group Group unique name or config array
  * @param array $config Group configuration
- * @return void
+ * @return \Nata\Form\Group
  */
     public function addGroup($group, $config = array()) {
-        $this->groups()->load($group, $config);
+        return $this->groups()->load($group, $config);
     }
 
 /**
@@ -865,10 +876,10 @@ class Form extends NataObject implements Listener, JsonSerializable {
  *
  * @param string|array $button Button unique name or config array
  * @param array $config Button configuration
- * @return void
+ * @return \Nata\Form\Button
  */
     public function addButton($button, $config = array()) {
-        $this->buttons()->load($button, $config);
+        return $this->buttons()->load($button, $config);
     }
 
 /**

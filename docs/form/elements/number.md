@@ -47,10 +47,6 @@ class Product extends Form {
 {Form->close}
 ```
 
-`$this->add()` takes one array with `name`. Calling it with a name and a
-second array, `$this->add('quantity', [...])`, adds a **group** called
-`quantity` instead.
-
 ## Options
 
 These are the options of this type only. The options every element has are in

@@ -85,12 +85,42 @@ class FormContractTest extends TestCase {
     // ---------------------------------------------------------------
 
     public function testAddWithANameAndAConfigurationAddsAnElement(): void {
-        $this->_known('FORM-25', function () {
+        $this->_known(null, function () {
             $form = $this->_form();
             $form->add('email', ['element' => 'email', 'label' => 'Email']);
 
             $this->assertTrue($form->elements()->has('email'));
             $this->assertFalse($form->groups()->has('email'));
+        });
+    }
+
+    public function testAddWithANameAndAButtonConfigurationAddsAButton(): void {
+        $this->_known(null, function () {
+            $form = $this->_form();
+            $button = $form->add('save', ['type' => 'submit', 'text' => 'Save']);
+
+            $this->assertSame($button, $form->buttons()->get('save'));
+            $this->assertFalse($form->elements()->has('save'));
+        });
+    }
+
+    public function testAddWithANameAndAListStillAddsAGroupButIsDeprecated(): void {
+        $this->_known(null, function () {
+            $form = $this->_form();
+            $deprecations = [];
+            set_error_handler(function ($level, $message) use (&$deprecations) {
+                $deprecations[] = $message;
+                return true;
+            }, E_USER_DEPRECATED);
+            try {
+                $group = $form->add('items', [['element' => 'number', 'name' => 'qty']]);
+            } finally {
+                restore_error_handler();
+            }
+
+            $this->assertSame($group, $form->groups()->get('items'));
+            $this->assertCount(1, $deprecations);
+            $this->assertStringContainsString('addGroup', $deprecations[0]);
         });
     }
 
@@ -107,7 +137,7 @@ class FormContractTest extends TestCase {
     }
 
     public function testTheAddMethodsReturnWhatTheyAdd(): void {
-        $this->_known('FORM-26', function () {
+        $this->_known(null, function () {
             $form = $this->_form();
             $this->assertInstanceOf(Element::class, $form->addElement('email', ['element' => 'email']));
             $this->assertNotNull($form->addFieldset('address', ['elements' => [['element' => 'text', 'name' => 'city']]]));

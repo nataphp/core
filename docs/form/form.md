@@ -89,17 +89,19 @@ class Signup extends Form {
 
 | Method | Adds |
 |---|---|
-| `add(array $config)` | an element, or a button when the array has `button` or a `type` of `submit`/`button`/`link`. Returns the element or button. |
-| `add('name', array $elements, array $config = [])` | a **group of rows** named `name`. A non-empty second argument always means a group. |
-| `addElement($name, array $config)` / `elements()->load(...)` | an element (returns nothing / the element) |
+| `add(array $config)` / `add('name', array $config)` | an element, or a button when the configuration has `button` or a `type` of `submit`/`button`/`link`; with a `group` key, a group. Returns what it added. |
+| `addElement($name, array $config)` / `elements()->load(...)` | an element |
 | `elements()->loadAll([...])` | several elements |
 | `addFieldset($name, array $config)` | a [fieldset](#fieldsets) |
 | `addGroup($name, array $config)` | a [group of rows](#groups-of-rows) |
 | `addButton(array $config)` | a button: `type` (`submit`, `button`, `link`), `text`, `name`, `url`, `attrs`, `disabled`, `block`. A `button` key alone (no `type`) is a plain `<button type="button">`. |
 
-> `$this->add('email', ['element' => 'email', …])` does not add an
-> element. It makes a group named `email`. Use `addElement()` or
-> `add(['name' => 'email', …])`.
+Every `add…()` method returns what it added (the element, fieldset, group or
+button).
+
+> Up to 3.1, `add('name', [config])` made a group. Since 3.2 it adds the
+> element. `add('items', [list of element configurations])` still makes a
+> group, with a deprecation notice: use `addGroup()`.
 
 Each element's options (label, rules, attributes, value, `parse`/`format`)
 are in [Elements](elements.md). This page covers only what the form does
@@ -806,8 +808,6 @@ runs, and the action redirects after saving.
 
 These are behaviours of the current code that are easy to trip on:
 
-- **`add('name', [...])` adds a group**, not an element.
-  [Adding elements](#adding-elements) shows the right way.
 - **`$this->Form->get()` twice for the same form throws.** Keep the instance.
 - **`clear` is applied to every AJAX answer that has it**, errors included.
   Set it after a successful save.

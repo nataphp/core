@@ -39,8 +39,6 @@ trait KnownIssues {
         'FORM-14' => 'input with maxLength cuts the value it shows, so an over-long model value is saved cut',
         'FORM-15' => '__toString() of an option element with an empty value throws a TypeError',
         'FORM-16' => 'optgroups on checkbox or radio: OptionGroup::id() does not exist',
-        'FORM-25' => 'Form: add(\'name\', [config]) makes a group, not an element',
-        'FORM-26' => 'Form: addElement(), addFieldset(), addGroup() and addButton() return nothing',
         'FORM-27' => 'Form component: get() twice for the same form throws',
         'FORM-28' => 'Form: _csrfToken and ___timestamp are set on the entity',
         'FORM-29' => 'Form: valid fields are set on the entity even when the form is invalid (4.0)',

@@ -53,10 +53,8 @@ class Profile extends Form {
 }
 ```
 
-Use the array form of `add()`, with the `name` inside the array:
-`$this->add('picture', [...])` (a name and an array) creates a *group* named
-`picture`, not an element. `add()` returns the element, so a method that has
-no configuration key can be chained (see [Options](#options)).
+`add()` returns the element, so a method that has no configuration key can be
+chained (see [Options](#options)).
 
 ```smarty
 {Form->open form='Users/Profile'}

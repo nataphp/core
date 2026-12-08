@@ -47,13 +47,10 @@ class Signup extends Form {
 }
 ```
 
-`add()` returns the element. `addElement()` and `elements()->load()` take the
-name first and the configuration second.
-
-> **Not `add('name', [...])`.** `Form::add()` with a name **and** a second
-> array adds a *group of rows* named that way, with the array as its
-> elements. For one element, use `add([... 'name' => …])`, `addElement()` or
-> `elements()->load()`. Groups are in [Building forms](form.md).
+`add()`, `addElement()` and `elements()->load()` return the element.
+`add('name', [config])`, `addElement()` and `elements()->load()` take the name
+first and the configuration second (up to 3.1, `add('name', [config])` made a
+group: see [Building forms](form.md#adding-elements)).
 
 ### `element`, `type` and `className`
 
