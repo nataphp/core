@@ -79,25 +79,23 @@ class Year extends Select {
     }
 
 /**
- * Validation: a year between start and end (the options are built only when
- * rendering).
+ * Validation: a year of the range, unless onlyOptions is false.
  *
- * @param mixed $data Data to be validated
- * @return bool True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
+    protected function _validate($value): ?string {
         if (!$this->_onlyOptions) {
-            return true;
+            return null;
         }
-        foreach ((array)$data as $year) {
+        foreach ((array)$value as $year) {
             if (!is_scalar($year) || !preg_match('/^\d+$/', trim((string)$year))
                 || (int)$year < (int)$this->_start || (int)$year > (int)$this->end()) {
-                $this->_error = __('Choose one of the options.');
-                return false;
+                return __('Choose one of the options.');
             }
         }
 
-        return true;
+        return null;
     }
 
 /**

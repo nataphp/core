@@ -85,26 +85,20 @@ class FiscalId extends Number {
     }
 
 /**
- * Validation.
+ * Validation: a fiscal ID of the country (the number's parse read it).
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($value) {
+    protected function _validate($value): ?string {
         $country = $this->country();
-        $value = $this->_toNumber($value, 0);
-
-        if (!Validation::fiscalId($value, $country)) {
-            $this->_error = __('Must be a valid fiscal ID.');
-            if ($this->_country !== $this->_defaultCountry) {
-                $this->_error = __('Must be a valid fiscal ID for country "%s".', [strtoupper($country)]);
-            }
-            return false;
+        if (Validation::fiscalId($value, $country)) {
+            return null;
         }
-
-        $this->data($value);
-
-        return true;
+        if ($this->_country !== $this->_defaultCountry) {
+            return __('Must be a valid fiscal ID for country "%s".', [strtoupper($country)]);
+        }
+        return __('Must be a valid fiscal ID.');
     }
 
 /**

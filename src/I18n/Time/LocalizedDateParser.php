@@ -102,8 +102,9 @@ class LocalizedDateParser {
 		if (is_numeric($input)) {
 			return new Time((int)$input, $timezone);
 		}
-		if (preg_match('/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(:\d{2})?)?$/', $input)) {
-			return new Time($input, $timezone);
+		if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T]\d{2}:\d{2}(:\d{2})?)?$/', $input, $iso)) {
+			// 2026-02-30 is no date, not 2 March
+			return checkdate((int)$iso[2], (int)$iso[3], (int)$iso[1]) ? new Time($input, $timezone) : null;
 		}
 
 		// Try style-based formatters first (robust for many locales)

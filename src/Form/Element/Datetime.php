@@ -26,30 +26,42 @@ class Datetime extends BaseTime {
 
 
 /**
- * Validation.
+ * Validation: a date and time (the parse read it in the user's locale) of the format.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        $time = LocalizedDateParser::parseToTime($data, null, $this->timezone());
-        if ($time === null) {
-            $this->_error = __('Must be a valid date and time in the format %s.', [$this->_format]);
-            return false;
+    protected function _validate($value): ?string {
+        if (!($value instanceof Time)) {
+            return __('Must be a valid date and time in the format %s.', [$this->_dateFormat]);
         }
-        if (!Validation::datetime($data, $this->_format, $this->_match)) {
-            $this->_error = __('Must be a valid date and time format.');
-        } else {
-            $modelValue = $this->_data->model();
-
-            $time = new Time($data, $this->timezone());
-            $time->timezone('UTC');
-
-            $data = (is_string($modelValue) ? $time->format('Y-m-d H:i:s') : $time);
-            $this->data($data);
+        if (!Validation::datetime((string)$this->_submittedValue, $this->_dateFormat, $this->_match)) {
+            return __('Must be a valid date and time format.');
         }
-        $this->data($time);
-        return $this->_error === null;
+        return null;
+    }
+
+/**
+ * Parse: the date and time of the user's locale, a Time.
+ *
+ * @param mixed $value Submitted value
+ * @return mixed
+ */
+    protected function _parseValue($value) {
+        if (!is_string($value)) {
+            return $value;
+        }
+        return LocalizedDateParser::parseToTime($value, null, $this->timezone()) ?? $value;
+    }
+
+/**
+ * Format: in the date format and the element's timezone.
+ *
+ * @param mixed $value Model value
+ * @return mixed
+ */
+    protected function _formatValue($value) {
+        return $value === '' ? $value : $this->_formatDate($value, $this->_dateFormat, $this->_timezone);
     }
 
 /**
@@ -58,14 +70,6 @@ class Datetime extends BaseTime {
  * @param \Nata\Event\Event $event Event instance
  */
     public function beforeRender($event) {
-        $value = $this->value();
-        if ($value) {
-            $value = $this->_formatValue($value, $this->_format, $this->_timezone);
-        }
-
-        // Check if is empty/format to datepicker plugin
-        $this->_value = $value ?: '';
-
         parent::beforeRender($event);
 
         $this->attributes()
@@ -74,7 +78,7 @@ class Datetime extends BaseTime {
                 'step' => $this->step(),
                 'data' => [
                     'autoclose' => true,
-                    'format' => $this->_format,
+                    'format' => $this->_dateFormat,
                     'font-awesome' => true,
                     'allowTimes' => $this->_allowTimes(),
                     'min-date' => $this->_getMinDate('Y-m-d'),

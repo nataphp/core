@@ -27,7 +27,7 @@ class BaseTime extends Input {
  *
  * @var string
  */
-    protected $_format = 'Y-m-d H:i';
+    protected $_dateFormat = 'Y-m-d H:i';
 
 /**
  * Local timezone.
@@ -108,6 +108,16 @@ class BaseTime extends Input {
 
 
 /**
+ * Get/set the date format (PHP date(): 'Y-m-d', 'd/m/Y'…).
+ *
+ * @param string|null $dateFormat Date format
+ * @return $this|string
+ */
+    public function dateFormat(?string $dateFormat = null) {
+        return $this->_property('_dateFormat', $dateFormat);
+    }
+
+/**
  * Pseudo-constructor.
  */
     public function initialize($config) {
@@ -115,7 +125,7 @@ class BaseTime extends Input {
         $config += array(
             'regex' => null,
             'timezone' => null,
-            'format' => null,
+            'dateFormat' => null,
             'min' => null,
             'max' => null,
             'minDate' => null,
@@ -159,8 +169,8 @@ class BaseTime extends Input {
             $this->_timezone = $config['timezone'];
         }
 
-        if ($config['format']) {
-            $this->_format = $config['format'];
+        if ($config['dateFormat']) {
+            $this->_dateFormat = $config['dateFormat'];
         }
 
         if ($config['step']) {
@@ -399,7 +409,7 @@ class BaseTime extends Input {
  * @param string|null $timezone Timezone to show it in
  * @return string Formatted value, or the value as typed if it is not a date
  */
-    protected function _formatValue($value, string $format, $timezone = null) {
+    protected function _formatDate($value, string $format, $timezone = null) {
         if (!($value instanceof Time)) {
             try {
                 $value = new Time($value, 'UTC');

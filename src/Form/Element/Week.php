@@ -23,22 +23,20 @@ use Nata\Form\Element\Input;
 class Week extends Input {
 
 /**
- * Validation: an ISO week, as the browser sends it (2026-W49). Week 53
- * only in the years that have one.
+ * Validation: an ISO week, as the browser sends it (2026-W49). Week 53 only in the years that have one.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
+    protected function _validate($value): ?string {
         // 28 December is always in the year's last week (52 or 53)
-        if (!preg_match('/^(\d{4})-W(\d{2})$/', (string)$data, $match)
+        if (!preg_match('/^(\d{4})-W(\d{2})$/', (string)$value, $match)
             || (int)$match[2] < 1
             || (int)$match[2] > (int)(new \DateTime($match[1] . '-12-28'))->format('W')
         ) {
-            $this->_error = __('Must be a valid week (e.g. 2026-W49).');
-            return false;
+            return __('Must be a valid week (e.g. 2026-W49).');
         }
-        return true;
+        return null;
     }
 
 /**

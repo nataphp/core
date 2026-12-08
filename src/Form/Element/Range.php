@@ -79,26 +79,23 @@ class Range extends Input {
     }
 
 /**
- * Validation: a number between min and max (0 and 100 when not set, as
- * the browser's).
+ * Validation: a number between min and max (0 and 100 when not set, as the browser's).
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!is_numeric($data)) {
-            $this->_error = __('Must be a number.');
-            return false;
+    protected function _validate($value): ?string {
+        if (!is_numeric($value)) {
+            return __('Must be a number.');
         }
 
         $min = $this->_min ?? 0;
         $max = $this->_max ?? 100;
-        if ($data < $min || $data > $max) {
-            $this->_error = __('Must be between %s and %s.', [$min, $max]);
-            return false;
+        if ($value < $min || $value > $max) {
+            return __('Must be between %s and %s.', [$min, $max]);
         }
 
-        return true;
+        return null;
     }
 
 /**

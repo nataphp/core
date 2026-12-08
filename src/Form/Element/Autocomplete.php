@@ -378,16 +378,6 @@ class Autocomplete extends Text {
         $this->widgetType('text');
     }
 
-/**
- * Get value output sanitized to be presented on HTML view/template.
- *
- * @param array $filter Filter options
- * @return string Value output sanitized
- */
-    public function getValueOutput(array $filter = []) {
-        $this->_value = $this->_normalizeData($this->value());
-        return parent::_sanitizer($this->_value, $filter);
-    }
 
 /**
  * Before render.
@@ -430,51 +420,64 @@ class Autocomplete extends Text {
     }
 
 /**
- * Validation.
+ * Validation: each value, with the value validation callback (multiple, no selection required).
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        $isValid = true;
-        $data = $this->_normalizeData($data, true);
-        if (is_callable($this->_valueValidation) && !$this->_selectionRequired && $this->_multiple) {
-            $callback = $this->_valueValidation;
-            $this->_valueError = [];
-            foreach ((array)$data as $position => $value) {
-                $valid = $callback($value, $position, $this);
-                if ($valid === true) {
-                    continue;
-                }
-
-                $this->_valueError[$position] = [
-                    'index' => $position,
-                    'value' => $value,
-                    'error' => is_string($valid) ? $valid : __('"%s" is invalid.', $value)
-                ];
-            }
-
-            $isValid = empty($this->_valueError);
-            if (!$isValid && !$this->_error)  {
-                if (!$this->_error) {
-                    $count = count($this->_valueError);
-                    $valuelist = array_map(function ($error) {
-                        $value = $error['value'];
-                        if (is_array($value)) {
-                            $value = implode(',', $value);
-                        }
-                        return '"' . $value . '"';
-                    }, $this->_valueError);
-                    $this->error(__n('%s is invalid.', '%s are invalid.', $count, UtilityText::toList($valuelist, __('and'))));
-                }
-            }
+    protected function _validate($value): ?string {
+        if (!is_callable($this->_valueValidation) || $this->_selectionRequired || !$this->_multiple) {
+            return null;
         }
 
-        if ($isValid) {
-            $this->data($data);
+        $callback = $this->_valueValidation;
+        $this->_valueError = [];
+        foreach ((array)$value as $position => $item) {
+            $valid = $callback($item, $position, $this);
+            if ($valid === true) {
+                continue;
+            }
+
+            $this->_valueError[$position] = [
+                'index' => $position,
+                'value' => $item,
+                'error' => is_string($valid) ? $valid : __('"%s" is invalid.', $item)
+            ];
         }
 
-        return $isValid;
+        if (empty($this->_valueError)) {
+            return null;
+        }
+
+        $valuelist = array_map(function ($error) {
+            $item = $error['value'];
+            if (is_array($item)) {
+                $item = implode(',', $item);
+            }
+            return '"' . $item . '"';
+        }, $this->_valueError);
+        $count = count($this->_valueError);
+        return __n('%s is invalid.', '%s are invalid.', $count, UtilityText::toList($valuelist, __('and')));
+    }
+
+/**
+ * Parse: the JSON or CSV the control posts, a list.
+ *
+ * @param mixed $value Submitted value
+ * @return mixed
+ */
+    protected function _parseValue($value) {
+        return $this->_normalizeData($value, true);
+    }
+
+/**
+ * Format: the value properties of the model's, as JSON or CSV.
+ *
+ * @param mixed $value Model value
+ * @return mixed
+ */
+    protected function _formatValue($value) {
+        return $this->_normalizeData($value);
     }
 
 /**

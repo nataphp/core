@@ -169,35 +169,35 @@ class Password extends Input {
     }
 
 /**
- * Validation.
+ * Validation: the required kinds of characters.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        $error = [];
+    protected function _validate($value): ?string {
+        $missing = [];
 
-        if ($this->number() && !Validation::custom($data, $this->_regex['number'])) {
-            $error[] = $this->_getRequirementMessage('number');
+        if ($this->number() && !Validation::custom($value, $this->_regex['number'])) {
+            $missing[] = $this->_getRequirementMessage('number');
         }
 
-        if ($this->uppercase() && !Validation::custom($data, $this->_regex['uppercase'])) {
-            $error[] = $this->_getRequirementMessage('uppercase');
+        if ($this->uppercase() && !Validation::custom($value, $this->_regex['uppercase'])) {
+            $missing[] = $this->_getRequirementMessage('uppercase');
         }
 
-        if ($this->lowercase() && !Validation::custom($data, $this->_regex['lowercase'])) {
-            $error[] = $this->_getRequirementMessage('lowercase');
+        if ($this->lowercase() && !Validation::custom($value, $this->_regex['lowercase'])) {
+            $missing[] = $this->_getRequirementMessage('lowercase');
         }
 
-        if ($this->specialChars() && !Validation::custom($data, $this->_regex['specialChars'])) {
-            $error[] = $this->_getRequirementMessage('specialChars');
+        if ($this->specialChars() && !Validation::custom($value, $this->_regex['specialChars'])) {
+            $missing[] = $this->_getRequirementMessage('specialChars');
         }
 
-        if ($error) {
-            $this->_error = __x('password_requirements', 'Must contain at least %s', Text::toList($error, __('and')));
+        if ($missing) {
+            return __x('password_requirements', 'Must contain at least %s', Text::toList($missing, __('and')));
         }
 
-        return empty($error);
+        return null;
     }
 
 /**

@@ -1405,37 +1405,35 @@ class Upload extends Element {
     }
 
 /**
- * Validation.
+ * Validation: the posted storage metadata of the files, their count and rules. The files are repacked for the element.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!is_array($data)) {
-            return $this->_error === null;
+    protected function _validate($value): ?string {
+        if (!is_array($value)) {
+            return null;
         }
 
-        $filesList = $this->_normalizeSubmittedFilesList($data);
+        $filesList = $this->_normalizeSubmittedFilesList($value);
         if (!$this->_isPostedStorageMetadataBatch($filesList)) {
-            $this->error(__('Invalid upload data. Use the upload control to select a file.'));
-            return false;
+            return __('Invalid upload data. Use the upload control to select a file.');
         }
 
         $n = count($filesList);
         if ($this->_min && $n < $this->_min) {
-            $this->_error = $this->_errorCode(static::UPLOAD_ERR_MIN_FILES);
-            return false;
+            return $this->_errorCode(static::UPLOAD_ERR_MIN_FILES);
         }
         if ($this->max() && $n > $this->max()) {
-            $this->_error = $this->_errorCode(static::UPLOAD_ERR_MAX_FILES);
-            return false;
+            return $this->_errorCode(static::UPLOAD_ERR_MAX_FILES);
         }
+        // It sets the error of the file it refuses
         $validated = $this->_validatePostedStorageMetadata($filesList);
         if ($validated === null) {
-            return false;
+            return $this->_error ?? __('Invalid upload data. Use the upload control to select a file.');
         }
         $this->files($this->_repackFilesForElement($validated));
-        return $this->_error === null;
+        return null;
     }
 
 /**

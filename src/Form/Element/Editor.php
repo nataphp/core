@@ -248,39 +248,35 @@ class Editor extends Textarea {
     }
 
 /**
- * Validation: also the images uploaded with the 'image' button.
+ * Validation: the textarea's, and the images of the text.
  *
- * @param string|array $data Data to be validated
- * @return bool
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!parent::_valid($data)) {
-            return false;
-        }
-        if (!$this->hasImageButton()) {
-            return true;
+    protected function _validate($value): ?string {
+        $error = parent::_validate($value);
+        if ($error !== null || !$this->hasImageButton()) {
+            return $error;
         }
 
         $rules = $this->_imageRules();
         $count = 0;
-        foreach ((array)$data as $html) {
+        foreach ((array)$value as $html) {
             if (!is_string($html)) {
                 continue;
             }
             foreach ($this->_uploadedImages($html) as $image) {
                 if (++$count > $rules['max']) {
-                    $this->_error = __('Too many images in the text (maximum: %d).', $rules['max']);
-                    return false;
+                    return __('Too many images in the text (maximum: %d).', $rules['max']);
                 }
                 $error = $this->_imageError($image, $rules);
                 if ($error !== null) {
-                    $this->_error = $error;
-                    return false;
+                    return $error;
                 }
             }
         }
 
-        return true;
+        return null;
     }
 
 /**

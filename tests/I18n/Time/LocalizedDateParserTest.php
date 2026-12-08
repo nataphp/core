@@ -30,6 +30,7 @@ class LocalizedDateParserTest extends TestCase {
             'us month 13, no rollover' => ['13/13/2026', 'en_US', null],
             'trailing text' => ['08/12/2026 xyz', 'pt_PT', null],
             'text' => ['soon', 'pt_PT', null],
+            'iso impossible, no overflow' => ['2026-02-30', 'pt_PT', null],
         ];
     }
 

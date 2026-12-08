@@ -32,17 +32,16 @@ class Name extends Text {
 
 
 /**
- * Validation.
+ * Validation: letters, whitespace and hyphens.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!Validation::humanName($data)) {
-            $this->_error = __('Invalid characters. Only letters, whitespace and hyphens (-) are allowed.');
-            return false;
+    protected function _validate($value): ?string {
+        if (!Validation::humanName($value)) {
+            return __('Invalid characters. Only letters, whitespace and hyphens (-) are allowed.');
         }
-        return true;
+        return null;
     }
 
 }

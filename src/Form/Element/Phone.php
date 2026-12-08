@@ -102,24 +102,27 @@ class Phone extends Input {
     }
 
 /**
- * Validation.
+ * Validation: a phone number (without the spaces the parse took out).
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        // normalize data
-        $data = str_replace(' ', '', $data);
-        $regex = $this->_match;
-        if ($regex) {
-            if (!Validation::phone($data, $regex)) {
-                $this->_error = __('Must be a valid phone number.');
-            }
-        } elseif (!Validation::numeric($data)) {
-            $this->_error = __('Must be a valid phone number.');
+    protected function _validate($value): ?string {
+        $valid = $this->_match ? Validation::phone($value, $this->_match) : Validation::numeric($value);
+        return $valid ? null : __('Must be a valid phone number.');
+    }
+
+/**
+ * Parse: without spaces ("912 345 678" is 912345678).
+ *
+ * @param mixed $value Submitted value
+ * @return mixed
+ */
+    protected function _parseValue($value) {
+        if (is_array($value)) {
+            return array_map(fn($item) => $this->_parseValue($item), $value);
         }
-        $this->data($data);
-        return $this->_error === null;
+        return is_string($value) ? str_replace(' ', '', $value) : $value;
     }
 
 /**

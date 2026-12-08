@@ -37,6 +37,15 @@ layout and classes. See `src/Form/README.md`.
   the sentence "Maximum of 100 characters".** The sentence stays for an exact
   length, a minimum and a range. `'description' => false` hides it; a theme
   turns the counter off with `'counter' => false`.
+- **An element type validates in `_validate($value): ?string`** (the error,
+  or null when valid) instead of `_valid($data): bool`, and changes nothing:
+  a value conversion goes in `_parseValue()` (UI to model, before the
+  validation) and `_formatValue()` (model to UI). An element that still has
+  `_valid()` throws a `FormException`, so its validation is never skipped
+  without notice.
+- **The date format of date, datetime, time and month is `dateFormat`**
+  (`dateFormat()`); `'format' => 'd/m/Y'` throws a `FormException` naming it.
+  `format` is now the callback below.
 - **Stricter validation** (the form is the app's gatekeeper):
   - a field of one value (date, number, decimal, location, radio, select
     without `multiple`…) posted as an array is an error ("Invalid value.");
@@ -73,6 +82,16 @@ layout and classes. See `src/Form/README.md`.
   action it is such a request. Not a middleware: the form needs the
   controller's context (data, options, permissions).
 - The form scripts set and clear `aria-invalid` with the error.
+- **`parse` and `format`** (element options and methods, callables): `parse`
+  turns the submitted value into the model's before the validation, which
+  checks what it returns; `format` turns the model's value into the UI's. A
+  value the validation refuses is shown again as typed. They run after the
+  element type's own (`_parseValue()`, `_formatValue()`): Url adds http://,
+  Number reads the locale's separators, Phone takes out the spaces, Email
+  with `host` adds and takes off the host, Date reads a localized date,
+  Datetime makes a `Time`, Time and Date are shown in their format,
+  Autocomplete reads and writes its JSON or CSV. These were done in
+  `_valid()`, `initialize()`, `beforeRender()` and `getValueOutput()`.
 - **Character counter** (`<span data-nata-counter-for>`, updated by the form
   scripts as the user types; `aria-describedby` points to it), with the
   theme classes `counter` and `counter.limit`.
@@ -96,6 +115,11 @@ layout and classes. See `src/Form/README.md`.
   `TypeError`; a nested array posted to a select, radio or checkbox threw a
   `RuntimeException`. They are now validation errors.
 - `email` with `multiple` rejected every valid list.
+- A number with the separators of pt (`1.234,5`) was read twice and saved as
+  12345.
+- A datetime's `_valid()` set the value twice (the second undid the UTC of
+  the first).
+- `2026-02-30` passed a date field as 2 March.
 - `url` rejected a host that starts with "http" (`httpbin.org`): the scheme
   is now detected as such, not by the text "http".
 - **A localized date is the date of the user's locale:** `08/12/2026` passed

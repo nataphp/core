@@ -268,18 +268,16 @@ class Textarea extends Element {
     }
 
 /**
- * Validation.
+ * Validation: no URLs, unless allowed.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!$this->_allowUrls && Validation::containsUrl($data)) {
-            $this->_error = __('URLs are not allowed.');
-            return false;
+    protected function _validate($value): ?string {
+        if (!$this->_allowUrls && Validation::containsUrl($value)) {
+            return __('URLs are not allowed.');
         }
-
-        return true;
+        return null;
     }
 
 /**

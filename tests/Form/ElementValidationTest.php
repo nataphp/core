@@ -341,7 +341,7 @@ class ElementValidationTest extends TestCase {
             [$valid, , $field] = $this->_validate(['type' => 'date'], '08/12/2026');
             $this->assertSame('2026-08-12', $field->data()->request());
 
-            [$valid, , $field] = $this->_validate(['type' => 'date', 'format' => 'd/m/Y', 'maxDate' => '2026-12-31'], '08/12/2026');
+            [$valid, , $field] = $this->_validate(['type' => 'date', 'dateFormat' => 'd/m/Y', 'maxDate' => '2026-12-31'], '08/12/2026');
             $this->assertTrue($valid, 'In the element\'s own format, as is');
             $this->assertSame('08/12/2026', $field->data()->request());
         } finally {

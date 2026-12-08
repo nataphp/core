@@ -24,17 +24,16 @@ class Color extends Input {
 
 
 /**
- * Validation.
+ * Validation: a hexadecimal color (#000, #000000).
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!Validation::custom($data, '/^#(?:[0-9a-fA-F]{3}){1,2}$/i')) {
-            $this->_error = __('It must be a valid hexadecimal color code (ex: #000000).');
-            return false;
+    protected function _validate($value): ?string {
+        if (!Validation::custom($value, '/^#(?:[0-9a-fA-F]{3}){1,2}$/i')) {
+            return __('It must be a valid hexadecimal color code (ex: #000000).');
         }
-        return true;
+        return null;
     }
 
 /**

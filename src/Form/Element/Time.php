@@ -28,20 +28,38 @@ class Time extends BaseTime {
  *
  * @var string
  */
-    protected $_format = 'H:i';
+    protected $_dateFormat = 'H:i';
 
 
 /**
- * Validation.
+ * Validation: a time.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!Validation::time($data)) {
-            $this->_error = __('Must be a valid time in the format %s.', [$this->_format]);
+    protected function _validate($value): ?string {
+        if (!Validation::time($value)) {
+            return __('Must be a valid time in the format %s.', [$this->_dateFormat]);
         }
-        return $this->_error === null;
+        return null;
+    }
+
+/**
+ * Format: the time in the time format. An empty value stays empty
+ * (strtotime('') is false, and date() would read it as 00:00), and a value
+ * that is no time is shown as is.
+ *
+ * @param mixed $value Model value
+ * @return mixed
+ */
+    protected function _formatValue($value) {
+        if (is_object($value) && method_exists($value, 'format')) {
+            return $value->format($this->_dateFormat);
+        }
+        if (is_string($value) && trim($value) !== '' && ($timestamp = strtotime($value)) !== false) {
+            return date($this->_dateFormat, $timestamp);
+        }
+        return $value;
     }
 
 /**
@@ -50,15 +68,6 @@ class Time extends BaseTime {
  * @param \Nata\Event\Event $event Event instance
  */
     public function beforeRender($event) {
-		/*
-		 * An empty value stays empty. strtotime('') is false and date() reads
-		 * that as the epoch, so coercing it produced 00:00 -- which means an
-		 * optional time field could never actually be left blank, and "no time"
-		 * was indistinguishable from midnight.
-		 */
-		if ($this->value() !== null && trim((string)$this->_value) !== '') {
-			$this->_value = date($this->_format, strtotime($this->_value));
-		}
         parent::beforeRender($event);
         $this->attributes()
             ->set(array(
@@ -66,10 +75,10 @@ class Time extends BaseTime {
                 'step' => $this->step(),
                 'min' => $this->_min,
                 'max' => $this->_max,
-                'format' => $this->_format,
+                'format' => $this->_dateFormat,
                 'data' => array(
                     'autoclose' => true,
-                    'format' => $this->_format,
+                    'format' => $this->_dateFormat,
                     'font-awesome' => true,
 					'allowTimes' => $this->_allowTimes(),
                     //'min-time' => $this->_getMinTime(),

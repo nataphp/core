@@ -135,10 +135,6 @@ class Number extends Input {
             $this->_spinner = $config['spinner'];
         }
 
-        // Normalize marked value
-        if ($value = $this->data()->request()) {
-            $this->data()->request($this->_toNumber($value, $this->_decimals));
-        }
 
         parent::initialize($config);
     }
@@ -277,38 +273,30 @@ class Number extends Input {
     }
 
 /**
- * Validation.
+ * Validation: a number (parsed from the locale's), whole without decimals, within min and max.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($value) {
-
-        $value = $this->_toNumber($value, $this->_decimals);
-
+    protected function _validate($value): ?string {
         if (!Validation::numeric($value)) {
-            $this->_error = __('Must be numeric.');
-            return false;
+            return __('Must be numeric.');
         }
 
         // Without decimals a fractional number is an error, not cut to an integer
         if (!$this->_decimals && is_float($value) && floor($value) != $value) {
-            $this->_error = __('Must be a whole number.');
-            return false;
+            return __('Must be a whole number.');
         }
 
         // A min or max of 0 is a limit too
         if ($this->_min !== null && $value < $this->_min) {
-            $this->_error = __('Must be equal or greater than %s.', $this->_numberFormat($this->_min));
-            return false;
-        } elseif ($this->_max !== null && $value > $this->_max) {
-            $this->_error = __('Must be equal or lower than %s.', $this->_numberFormat($this->_max));
-            return false;
+            return __('Must be equal or greater than %s.', $this->_numberFormat($this->_min));
+        }
+        if ($this->_max !== null && $value > $this->_max) {
+            return __('Must be equal or lower than %s.', $this->_numberFormat($this->_max));
         }
 
-        $this->data($value);
-
-        return true;
+        return null;
     }
 
 /**
@@ -325,7 +313,9 @@ class Number extends Input {
         if (is_array($value)) {
             return array_map(fn($item) => is_scalar($item) ? $this->_toNumber($item) : $item, $value);
         }
-        if (!is_scalar($value)) {
+        // Only text: a number is one already (with a thousands separator
+        // ".", 1234.5 would become 12345)
+        if (!is_string($value)) {
             return $value;
         }
 
@@ -338,6 +328,16 @@ class Number extends Input {
         }
 
         return $value;
+    }
+
+/**
+ * Parse: the number as typed in the locale ("1.234,5" in pt) to a number.
+ *
+ * @param mixed $value Submitted value
+ * @return mixed
+ */
+    protected function _parseValue($value) {
+        return $this->_toNumber($value);
     }
 
 /**

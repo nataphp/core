@@ -309,6 +309,37 @@ in `attrs` wins.
 `'attrs' => ['class' => …]` still works and is added after the theme's class,
 but design classes belong to the theme or the template.
 
+### Parse, validate, format
+
+A submitted value goes UI → model, and a model value model → UI:
+
+```
+submitted ─ _parseValue() ─ parse ─ validation ─ model
+model ─ _formatValue() ─ format ─ control
+```
+
+```php
+$this->add('price', [
+    'element' => 'number',
+    'decimals' => 2,
+    'parse' => fn($euros) => is_float($euros) || is_int($euros) ? (int)round($euros * 100) : $euros,
+    'format' => fn($cents) => number_format($cents / 100, 2, ',', '.'),
+]);
+```
+
+- `parse` runs before the validation, which checks what it returns, and not
+  on an empty value. A value it cannot convert is returned as is, for the
+  validation to refuse.
+- `format` runs on the value of the model or the default, and on a submitted
+  value that is valid. A refused value is shown again as typed.
+- `_parseValue()` and `_formatValue()` are the element type's own (Number
+  reads the locale's separators, Url adds http://, Date reads a localized
+  date and shows its `dateFormat`); the callbacks run after them.
+
+An element type validates in `_validate($value): ?string`: the error, or
+null when valid. It checks the (parsed) value and changes nothing. The
+required, array, length and match rules are the element's, around it.
+
 PHP API:
 
 ```php
@@ -374,7 +405,9 @@ A custom control, two ways:
    `<layout>.tpl`.
 4. Elements: `'template' => 'x'` → `'widget' => 'x'` or `'layout' => 'x'`;
    `'labelAsPlaceholder' => true` → render option `label='placeholder'`;
-   `'columnSize'` → remove.
+   `'columnSize'` → remove; `'format' => 'd/m/Y'` of a date → `'dateFormat'`.
+   An element class of the app: `_valid($data): bool` → `_validate($value):
+   ?string`, with conversions in `_parseValue()` / `_formatValue()`.
 5. Templates: `{Form->render field='x' add_class='…'}` → `{Form->field name='x'}`
    and the repeated classes into the theme's class map; `{Form->render}` (the
    rest of the fields) → `{Form->fields}`.

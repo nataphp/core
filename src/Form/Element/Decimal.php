@@ -24,17 +24,16 @@ class Decimal extends Number {
 
 
 /**
- * Validation.
+ * Validation: a decimal number.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!Validation::decimal($data, true)) {
-            $this->_error = __('Must be a decimal number.');
-            return false;
+    protected function _validate($value): ?string {
+        if (!Validation::decimal($value, true)) {
+            return __('Must be a decimal number.');
         }
-        return true;
+        return null;
     }
 
 /**

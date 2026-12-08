@@ -30,7 +30,7 @@ class Date extends BaseTime {
  *
  * @var string
  */
-    protected $_format = 'Y-m-d';
+    protected $_dateFormat = 'Y-m-d';
 
 
 /**
@@ -40,13 +40,6 @@ class Date extends BaseTime {
  * @return \Nata\Event\Event
  */
     public function beforeRender($event) {
-        $value = $this->value();
-        if ($value) {
-            $value = $this->_formatValue($value, $this->_format);
-        }
-
-        $this->_value = $value;
-
         parent::beforeRender($event);
 
 
@@ -55,10 +48,10 @@ class Date extends BaseTime {
                 'autocomplete' => 'off',
                 'data' => array(
                     'autoclose' => true,
-                    'format' => $this->_format,
+                    'format' => $this->_dateFormat,
                     'font-awesome' => true,
-                    'min-date' => $this->_getMinDate($this->_format),
-                    'max-date' => $this->_getMaxDate($this->_format)
+                    'min-date' => $this->_getMinDate($this->_dateFormat),
+                    'max-date' => $this->_getMaxDate($this->_dateFormat)
                 )
             ))
             ->addClass('form-datetimepicker');
@@ -66,52 +59,97 @@ class Date extends BaseTime {
     }
 
 /**
- * Validation.
+ * Validation: a date of the date format (the parse read a localized one), from minDate until maxDate.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!Validation::date($data, $this->_format, $this->_regex)) {
-            $this->_error = __('Must be a valid date in format %s.', [$this->_format]);
-            return false; // new Time() of an invalid date throws
+    protected function _validate($value): ?string {
+        $error = __('Must be a valid date in format %s.', [$this->_dateFormat]);
+        if (!is_string($value) || !Validation::date($value, $this->_dateFormat, $this->_regex)) {
+            return $error;
+        }
+        $time = $this->_toTime($value);
+        if ($time === null) {
+            return $error;
         }
 
-        // In the element's format, as is. Otherwise the date of the user's
-        // locale ("08/12/2026" is 8 December in pt_PT): the one
-        // Validation::date() read, saved in the element's format, never
-        // read again by new Time() as the US 12 August.
-        $date = $data;
-        $exact = DateTime::createFromFormat('!' . $this->_format, $data);
-        if ($exact !== false && $exact->format($this->_format) === $data) {
-            $date = $exact->format('Y-m-d');
-        } elseif ($this->_regex === null) {
-            $parsed = LocalizedDateParser::parseToTime($data, null, $this->timezone());
-            if ($parsed !== null) {
-                $date = $parsed->format('Y-m-d');
-                $this->data($parsed->format($this->_format));
-            }
-        }
-
-        $time = new Time($date, $this->timezone());
         if ($this->maxDate()) {
             $maxDate = new Time($this->maxDate(), $this->timezone());
             $maxDate->timezone('UTC');
             if ($time->timestamp() > $maxDate->timestamp()) {
-                $this->_error = __('Date must be until %s.', $maxDate->format('Y-m-d'));
-                return false;
+                return __('Date must be until %s.', $maxDate->format('Y-m-d'));
             }
         }
         if ($this->minDate()) {
             $minDate = new Time($this->minDate(), $this->timezone());
             $minDate->timezone('UTC');
             if ($time->timestamp() < $minDate->timestamp()) {
-                $this->_error = __('Date must be from %s.', $minDate->format('Y-m-d'));
-                return false;
+                return __('Date must be from %s.', $minDate->format('Y-m-d'));
             }
         }
 
-        return $this->_error === null;
+        return null;
+    }
+
+/**
+ * Whether the value is a date in the date format, as is.
+ *
+ * @param string $value Value
+ * @return bool
+ */
+    protected function _isInDateFormat(string $value): bool {
+        if (str_contains($value, "\0")) {
+            return false; // createFromFormat() throws on a NUL
+        }
+        $exact = DateTime::createFromFormat('!' . $this->_dateFormat, $value);
+        return $exact !== false && $exact->format($this->_dateFormat) === $value;
+    }
+
+/**
+ * The date of a value: of the date format, never read again by new Time()
+ * ("08/12/2026" of d/m/Y is not the US 12 August).
+ *
+ * @param string $value Value
+ * @return \Nata\I18n\Time|null
+ */
+    protected function _toTime(string $value): ?Time {
+        if ($this->_isInDateFormat($value)) {
+            $value = DateTime::createFromFormat('!' . $this->_dateFormat, $value)->format('Y-m-d');
+        }
+        try {
+            return new Time($value, $this->timezone());
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+/**
+ * Parse: a date of the user's locale ("08/12/2026" is 8 December in pt)
+ * in the date format. One in the date format, or of a custom regex, as is.
+ *
+ * @param mixed $value Submitted value
+ * @return mixed
+ */
+    protected function _parseValue($value) {
+        if (!is_string($value) || $this->_regex !== null || $this->_isInDateFormat($value)) {
+            return $value;
+        }
+        $parsed = LocalizedDateParser::parseToTime($value, null, $this->timezone());
+        return $parsed !== null ? $parsed->format($this->_dateFormat) : $value;
+    }
+
+/**
+ * Format: the date in the date format.
+ *
+ * @param mixed $value Model value
+ * @return mixed
+ */
+    protected function _formatValue($value) {
+        if ($value === '' || (is_string($value) && $this->_isInDateFormat($value))) {
+            return $value;
+        }
+        return $this->_formatDate($value, $this->_dateFormat);
     }
 
 }

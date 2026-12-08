@@ -127,15 +127,14 @@ class Rating extends Input {
 /**
  * Validation: from 0 to 5 stars, whole stars with fullStar.
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        if (!is_numeric($data) || $data < 0 || $data > 5 || ($this->_fullStar && floor((float)$data) != $data)) {
-            $this->_error = __('Must be a rating from 0 to 5.');
-            return false;
+    protected function _validate($value): ?string {
+        if (!is_numeric($value) || $value < 0 || $value > 5 || ($this->_fullStar && floor((float)$value) != $value)) {
+            return __('Must be a rating from 0 to 5.');
         }
-        return true;
+        return null;
     }
 
     public function beforeRender($event) {

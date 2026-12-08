@@ -49,11 +49,11 @@ class Radio extends Element {
 /**
  * Validation: only the values of the options.
  *
- * @param mixed $data Data to be validated
- * @return bool True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        return $this->_validOptions($data);
+    protected function _validate($value): ?string {
+        return $this->_validOptions($value);
     }
 
 /**

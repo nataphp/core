@@ -58,12 +58,6 @@ class Email extends Input {
 
         }
 
-        // Normalize the value from request
-        if ($this->_host && $this->_data->submitted() && !$this->isEmpty()) {
-            $value = $this->value();
-            $this->_value = $this->_getEmail($value);
-            $this->_data->request($this->_value);
-        }
 
         parent::initialize($config);
     }
@@ -93,20 +87,50 @@ class Email extends Input {
     }
 
 /**
- * Validation.
+ * Validation: each email (of a list too).
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        // Multiple: each email of the list
-        foreach ((array)$data as $email) {
+    protected function _validate($value): ?string {
+        foreach ((array)$value as $email) {
             if (!is_string($email) || !Validation::email($email)) {
-                $this->_error = __('This email is invalid.');
-                return false;
+                return __('This email is invalid.');
             }
         }
-        return true;
+        return null;
+    }
+
+/**
+ * Parse: with a host, an account ("ana") is its email ("ana@host").
+ *
+ * @param mixed $value Submitted value
+ * @return mixed
+ */
+    protected function _parseValue($value) {
+        if (!$this->_host) {
+            return $value;
+        }
+        if (is_array($value)) {
+            return array_map(fn($item) => $this->_parseValue($item), $value);
+        }
+        return is_string($value) ? $this->_getEmail($value) : $value;
+    }
+
+/**
+ * Format: with a host, the email is shown as its account.
+ *
+ * @param mixed $value Model value
+ * @return mixed
+ */
+    protected function _formatValue($value) {
+        if (!$this->_host) {
+            return $value;
+        }
+        if (is_array($value)) {
+            return array_map(fn($item) => $this->_formatValue($item), $value);
+        }
+        return is_string($value) ? $this->_getAccount($value) : $value;
     }
 
 /**
@@ -115,10 +139,6 @@ class Email extends Input {
  * @param \Nata\Event\Event $event Event instance
  */
     public function beforeRender($event) {
-        if ($this->_host) {
-            $this->_value = $this->_getAccount($this->value());
-        }
-
         parent::beforeRender($event);
 
     }

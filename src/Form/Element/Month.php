@@ -27,7 +27,7 @@ class Month extends Input {
  *
  * @var string
  */
-    protected $_format = 'Y-m';
+    protected $_dateFormat = 'Y-m';
     
 
 /**
@@ -37,20 +37,32 @@ class Month extends Input {
  */
     public function initialize($config) {
         parent::initialize($config);
+        if (!empty($config['dateFormat'])) {
+            $this->_dateFormat = $config['dateFormat'];
+        }
     }
 
 /**
- * Validation.
+ * Get/set the date format (PHP date(): 'Y-m', 'm/Y'…).
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param string|null $dateFormat Date format
+ * @return $this|string
  */
-    protected function _valid($data) {
-        if (!Validation::date($data, $this->_format, $this->_match)) {
-            $this->_error = __('Must be a valid date in the format "%s".', array($this->_format));
-            return false;
+    public function dateFormat(?string $dateFormat = null) {
+        return $this->_property('_dateFormat', $dateFormat);
+    }
+
+/**
+ * Validation: a month in the date format.
+ *
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
+ */
+    protected function _validate($value): ?string {
+        if (!Validation::date($value, $this->_dateFormat, $this->_match)) {
+            return __('Must be a valid date in the format "%s".', array($this->_dateFormat));
         }
-        return true;
+        return null;
     }
 
 /**

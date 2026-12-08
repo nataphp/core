@@ -33,31 +33,35 @@ class Url extends Input {
     }
 
 /**
- * Validation.
+ * Validation: each URL (of a list too), with its scheme (the parse adds http://).
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        $urls = [];
-        // Multiple: each URL of the list
-        foreach ((array)$data as $key => $url) {
-            if (!is_string($url)) {
-                $this->_error = __('It must be a valid URL.');
-                return false;
+    protected function _validate($value): ?string {
+        foreach ((array)$value as $url) {
+            if (!is_string($url) || !Validation::url($url, true)) {
+                return __('It must be a valid URL.');
             }
-            // Without a scheme ("example.com", "httpbin.org"), http://
-            if (!preg_match('~^[a-z][a-z0-9+.-]*://~i', $url)) {
-                $url = 'http://' . $url;
-            }
-            if (!Validation::url($url, true)) {
-                $this->_error = __('It must be a valid URL.');
-                return false;
-            }
-            $urls[$key] = $url;
         }
-        $this->data(is_array($data) ? $urls : reset($urls));
-        return true;
+        return null;
+    }
+
+/**
+ * Parse: a URL without a scheme ("example.com", "httpbin.org") gets
+ * http://, also each one of a list.
+ *
+ * @param mixed $value Submitted value
+ * @return mixed
+ */
+    protected function _parseValue($value) {
+        if (is_array($value)) {
+            return array_map(fn($url) => $this->_parseValue($url), $value);
+        }
+        if (is_string($value) && $value !== '' && !preg_match('~^[a-z][a-z0-9+.-]*://~i', $value)) {
+            return 'http://' . $value;
+        }
+        return $value;
     }
 
 /**

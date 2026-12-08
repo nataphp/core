@@ -60,28 +60,24 @@ class Postal extends Input {
     }
 
 /**
- * Validation.
+ * Validation: a postal code of the country (none to check: valid).
  *
- * @param string $data Data to be validated
- * @return boolean True if valid, false otherwise
+ * @param mixed $value Value (parsed)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
+    protected function _validate($value): ?string {
         $country = $this->_country;
-        $isValid = Validation::postal($data, $this->_match, $country);
-        if ($isValid === null) {
-            return true;
+        if (Validation::postal($value, $this->_match, $country) !== false) {
+            return null;
         }
-        if ($isValid === false) {
-            $this->_error = __('Must be a valid postal code.');
-            $placeholder = Validation::postalPlaceholder($country);
-            if ($country) {
-                $this->_error = __('Must be a valid postal code for country "%s".', [strtoupper($country)]);
-                if ($placeholder) {
-                    $this->_error = __('Must be a valid postal code for country "%s". Example: %s.', [strtoupper($country), $placeholder]);
-                }
-            }
+        if (!$country) {
+            return __('Must be a valid postal code.');
         }
-        return $this->_error === null;
+        $placeholder = Validation::postalPlaceholder($country);
+        if ($placeholder) {
+            return __('Must be a valid postal code for country "%s". Example: %s.', [strtoupper($country), $placeholder]);
+        }
+        return __('Must be a valid postal code for country "%s".', [strtoupper($country)]);
     }
 
 /**

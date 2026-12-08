@@ -280,8 +280,8 @@ class Element extends NataObject implements Listener {
     protected $_validation;
 
 /**
- * Parse incoming request value before validation.
- * Runs after typecast, when form is submitted.
+ * Parse: the submitted value (UI) to the model's, before the validation,
+ * after the element type's own (_parseValue()).
  * Signature: function ($value, $element): mixed
  *
  * @var callable|null
@@ -289,13 +289,27 @@ class Element extends NataObject implements Listener {
     protected $_parse;
 
 /**
- * Format model value before display.
- * Runs when value comes from the model (not from a request).
+ * Format: the model's value to the UI's, before rendering, after the
+ * element type's own (_formatValue()).
  * Signature: function ($value, $element): mixed
  *
  * @var callable|null
  */
     protected $_format;
+
+/**
+ * The value as submitted, before parse (shown again next to its error).
+ *
+ * @var mixed
+ */
+    protected $_submittedValue;
+
+/**
+ * Whether the submitted value went through parse.
+ *
+ * @var bool
+ */
+    protected $_parsed = false;
 
 /**
  * Multiple value options.
@@ -491,11 +505,11 @@ class Element extends NataObject implements Listener {
         if ($config['validation']) {
             $this->_validation = $config['validation'];
         }
-        if ($config['parse']) {
-            $this->_parse = $config['parse'];
+        if ($config['parse'] !== null) {
+            $this->parse($config['parse']);
         }
-        if ($config['format']) {
-            $this->_format = $config['format'];
+        if ($config['format'] !== null) {
+            $this->format($config['format']);
         }
         if ($config['attrs']) {
             $this->attributes()->set($config['attrs']);
@@ -512,6 +526,11 @@ class Element extends NataObject implements Listener {
         $this->initialize($config);
 
         $this->startup();
+
+        // A 2.x element of an app: its validation would no longer run
+        if (method_exists($this, '_valid')) {
+            throw new FormException(sprintf('%s::_valid($data): bool was replaced in NataPHP 3.0 by _validate($value): ?string (the error, or null when valid); a value conversion goes in _parseValue() and _formatValue().', static::class));
+        }
     }
 
 /**
@@ -533,13 +552,15 @@ class Element extends NataObject implements Listener {
     public function startup() {}
 
 /**
- * Validation.
+ * Validation of the element type, after the required and array checks and
+ * before the length and match rules: the error, or null when valid. It
+ * checks the value (parsed); it changes nothing (that is _parseValue()).
  *
- * @param string|array $data Data to validate
- * @return bool
+ * @param mixed $value Value (parsed, not empty)
+ * @return string|null The error, or null when valid
  */
-    protected function _valid($data) {
-        return true;
+    protected function _validate($value): ?string {
+        return null;
     }
 
 /**
@@ -562,12 +583,12 @@ class Element extends NataObject implements Listener {
  * onlyOptions false.
  *
  * @param mixed $data Submitted value(s)
- * @return bool True if valid, false otherwise
+ * @return string|null The error, or null when valid
  */
-    protected function _validOptions($data): bool {
+    protected function _validOptions($data): ?string {
         $options = $this->options();
         if (!$this->_onlyOptions || $options->count() === 0) {
-            return true;
+            return null;
         }
 
         foreach ((array)$data as $value) {
@@ -575,12 +596,11 @@ class Element extends NataObject implements Listener {
                 continue;
             }
             if (!is_scalar($value) || !$options->has(is_bool($value) ? (int)$value : $value)) {
-                $this->_error = __('Choose one of the options.');
-                return false;
+                return __('Choose one of the options.');
             }
         }
 
-        return true;
+        return null;
     }
 
 /**
@@ -975,25 +995,117 @@ class Element extends NataObject implements Listener {
     }
 
 /**
- * Get/set parse callback.
- * Called on submitted value after typecast, before validation.
+ * Get/set the parse callback: the submitted value (UI) to the model's.
+ * It runs before the validation, which checks what it returns, and after
+ * the element type's own; not on an empty value. A value it cannot parse
+ * is returned as is, for the validation to refuse.
  *
- * @param callable $parse Callable
- * @return $this|callable
+ * ```php
+ * 'parse' => fn($value) => (int)round((float)str_replace(',', '.', $value) * 100) // euros to cents
+ * ```
+ *
+ * @param callable|null $parse function ($value, $element): mixed
+ * @return $this|callable|null
  */
-    public function parse(?callable $parse = null) {
-        return $this->_property('_parse', $parse);
+    public function parse($parse = null) {
+        if (func_num_args() === 0) {
+            return $this->_parse;
+        }
+        if ($parse !== null && !is_callable($parse)) {
+            throw new FormException(sprintf('The "parse" option of element "%s" takes a callable.', $this->_name));
+        }
+        $this->_parse = $parse;
+        return $this;
     }
 
 /**
- * Get/set format callback.
- * Called on model value before display.
+ * Get/set the format callback: the model's value to the UI's. It runs on
+ * the value of the model or the default, and on a submitted value that is
+ * valid (already parsed), after the element type's own; not on null.
  *
- * @param callable $format Callable
- * @return $this|callable
+ * ```php
+ * 'format' => fn($cents) => number_format($cents / 100, 2, ',', '') // cents to euros
+ * ```
+ *
+ * @param callable|null $format function ($value, $element): mixed
+ * @return $this|callable|null
  */
-    public function format(?callable $format = null) {
-        return $this->_property('_format', $format);
+    public function format($format = null) {
+        if (func_num_args() === 0) {
+            return $this->_format;
+        }
+        // A string is not taken as a function name: 'd/m/Y' is a date format
+        if ($format !== null && (is_string($format) || !is_callable($format))) {
+            throw new FormException(sprintf('The "format" option of element "%s" takes a callable (the model value to the UI\'s); the format of a date is the option "dateFormat" (since NataPHP 3.0).', $this->_name));
+        }
+        $this->_format = $format;
+        return $this;
+    }
+
+/**
+ * The element type's parse: the submitted value (UI) to the model's,
+ * before the parse callback. Not called for an empty value.
+ *
+ * @param mixed $value Submitted value (it may be an array)
+ * @return mixed
+ */
+    protected function _parseValue($value) {
+        return $value;
+    }
+
+/**
+ * The element type's format: the model's value to the UI's, before the
+ * format callback. Not called for null.
+ *
+ * @param mixed $value Model value
+ * @return mixed
+ */
+    protected function _formatValue($value) {
+        return $value;
+    }
+
+/**
+ * Parse the submitted value, once: what the validation checks and the
+ * model gets. The value as submitted is kept, to show it again next to
+ * its error.
+ *
+ * @return void
+ */
+    protected function _parseSubmitted(): void {
+        if ($this->_parsed || !$this->_data->submitted()) {
+            return;
+        }
+        $this->_parsed = true;
+
+        $value = $this->_data->request();
+        if ($this->isEmpty($value)) {
+            return;
+        }
+        $this->_submittedValue = $value;
+
+        $value = $this->_parseValue($value);
+        if ($this->_parse !== null) {
+            $value = call_user_func($this->_parse, $value, $this);
+        }
+        $this->_data->request($value);
+        $this->_value = null;
+    }
+
+/**
+ * Format a model value for the UI (not null).
+ *
+ * @param mixed $value Model value
+ * @return mixed
+ */
+    protected function _formatted($value) {
+        if ($value === null) {
+            return $value;
+        }
+        $value = $this->_formatValue($value);
+        if ($this->_format !== null) {
+            $value = call_user_func($this->_format, $value, $this);
+        }
+        return $value;
     }
 
 /**
@@ -1136,23 +1248,20 @@ class Element extends NataObject implements Listener {
         if ($value === null) {
             if ($this->_value === null) {
                 if ($this->_data->submitted() && !$this->disabled() && !$this->readOnly()) {
-                    $this->_value = $this->_data->typecast();
-                    /*
-                    if ($this->_parse !== null) {
-                        $parse = $this->_parse;
-                        $this->_value = $parse($this->_value, $this);
+                    if ($this->_submittedValue === null || $this->_isValid === null) {
+                        // Not parsed (empty) or not validated yet: as is,
+                        // and not kept, for the parse to come
+                        return $this->_data->typecast();
                     }
-                    */
+                    // Invalid: as the user typed it, next to its error;
+                    // valid: the parsed value, formatted for the UI
+                    $this->_value = $this->_isValid
+                        ? $this->_formatted($this->_data->typecast())
+                        : $this->_data->typecast($this->_submittedValue);
                 } elseif ($this->_data->model() !== null) {
-                    $this->_value = $this->_data->model();
-                    /*
-                    if ($this->_format !== null) {
-                        $format = $this->_format;
-                        $this->_value = $format($this->_value, $this);
-                    }
-                    */
+                    $this->_value = $this->_formatted($this->_data->model());
                 } else {
-                    $this->_value = $this->_defaultValue;
+                    $this->_value = $this->_formatted($this->_defaultValue);
                 }
             }
             return $this->_value;
@@ -1208,8 +1317,10 @@ class Element extends NataObject implements Listener {
             }
 
             if ($this->_isValid === null) {
+                $this->_parseSubmitted();
                 $requestData = $this->_data->request();
                 $this->_isValid = $this->_isValid($requestData);
+                $this->_value = null; // shown as parsed and valid, or as typed
             }
 
             return $this->_isValid;
@@ -1257,9 +1368,13 @@ class Element extends NataObject implements Listener {
             return false;
         }
 
-        // Check first if data is not empty.
-        // No need to check length of number if/when is not even one.
-        if (!$this->_valid($data)) {
+        // The type's validation first: no length of a number that is none.
+        // A type's helper may set the error itself (Upload).
+        $error = $this->_validate($data);
+        if ($error !== null) {
+            $this->_error = $error;
+        }
+        if ($this->_error !== null) {
             return false;
         }
 
