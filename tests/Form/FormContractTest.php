@@ -135,7 +135,7 @@ class FormContractTest extends TestCase {
     // ---------------------------------------------------------------
 
     public function testAnOptionGivenAsFalseIsApplied(): void {
-        $this->_known('FORM-20', function () {
+        $this->_known(null, function () {
             $form = $this->_form(['ajax' => false]);
             $this->assertFalse($form->ajax());
             $this->assertStringNotContainsString('form-ajax', self::_classes($form));
@@ -153,7 +153,7 @@ class FormContractTest extends TestCase {
     }
 
     public function testSettersWorkOnARecordBeingEdited(): void {
-        $this->_known('FORM-21', function () {
+        $this->_known(null, function () {
             $form = $this->_form(['data' => self::_entity()]);
             $form->ajax(false);
             $form->action('/elsewhere');
@@ -197,7 +197,7 @@ class FormContractTest extends TestCase {
     }
 
     public function testInvalidateInAfterValidationMakesTheFormInvalid(): void {
-        $this->_known('FORM-22', function () {
+        $this->_known(null, function () {
             $form = $this->_form(['submittedData' => ['email' => 'ana@example.com']], ContractForm::class);
             $form->elements()->loadAll([['element' => 'email', 'name' => 'email']]);
             $form->afterValidation = function (Form $form) {
@@ -222,17 +222,30 @@ class FormContractTest extends TestCase {
     }
 
     public function testInvalidateReachesAFieldsetElement(): void {
-        $this->_known('FORM-23', function () {
+        $this->_known(null, function () {
             $form = self::_fieldsetForm($this->_form(['submittedData' => ['name' => 'Ana', 'city' => 'Lisboa']]));
             $this->assertTrue($form->isValid());
 
-            $form->invalidate('address.city', 'Unknown city.');
+            $form->invalidate('city', 'Unknown city.');
             $this->assertFalse($form->isValid());
         });
     }
 
+    public function testInvalidateReachesAGroupRowElement(): void {
+        $this->_known(null, function () {
+            $form = $this->_form(['submittedData' => ['items' => [['qty' => '1'], ['qty' => '2']]]]);
+            $form->groups()->load(['group' => 'items', 'elements' => [['element' => 'number', 'name' => 'qty']]]);
+            $this->assertTrue($form->isValid());
+
+            $form->invalidate('items.1.qty', 'Out of stock.');
+            $this->assertFalse($form->isValid());
+            $this->assertSame('Out of stock.', $form->groups()->get('items')->rows(1)->elements()->get('qty')->error());
+            $this->assertFalse($form->toArray()['isValid']);
+        });
+    }
+
     public function testAnErrorSetLaterOnAFieldsetElementMakesTheJsonInvalid(): void {
-        $this->_known('FORM-24', function () {
+        $this->_known(null, function () {
             $form = self::_fieldsetForm($this->_form(['submittedData' => ['name' => 'Ana', 'city' => 'Lisboa']]));
             $this->assertTrue($form->isValid());
 

@@ -305,31 +305,32 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->_flattenData = $config['flattenData'];
         $this->_liveValidate = (bool)$config['liveValidate'];
 
-        if ($config['id']) {
+        // An option is applied when given, false included ('ajax' => false)
+        if ($config['id'] !== null) {
             $this->id($config['id']);
         }
-        if ($config['clear']) {
+        if ($config['clear'] !== null) {
             $this->clear($config['clear']);
         }
-        if ($config['disable']) {
+        if ($config['disable'] !== null) {
             $this->disable($config['disable']);
         }
-        if ($config['translate']) {
+        if ($config['translate'] !== null) {
             $this->translate($config['translate']);
         }
-        if ($config['method']) {
+        if ($config['method'] !== null) {
             $this->_method = $config['method'];
         }
         if ($config['timestamp']) {
             $this->timestamp($config['timestamp']);
         }
-        if ($config['ajax']) {
-            $this->_ajax = $config['ajax'];
+        if ($config['ajax'] !== null) {
+            $this->_ajax = (bool)$config['ajax'];
         }
-        if ($config['allowFiles']) {
-            $this->allowFiles(true);
+        if ($config['allowFiles'] !== null) {
+            $this->allowFiles($config['allowFiles']);
         }
-        if ($config['action']) {
+        if ($config['action'] !== null) {
             $this->action($config['action']);
         }
         if ($config['attrs']) {
@@ -455,6 +456,13 @@ class Form extends NataObject implements Listener, JsonSerializable {
             return $this->_disable;
         }
         $this->_disable = $disable;
+        if ($this->_attributes !== null) {
+            if ($disable === true) {
+                $this->_attributes->set('disabled', 'disabled');
+            } else {
+                $this->_attributes->remove('disabled');
+            }
+        }
         return $this;
     }
 
@@ -556,6 +564,9 @@ class Form extends NataObject implements Listener, JsonSerializable {
             return $this->_action;
         }
         $this->_action = Router::url($action);
+        if ($this->_attributes !== null) {
+            $this->_attributes->set('action', $this->_action);
+        }
         return $this;
     }
 
@@ -570,6 +581,9 @@ class Form extends NataObject implements Listener, JsonSerializable {
             return $this->_method;
         }
         $this->_method = $method;
+        if ($this->_attributes !== null) {
+            $this->_attributes->set('method', $method);
+        }
         return $this;
     }
 
@@ -585,6 +599,13 @@ class Form extends NataObject implements Listener, JsonSerializable {
             return $this->_ajax;
         }
         $this->_ajax = $ajax;
+        if ($this->_attributes !== null) {
+            if ($ajax) {
+                $this->_attributes->addClass('form-ajax');
+            } else {
+                $this->_attributes->removeClass('form-ajax');
+            }
+        }
         return $this;
     }
 
@@ -602,8 +623,12 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->_allowFiles = (bool)$allowFiles;
         // Attributes not built yet get it when they are (attributes()); they
         // need the request, which a form may not have while it is set up.
-        if ($this->_allowFiles && $this->_attributes !== null) {
-            $this->_attributes->set('enctype', 'multipart/form-data');
+        if ($this->_attributes !== null) {
+            if ($this->_allowFiles) {
+                $this->_attributes->set('enctype', 'multipart/form-data');
+            } else {
+                $this->_attributes->remove('enctype');
+            }
         }
         return $this;
     }
@@ -672,6 +697,9 @@ class Form extends NataObject implements Listener, JsonSerializable {
             return $this->_confirmPageLeave;
         }
         $this->_confirmPageLeave = $confirmPageLeave;
+        if ($this->_attributes !== null) {
+            $this->_attributes->set('data-confirm-page-leave', $confirmPageLeave);
+        }
         return $this;
     }
 
@@ -1060,7 +1088,9 @@ class Form extends NataObject implements Listener, JsonSerializable {
             }
 
             $event = $this->dispatchEvent('Form.afterValidation', compact('valid'));
-            $this->_isValid = $event->data('valid');
+            // One rule: a form with an error anywhere is not valid, whether the
+            // error came from the validation or was set in afterValidation()
+            $this->_isValid = $event->data('valid') && !$this->_hasElementErrors();
         }
         return $this->_isValid;
     }
@@ -1325,7 +1355,9 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @throws \InvalidArgumentException when the form has no such element
  */
     public function invalidate(string $field, string $message) {
-        $element = $this->elements()->get($field);
+        // The names a field is known by: `email`, an element of a fieldset by
+        // its own name, a group row's as `items.2.qty` or `form[items][2][qty]`
+        $element = $this->_elementAt(explode('.', $field)) ?? (strpos($field, '[') !== false ? $this->_fieldElement($field) : null);
         if (!$element) {
             throw new \InvalidArgumentException(sprintf('The form "%s" has no element "%s".', $this->_form, $field));
         }
@@ -1336,14 +1368,27 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Whether an element of the form has an error now.
+ * Whether an element has an error now: the form's own, a fieldset's, or a
+ * group row's.
  *
  * @return bool
  */
     protected function _hasElementErrors() {
-        foreach ($this->elements()->get() as $element) {
-            if ($element->hasError()) {
-                return true;
+        $containers = [$this];
+        foreach ($this->fieldsets()->get() as $fieldset) {
+            $containers[] = $fieldset;
+        }
+        while ($containers) {
+            $container = array_shift($containers);
+            foreach ($container->elements()->get() as $element) {
+                if ($element->hasError()) {
+                    return true;
+                }
+            }
+            foreach ($container->groups()->get() as $group) {
+                foreach ((array)$group->rows() as $row) {
+                    $containers[] = $row;
+                }
             }
         }
         return false;

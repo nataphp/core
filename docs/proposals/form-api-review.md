@@ -128,7 +128,7 @@ Nada do que as aplicações fazem hoje muda de significado. Cada item leva um te
 7. **`addElement`, `addFieldset`, `addGroup` e `addButton` devolvem o objeto criado.**
 8. **`Form->get()` idempotente.** Com as mesmas opções devolve a mesma instância; só falha quando as opções são diferentes.
 9. **Os campos técnicos não entram na entidade.** `_csrfToken`, `___timestamp` e qualquer elemento `readOnly` cujo valor vem do servidor.
-10. **`submittedData()` deixa de alterar o `Request`.**
+10. ~~**`submittedData()` deixa de alterar o `Request`.**~~ Passa para a 4.0. Os controllers das aplicações leem os campos do formulário diretamente do pedido, sem a chave do formulário (506 leituras de `$this->request->data('campo')`, por exemplo `send_invite` em acertev). Essas leituras dependem deste efeito.
 11. **Marcar como obsoletos (`E_USER_DEPRECATED`):**
     - os métodos `translate()`, `allow()`, `deny()` e `startup()`, e o argumento de `isValid($callback)`;
     - as chaves de configuração `elements`, `fieldsets`, `groups` e `buttons`;
@@ -150,8 +150,9 @@ Impacto nas aplicações: nenhum código tem de mudar. Os `toArray()` reescritos
 
    O `'data' => $entidade` do `Form->get()` fica igual.
 4. **Remover** o que foi marcado como obsoleto na 3.2, o `type` como sinónimo de `element` (já marcado como compatibilidade) e o recuo silencioso para `Element` com um `element` desconhecido, que passa a lançar uma exceção logo ao carregar.
-5. **Password na edição.** Um elemento `password` vazio não altera a entidade (opção `'keepWhenEmpty' => true` por omissão).
-6. **Tipos PHP 8** nas assinaturas públicas (`: static`, `?bool`…), mantendo o estilo get/set num só método do resto do core.
+5. **`submittedData()` deixa de alterar o `Request`** (vinda da 3.2). Migração: `$this->request->data('campo')` passa a `$form->value('campo')`, ou `$this->request->data('form.campo')`.
+6. **Password na edição.** Um elemento `password` vazio não altera a entidade (opção `'keepWhenEmpty' => true` por omissão).
+7. **Tipos PHP 8** nas assinaturas públicas (`: static`, `?bool`…), mantendo o estilo get/set num só método do resto do core.
 
 Impacto estimado: o ponto 1 muda o comportamento de todos os formulários de edição, mas só em pedidos inválidos, em que as aplicações já fazem `return` sem gravar (o padrão da secção 1). O risco está nas que gravam alguma coisa da entidade mesmo com o formulário inválido; procuro esses casos antes da 4.0.
 
