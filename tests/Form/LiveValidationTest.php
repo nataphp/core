@@ -16,16 +16,21 @@ use PHPUnit\Framework\TestCase;
 
 class LiveValidationTest extends TestCase {
 
+    private $_development;
+
     private $_valueAsKey;
 
     protected function setUp(): void {
         $this->_valueAsKey = OptionRegistry::valueAsKey();
         OptionRegistry::valueAsKey(true);
+        $this->_development = Configure::read('development');
+        Configure::write('development', true);
         Renderer::reset();
     }
 
     protected function tearDown(): void {
         OptionRegistry::valueAsKey($this->_valueAsKey);
+        Configure::write('development', $this->_development);
         Renderer::reset();
     }
 

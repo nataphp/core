@@ -64,11 +64,11 @@ class Range extends Input {
             'label' => null
         );
 
-        if ($config['min']) {
+        if ($config['min'] !== null) {
             $this->_min = $config['min'];
         }
 
-        if ($config['max']) {
+        if ($config['max'] !== null) {
             $this->_max = $config['max'];
         }
 
@@ -76,6 +76,29 @@ class Range extends Input {
             $this->_step = $config['step'];
         }
 
+    }
+
+/**
+ * Validation: a number between min and max (0 and 100 when not set, as
+ * the browser's).
+ *
+ * @param string $data Data to be validated
+ * @return boolean True if valid, false otherwise
+ */
+    protected function _valid($data) {
+        if (!is_numeric($data)) {
+            $this->_error = __('Must be a number.');
+            return false;
+        }
+
+        $min = $this->_min ?? 0;
+        $max = $this->_max ?? 100;
+        if ($data < $min || $data > $max) {
+            $this->_error = __('Must be between %s and %s.', [$min, $max]);
+            return false;
+        }
+
+        return true;
     }
 
 /**

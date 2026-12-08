@@ -15,7 +15,9 @@
 
 namespace Nata\Form\Element;
 
+use DateTime;
 use Nata\I18n\Time;
+use Nata\I18n\Time\LocalizedDateParser;
 use Nata\Utility\Validation;
 
 /**
@@ -75,7 +77,23 @@ class Date extends BaseTime {
             return false; // new Time() of an invalid date throws
         }
 
-        $time = new Time($data, $this->timezone());
+        // In the element's format, as is. Otherwise the date of the user's
+        // locale ("08/12/2026" is 8 December in pt_PT): the one
+        // Validation::date() read, saved in the element's format, never
+        // read again by new Time() as the US 12 August.
+        $date = $data;
+        $exact = DateTime::createFromFormat('!' . $this->_format, $data);
+        if ($exact !== false && $exact->format($this->_format) === $data) {
+            $date = $exact->format('Y-m-d');
+        } elseif ($this->_regex === null) {
+            $parsed = LocalizedDateParser::parseToTime($data, null, $this->timezone());
+            if ($parsed !== null) {
+                $date = $parsed->format('Y-m-d');
+                $this->data($parsed->format($this->_format));
+            }
+        }
+
+        $time = new Time($date, $this->timezone());
         if ($this->maxDate()) {
             $maxDate = new Time($this->maxDate(), $this->timezone());
             $maxDate->timezone('UTC');

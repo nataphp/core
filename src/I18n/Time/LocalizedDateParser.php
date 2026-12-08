@@ -70,8 +70,9 @@ class LocalizedDateParser {
  */
 	public static function parseToTime(string $input, string|DateTimeZone|null $locale = null, string|DateTimeZone|null $timezone = null): ?Time {
         $result = self::_parseToLocalizedTime($input, $locale, $timezone);
-        // Fallback to English if no result
-        if ($result === null && !str_contains(strtolower($input), 'en')) {
+        // Fallback to English if no result, only for words ("November 18,
+        // 2025"): a numeric date of the locale is never read as M/d/y
+        if ($result === null && preg_match('/\p{L}/u', $input) && !str_contains(strtolower($input), 'en')) {
             $result = self::_parseToLocalizedTime($input, 'en', $timezone);
         }
         return $result;
@@ -116,6 +117,10 @@ class LocalizedDateParser {
 			[IntlDateFormatter::LONG,   IntlDateFormatter::MEDIUM],
 			[IntlDateFormatter::MEDIUM, IntlDateFormatter::SHORT],
 			[IntlDateFormatter::MEDIUM, IntlDateFormatter::MEDIUM],
+			// The locale's numeric date (M/d/yy in en_US, dd/MM/yy in pt_PT),
+			// before the d/m fallbacks below
+			[IntlDateFormatter::SHORT,  IntlDateFormatter::SHORT],
+			[IntlDateFormatter::SHORT,  IntlDateFormatter::NONE],
 		];
 		foreach ($stylePairs as [$dateStyle, $timeStyle]) {
 			$fmt = new IntlDateFormatter(
@@ -124,8 +129,11 @@ class LocalizedDateParser {
 				$timeStyle,
 				$timezone instanceof DateTimeZone ? $timezone : null
 			);
-			$ts = $fmt->parse($input);
-			if ($ts !== false) {
+			$fmt->setLenient(false); // 13/12/2026 in en_US is no date, not 2027-01-12
+			// The whole input: "08/12/2026 14:30" is no date of dd/MM/y
+			$position = 0;
+			$ts = $fmt->parse($input, $position);
+			if ($ts !== false && $position === mb_strlen($input, 'UTF-8')) {
 				return new Time((int)$ts, $timezone);
 			}
 		}
@@ -141,8 +149,11 @@ class LocalizedDateParser {
 				null,
 				$pattern
 			);
-			$ts = $fmt->parse($input);
-			if ($ts !== false) {
+			$fmt->setLenient(false); // 13/12/2026 in en_US is no date, not 2027-01-12
+			// The whole input: "08/12/2026 14:30" is no date of dd/MM/y
+			$position = 0;
+			$ts = $fmt->parse($input, $position);
+			if ($ts !== false && $position === mb_strlen($input, 'UTF-8')) {
 				return new Time((int)$ts, $timezone);
 			}
 		}
@@ -219,6 +230,13 @@ class LocalizedDateParser {
 	protected static function _patternsForLocale(string $locale): array {
 		$l = strtolower(str_replace('_', '-', $locale));
 
+		// The locale's numeric date, alone or with a time (M/d/y in en_US,
+		// d/M/y in pt_PT), before the d/m fallbacks of $common. d and M
+		// also read 08 and 12; y also reads 26 and 2026.
+		$short = (new IntlDateFormatter($locale, IntlDateFormatter::SHORT, IntlDateFormatter::NONE))->getPattern();
+		$date = preg_replace(['/d+/', '/M+/', '/y+/'], ['d', 'M', 'y'], $short);
+		$numeric = [$date, "$date HH:mm", "$date, HH:mm", "$date h:mm a", "$date, h:mm a"];
+
 		$common = [
 			// With weekday, with/without comma
 			"EEEE, d MMMM yyyy HH:mm",
@@ -251,7 +269,7 @@ class LocalizedDateParser {
 				"d 'de' MMMM yyyy",
 				"EEEE, d, MMMM yyyy",
 			];
-			return array_merge($pt, $common);
+			return array_merge($pt, $numeric, $common);
 		}
 
 		if (str_starts_with($l, 'es')) {
@@ -261,7 +279,7 @@ class LocalizedDateParser {
 				"d 'de' MMMM 'de' yyyy HH:mm",
 				"d 'de' MMMM 'de' yyyy",
 			];
-			return array_merge($es, $common);
+			return array_merge($es, $numeric, $common);
 		}
 
 		if (str_starts_with($l, 'fr')) {
@@ -271,11 +289,11 @@ class LocalizedDateParser {
 				"d MMMM yyyy HH:mm",
 				"d MMMM yyyy",
 			];
-			return array_merge($fr, $common);
+			return array_merge($fr, $numeric, $common);
 		}
 
 		// Default
-		return $common;
+		return array_merge($numeric, $common);
 	}
 
 /**

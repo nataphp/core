@@ -19,6 +19,7 @@
 {if $field.fieldset}<fieldset class="{$field.class}" {$field.groupAttrs}>{else}<div class="{$field.class}">{/if}
     {$smarty.capture.label}
     {$field.control}
+    {$field.counter}
     {if $field.description !== ''}
         <p id="{$field.descriptionId}" class="{$field.descriptionClass}">{$field.description}</p>
     {/if}

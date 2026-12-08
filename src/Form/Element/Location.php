@@ -129,16 +129,21 @@ class Location extends Input {
     protected function _valid($data) {
         $error = $latitude = $longitude = null;
 
-        if (strpos($data, ',') === false) {
+        $parts = explode(',', (string)$data);
+        if (count($parts) !== 2) {
             $error = __('Latitude and longitude must be separated by a comma (e.g. 45.3454656, -34.435632)!');
         } else {
-            list($latitude, $longitude) = array_map('trim', explode(',', $data));
+            list($latitude, $longitude) = array_map('trim', $parts);
             if (!is_numeric($latitude) && !is_numeric($longitude)) {
                 $error = __('Latitude and longitude must be numeric!');
             } elseif (!is_numeric($latitude)) {
                 $error = __('Latitude must be numeric!');
             } elseif (!is_numeric($longitude)) {
                 $error = __('Longitude must be numeric!');
+            } elseif ($latitude < -90 || $latitude > 90) {
+                $error = __('Latitude must be between -90 and 90!');
+            } elseif ($longitude < -180 || $longitude > 180) {
+                $error = __('Longitude must be between -180 and 180!');
             }
         }
 

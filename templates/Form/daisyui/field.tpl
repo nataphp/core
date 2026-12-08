@@ -19,6 +19,7 @@
         </{$field.labelTag}>
     {/if}
     {$field.control}
+    {$field.counter}
     {if $field.description !== ''}
         <p id="{$field.descriptionId}" class="{$field.descriptionClass}">{$field.description}</p>
     {/if}

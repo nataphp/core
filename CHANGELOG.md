@@ -33,6 +33,20 @@ layout and classes. See `src/Form/README.md`.
 - **The JSON response of a submitted form only goes to AJAX requests**
   (`X-Requested-With: XMLHttpRequest` or `Accept: application/json`); a
   native submit gets the page, with the errors in it.
+- **A field with only a maximum length shows a counter (`37/100`) instead of
+  the sentence "Maximum of 100 characters".** The sentence stays for an exact
+  length, a minimum and a range. `'description' => false` hides it; a theme
+  turns the counter off with `'counter' => false`.
+- **Stricter validation** (the form is the app's gatekeeper):
+  - a field of one value (date, number, decimal, location, radio, select
+    without `multiple`…) posted as an array is an error ("Invalid value.");
+    `number`, `decimal` and `fiscalId` take one value even with `multiple`;
+  - `range` checks it is a number between `min` and `max` (0 and 100 when not
+    set, as the browser's); a `min` of 0 is kept;
+  - `location` needs exactly two numbers, a latitude from -90 to 90 and a
+    longitude from -180 to 180;
+  - `week` is an ISO week (`2026-W49`), week 53 only in years with one;
+  - `rating` is a number from 0 to 5, whole with `fullStar`.
 
 ### Added
 
@@ -59,6 +73,9 @@ layout and classes. See `src/Form/README.md`.
   action it is such a request. Not a middleware: the form needs the
   controller's context (data, options, permissions).
 - The form scripts set and clear `aria-invalid` with the error.
+- **Character counter** (`<span data-nata-counter-for>`, updated by the form
+  scripts as the user types; `aria-describedby` points to it), with the
+  theme classes `counter` and `counter.limit`.
 - Rendering is about 15× faster (one Smarty for every field instead of one
   View per element): a 30-field form went from ~49 ms to ~3.3 ms.
 
@@ -74,6 +91,23 @@ layout and classes. See `src/Form/README.md`.
   second submit got 403).
 - `{Form->open}` no longer changes the form's attributes.
 - A group row without title no longer raises a deprecation (`strpos(null)`).
+- **A value a user can post never throws (a 500).** An array posted to a
+  date, datetime, time, month, decimal, fiscal ID or location field threw a
+  `TypeError`; a nested array posted to a select, radio or checkbox threw a
+  `RuntimeException`. They are now validation errors.
+- `email` with `multiple` rejected every valid list.
+- `url` rejected a host that starts with "http" (`httpbin.org`): the scheme
+  is now detected as such, not by the text "http".
+- **A localized date is the date of the user's locale:** `08/12/2026` passed
+  the validation as 8 December (pt) and was then checked against
+  `minDate`/`maxDate` and saved as 12 August. The date is now saved in the
+  element's format (`2026-12-08`).
+- `LocalizedDateParser` reads strictly and the whole input: `13/12/2026` in
+  en_US is no longer 12 January 2027, `08/12/2026 14:30` keeps its time, a
+  numeric date never falls back to the English (month first) order, and the
+  locale's own numeric format (M/d/y in en_US) comes before the d/m fallback.
+- The sentence of a field with a minimum and a maximum length ("Minimum of
+  %d and maximum of %d characters") was never shown.
 
 ### Deprecated
 

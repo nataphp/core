@@ -17,6 +17,7 @@
     {/if}
     <div class="flex-1 min-w-0">
         {$field.control}
+        {$field.counter}
         {if $field.description !== ''}
             <p id="{$field.descriptionId}" class="{$field.descriptionClass}">{$field.description}</p>
         {/if}

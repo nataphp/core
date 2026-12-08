@@ -194,14 +194,18 @@ class Input extends Element {
             return;
         }
 
+        // Only a maximum: the field shows a counter instead (see Theme::counter())
+        $min = $this->_minLength;
+        $max = $this->_maxLength;
+        if (is_array($this->_between) && count($this->_between) === 2) {
+            [$min, $max] = array_values($this->_between);
+        }
         if ($this->_length) {
             $this->_description = __('Length of %d characters', $this->_length);
-        } elseif ($this->_minLength) {
-            $this->_description = __('Minimum length of %d characters', $this->_minLength);
-        } elseif ($this->_maxLength) {
-            $this->_description = __('Maximum length of %d characters', $this->_maxLength);
-        } elseif ($this->_minLength && $this->_maxLength) {
-            $this->_description = __('Minimum of %d and maximum of %d characters', [$this->_minLength, $this->_maxLength]);
+        } elseif ($min && $max) {
+            $this->_description = __('Minimum of %d and maximum of %d characters', [$min, $max]);
+        } elseif ($min) {
+            $this->_description = __('Minimum length of %d characters', $min);
         }
     }
 
@@ -281,6 +285,16 @@ class Input extends Element {
         }
         $this->_multiple = $multiple;
         return $this;
+    }
+
+/**
+ * An array only with multiple values or translations: a field of one value
+ * posted as name[]=... is an error, not a TypeError further on.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return (bool)$this->_multiple || (bool)$this->_translate;
     }
 
 /**

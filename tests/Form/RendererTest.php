@@ -17,6 +17,8 @@ use PHPUnit\Framework\TestCase;
 
 class RendererTest extends TestCase {
 
+    private $_development;
+
     private $_valueAsKey;
 
     private $_themes;
@@ -26,12 +28,15 @@ class RendererTest extends TestCase {
         OptionRegistry::valueAsKey(true);
         $this->_themes = Configure::read('Form');
         Configure::write('Form.theme', 'daisyui');
+        $this->_development = Configure::read('development');
+        Configure::write('development', true);
         Renderer::reset();
     }
 
     protected function tearDown(): void {
         OptionRegistry::valueAsKey($this->_valueAsKey);
         Configure::write('Form', $this->_themes);
+        Configure::write('development', $this->_development);
         Renderer::reset();
     }
 
@@ -94,7 +99,7 @@ class RendererTest extends TestCase {
         $html = $this->_control(['type' => 'text', 'name' => 'title', 'required' => true, 'maxLength' => 10, 'value' => 'a"b'], ['attrs' => ['data-flag' => false, 'autofocus' => true]]);
 
         $this->assertSame(
-            '<input id="test-title" name="test[title]" type="text" value="a&quot;b" class="input input-bordered w-full" autofocus required maxlength="10" aria-describedby="test-title-description test-title-error" data-flag="false">',
+            '<input id="test-title" name="test[title]" type="text" value="a&quot;b" class="input input-bordered w-full" autofocus required maxlength="10" aria-describedby="test-title-counter test-title-error" data-flag="false">',
             $html
         );
     }
@@ -209,6 +214,57 @@ class RendererTest extends TestCase {
 
         $this->expectException(FormException::class);
         (new Form(['form' => 'test', 'submittedData' => []]))->theme('daisyui');
+    }
+
+    public function testOnlyAMaximumGetsACounterNotASentence(): void {
+        $html = $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title', 'maxLength' => 100, 'value' => 'ção']);
+
+        $this->assertStringNotContainsString('Maximum length', $html);
+        $this->assertStringContainsString('<span id="test-title-counter" class="block text-xs text-base-content/60 text-right mt-1 tabular-nums" data-nata-counter-for="test-title" data-max="100" data-limit-class="text-error">3/100</span>', $html);
+        $this->assertStringContainsString('aria-describedby="test-title-counter test-title-error"', $html);
+    }
+
+    public function testTheCounterAtTheLimit(): void {
+        $html = $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title', 'maxLength' => 3, 'value' => 'abc']);
+
+        $this->assertStringContainsString('tabular-nums text-error"', $html);
+    }
+
+    public function testMinimumExactAndRangeGetTheirSentenceAndNoCounter(): void {
+        $cases = [
+            ['minLength' => 3, 'Minimum length of 3 characters'],
+            ['length' => 9, 'Length of 9 characters'],
+            ['minLength' => 2, 'maxLength' => 10, 'Minimum of 2 and maximum of 10 characters'],
+            ['between' => [2, 10], 'Minimum of 2 and maximum of 10 characters'],
+        ];
+        foreach ($cases as $i => $case) {
+            $sentence = array_pop($case);
+            $html = $this->_field(['type' => 'text', 'name' => 'f' . $i, 'label' => 'F'] + $case);
+            $this->assertStringContainsString($sentence, $html, json_encode($case));
+            $this->assertStringNotContainsString('-counter', $html, json_encode($case));
+        }
+    }
+
+    public function testNoCounterWhenTheMaximumIsRemovedOrTheThemeSaysNo(): void {
+        $element = ['type' => 'text', 'name' => 'title', 'label' => 'Title', 'maxLength' => 10];
+        $this->assertStringNotContainsString('-counter', $this->_field($element, ['attrs' => ['maxlength' => false]]));
+        $this->assertStringContainsString('data-max="5"', $this->_field($element, ['attrs' => ['maxlength' => 5]]));
+
+        Configure::write('Form.themes.quiet', ['extends' => 'daisyui', 'counter' => false]);
+        $this->assertStringNotContainsString('-counter', $this->_field($element, ['theme' => 'quiet']));
+        Configure::write('Form.themes.counted', ['extends' => 'daisyui', 'constraints' => ['maxlength' => false]]);
+        $this->assertStringNotContainsString('-counter', $this->_field($element, ['theme' => 'counted']));
+    }
+
+    public function testNoCounterOnWidgetsWithoutText(): void {
+        $this->assertStringNotContainsString('-counter', $this->_field(['type' => 'number', 'name' => 'n', 'label' => 'N', 'maxLength' => 3]));
+        $this->assertStringContainsString('-counter', $this->_field(['type' => 'textarea', 'name' => 'bio', 'label' => 'Bio', 'maxLength' => 300]));
+    }
+
+    public function testDescriptionFalseHidesTheSentence(): void {
+        $html = $this->_field(['type' => 'text', 'name' => 'pin', 'label' => 'PIN', 'length' => 4, 'description' => false]);
+
+        $this->assertStringNotContainsString('Length of', $html);
     }
 
     public function testTheNataTheme(): void {

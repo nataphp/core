@@ -61,6 +61,8 @@ class Theme {
                 'label' => 'block mb-1.5 text-sm font-medium text-gray-700',
                 'required' => 'text-red-500 ml-0.5',
                 'description' => 'mt-1 text-xs text-gray-500',
+                'counter' => 'block mt-1 text-xs text-gray-500 text-right tabular-nums',
+                'counter.limit' => 'text-red-500',
                 'error' => '',
                 'input' => 'w-full px-3 py-2.5 text-sm bg-white text-gray-900 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 relative focus:z-10 transition placeholder:text-gray-400 disabled:opacity-50 disabled:bg-gray-50 disabled:cursor-not-allowed',
                 'input.color' => 'h-10 w-20 cursor-pointer rounded-lg border border-gray-300 p-1 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition disabled:opacity-50 disabled:cursor-not-allowed',
@@ -104,6 +106,8 @@ class Theme {
                 'label' => 'label',
                 'required' => 'text-error',
                 'description' => 'text-sm text-base-content/70 mt-1',
+                'counter' => 'block text-xs text-base-content/60 text-right mt-1 tabular-nums',
+                'counter.limit' => 'text-error',
                 'error' => '',
                 'input' => 'input input-bordered w-full',
                 'input.color' => 'input input-bordered w-20 p-1',
@@ -195,6 +199,13 @@ class Theme {
     protected $_groups;
 
 /**
+ * Character counter of fields with only a maximum length; null: as the parent.
+ *
+ * @var bool|null
+ */
+    protected $_counter;
+
+/**
  * Resolved classes (cache of class()).
  *
  * @var array<string, string>
@@ -263,6 +274,8 @@ class Theme {
         $this->_labelable = (array)($config['labelable'] ?? []) + (array)($core['labelable'] ?? []);
         $this->_constraints = (array)($config['constraints'] ?? []) + (array)($core['constraints'] ?? []);
         $this->_groups = $config['groups'] ?? $core['groups'] ?? null;
+        $counter = $config['counter'] ?? $core['counter'] ?? null;
+        $this->_counter = $counter === null ? null : (bool)$counter;
 
         // A theme of the app extends 'nata' unless it says otherwise; a core
         // theme extends nothing
@@ -362,6 +375,21 @@ class Theme {
             }
         }
         return 'role';
+    }
+
+/**
+ * Whether a field with only a maximum length shows a character counter
+ * (`37/100`) instead of a sentence. Off: `'counter' => false` in the theme.
+ *
+ * @return bool
+ */
+    public function counter(): bool {
+        for ($theme = $this; $theme !== null; $theme = $theme->_parent) {
+            if ($theme->_counter !== null) {
+                return $theme->_counter;
+            }
+        }
+        return true;
     }
 
 /**

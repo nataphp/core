@@ -39,16 +39,25 @@ class Url extends Input {
  * @return boolean True if valid, false otherwise
  */
     protected function _valid($data) {
-        // normalize
-        if (strpos($data, 'http') === false) {
-            $data = 'http://' . $data;
+        $urls = [];
+        // Multiple: each URL of the list
+        foreach ((array)$data as $key => $url) {
+            if (!is_string($url)) {
+                $this->_error = __('It must be a valid URL.');
+                return false;
+            }
+            // Without a scheme ("example.com", "httpbin.org"), http://
+            if (!preg_match('~^[a-z][a-z0-9+.-]*://~i', $url)) {
+                $url = 'http://' . $url;
+            }
+            if (!Validation::url($url, true)) {
+                $this->_error = __('It must be a valid URL.');
+                return false;
+            }
+            $urls[$key] = $url;
         }
-        if (!Validation::url($data, true)) {
-            $this->_error = __('It must be a valid URL.');
-        } else {
-            $this->data($data);
-        }
-        return $this->_error === null;
+        $this->data(is_array($data) ? $urls : reset($urls));
+        return true;
     }
 
 /**

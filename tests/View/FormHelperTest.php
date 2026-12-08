@@ -18,6 +18,8 @@ use ReflectionProperty;
 
 class FormHelperTest extends TestCase {
 
+    private $_development;
+
     private $_valueAsKey;
 
     private $_config;
@@ -29,6 +31,8 @@ class FormHelperTest extends TestCase {
         OptionRegistry::valueAsKey(true);
         $this->_config = Configure::read('Form');
         Configure::write('Form.theme', 'daisyui');
+        $this->_development = Configure::read('development');
+        Configure::write('development', true);
         Renderer::reset();
         $deprecated = new ReflectionProperty(FormHelper::class, '_deprecated');
         $deprecated->setAccessible(true);
@@ -43,6 +47,7 @@ class FormHelperTest extends TestCase {
         restore_error_handler();
         OptionRegistry::valueAsKey($this->_valueAsKey);
         Configure::write('Form', $this->_config);
+        Configure::write('development', $this->_development);
         Renderer::reset();
     }
 

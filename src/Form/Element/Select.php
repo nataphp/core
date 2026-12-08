@@ -84,8 +84,8 @@ class Select extends Element {
 
         // Remove empty values
         if ($this->_multiple && $this->_data->request()) {
-            $data = $this->_data->request();
-            $data = array_map('trim', $data);
+            $data = (array)$this->_data->request();
+            $data = array_map(fn($value) => is_scalar($value) ? trim((string)$value) : $value, $data);
             $data = Hash::filter($data);
             $data = array_values($data);
             $this->_data->request($data);
@@ -177,6 +177,15 @@ class Select extends Element {
         $this->_multiple = $multiple;
 
         return $this;
+    }
+
+/**
+ * An array only with multiple values.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return (bool)$this->_multiple;
     }
 
 /**

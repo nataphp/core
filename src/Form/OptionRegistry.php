@@ -19,7 +19,6 @@ use Nata\Form\Element;
 use Nata\Form\Option;
 use Nata\Form\OptionGroup;
 use Nata\ORM\Behavior\Enum\EnumItem;
-use RuntimeException;
 use JsonSerializable;
 
 /**
@@ -268,11 +267,10 @@ class OptionRegistry implements JsonSerializable {
             $data = array($data);
         }
 
-        $data = array_filter($data, function ($val) use ($element) {
-            if (is_array($val)) {
-                throw new RuntimeException(sprintf('Invalid data/value passed to element "%s". Expected array of strings, nested array was given.', $element->name()));
-            }
-            return strlen((string)$val) > 0;
+        // A nested array or an object is posted data no option has: it
+        // selects nothing, and the element's validation reports it
+        $data = array_filter($data, function ($val) {
+            return is_scalar($val) && strlen((string)$val) > 0;
         });
 
         // The "none" option is the selected one while the field has no value.

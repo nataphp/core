@@ -57,6 +57,15 @@ class Radio extends Element {
     }
 
 /**
+ * A radio has one value: an array is an error.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return false;
+    }
+
+/**
  * Before render.
  *
  * @param \Nata\Event\Event $event Event instance

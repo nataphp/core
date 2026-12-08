@@ -124,6 +124,20 @@ class Rating extends Input {
  * @param \Nata\Event\Event $event Event instance
  * @return \Nata\Event\Event
  */
+/**
+ * Validation: from 0 to 5 stars, whole stars with fullStar.
+ *
+ * @param string $data Data to be validated
+ * @return boolean True if valid, false otherwise
+ */
+    protected function _valid($data) {
+        if (!is_numeric($data) || $data < 0 || $data > 5 || ($this->_fullStar && floor((float)$data) != $data)) {
+            $this->_error = __('Must be a rating from 0 to 5.');
+            return false;
+        }
+        return true;
+    }
+
     public function beforeRender($event) {
         parent::beforeRender($event);
 

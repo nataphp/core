@@ -99,9 +99,12 @@ class Email extends Input {
  * @return boolean True if valid, false otherwise
  */
     protected function _valid($data) {
-        if (!Validation::email($data)) {
-            $this->_error = __('This email is invalid.');
-            return false;
+        // Multiple: each email of the list
+        foreach ((array)$data as $email) {
+            if (!is_string($email) || !Validation::email($email)) {
+                $this->_error = __('This email is invalid.');
+                return false;
+            }
         }
         return true;
     }

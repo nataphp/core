@@ -437,7 +437,23 @@ class Renderer {
             $labelAttrs = 'id="' . Widget::h($id . '-label') . '"';
         }
 
-        $describedBy = trim(($description !== '' ? $id . '-description ' : '') . $id . '-error');
+        $counterMax = static::_counterMax($element, $options, $theme, $widget);
+        $counter = '';
+        if ($counterMax !== null) {
+            $value = $element->getValueOutput();
+            $count = is_string($value) ? mb_strlen(str_replace("
+", "
+", $value)) : 0;
+            $counter = Widget::tag('span', [
+                'id' => $id . '-counter',
+                'class' => Widget::classes($theme->class('counter'), $count >= $counterMax ? $theme->class('counter.limit') : ''),
+                'data-nata-counter-for' => $id,
+                'data-max' => $counterMax,
+                'data-limit-class' => $theme->class('counter.limit'),
+            ], $count . '/' . $counterMax);
+        }
+
+        $describedBy = trim(($description !== '' ? $id . '-description ' : '') . ($counter !== '' ? $id . '-counter ' : '') . $id . '-error');
 
         return [
             'id' => $id,
@@ -458,6 +474,9 @@ class Renderer {
             'description' => $description === '' ? '' : ($allowHtml ? $description : Widget::h($description)),
             'descriptionId' => $id . '-description',
             'descriptionClass' => $theme->class('description'),
+            'counter' => $counter,
+            'counterId' => $id . '-counter',
+            'counterMax' => $counterMax,
             'error' => Widget::h($error),
             'errorId' => $id . '-error',
             'errorClass' => Widget::classes('nata-field-error', $invalid ? 'nata-field-error--visible' : '', $theme->class('error')),
@@ -571,6 +590,40 @@ class Renderer {
             $attrs[$name] = $value;
         }
         return $attrs;
+    }
+
+/**
+ * Maximum of the character counter: a text field with only a maximum length
+ * (a minimum or exact length gets its sentence instead), when the theme has
+ * the counter and keeps `maxlength`. `attrs=['maxlength' => …]` of the render
+ * wins (false: no counter).
+ *
+ * @param \Nata\Form\Element $element Element
+ * @param array $options Render options
+ * @param \Nata\Form\Theme $theme Theme
+ * @param \Nata\Form\Widget\Widget $widget Widget
+ * @return int|null
+ */
+    protected static function _counterMax(Element $element, array $options, Theme $theme, Widget $widget): ?int {
+        if (!$theme->counter() || !$theme->constraint('maxlength') || !$widget->textConstraints($element)) {
+            return null;
+        }
+        // A number is typed in a text input, but it is not text
+        if ($element instanceof \Nata\Form\Element\Number) {
+            return null;
+        }
+        // One input per language: no single count
+        if (method_exists($element, 'translate') && $element->translate()) {
+            return null;
+        }
+        if (array_key_exists('maxlength', $options['attrs'])) {
+            $max = $options['attrs']['maxlength'];
+            return is_numeric($max) && (int)$max > 0 ? (int)$max : null;
+        }
+        $between = $element->between();
+        $hasMin = $element->length() || $element->minLength() || (is_array($between) && count($between) === 2);
+        $max = $element->maxLength();
+        return !$hasMin && $max ? (int)$max : null;
     }
 
 /**

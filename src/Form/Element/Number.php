@@ -267,6 +267,16 @@ class Number extends Input {
     }
 
 /**
+ * A number has one value (no multiple, no translations): an array is an
+ * error.
+ *
+ * @return bool
+ */
+    protected function _acceptsArray(): bool {
+        return false;
+    }
+
+/**
  * Validation.
  *
  * @param string $data Data to be validated
@@ -309,6 +319,13 @@ class Number extends Input {
  */
     protected function _toNumber($value) {
         if ($value === null) {
+            return $value;
+        }
+        // Each value of a list; a nested array is left for the validation
+        if (is_array($value)) {
+            return array_map(fn($item) => is_scalar($item) ? $this->_toNumber($item) : $item, $value);
+        }
+        if (!is_scalar($value)) {
             return $value;
         }
 
