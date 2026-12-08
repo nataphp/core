@@ -177,9 +177,9 @@ Escritos em `tests/Form/`:
 | `FormContractTest.php`: o contrato da secção 2 | 29 | 3 |
 | `ElementRulesTest.php`: regras dos elementos descritas na documentação | 14 | 11 |
 
-Uma falha conhecida é um caso marcado como incompleto com o seu identificador (`FORM-n`, em `tests/Form/Support/KnownIssues.php`). Quando o bug é corrigido, o caso falha e pede que se tire o identificador, para a correção ficar registada. A suite completa passa (1119 testes, 46 incompletos), também por ordem aleatória.
+Uma falha conhecida é um caso marcado como incompleto com o seu identificador (`FORM-n`, em `tests/Form/Support/KnownIssues.php`). Quando o bug é corrigido, o caso falha e pede que se tire o identificador, para a correção ficar registada. A suite completa passa (1120 testes, 46 incompletos), também por ordem aleatória.
 
-Já corrigidos na 3.2 (ramo `proposal/form-api`): FORM-20 e 21 (itens 1 e 2), FORM-22 a 24 (itens 3 e 4), FORM-32 (item 5), FORM-25 e 26 (itens 6 e 7), FORM-27 (item 8), FORM-28 (item 9) e FORM-31 (item 13).
+Já corrigidos na 3.2 (ramo `proposal/form-api`): FORM-20 e 21 (itens 1 e 2), FORM-22 a 24 (itens 3 e 4), FORM-32 (item 5), FORM-25 e 26 (itens 6 e 7), FORM-27 (item 8), FORM-28 (item 9) e FORM-31 (item 13). Item 11 feito, menos o `flattenData` (à espera da decisão 2); nenhuma aplicação usa a API marcada, fora o `4winners_old` (`isValid(function…)`).
 
 O que os testes mudaram na lista de bugs:
 

@@ -45,7 +45,7 @@ place for helpers that several forms share.
 | Method | When |
 |---|---|
 | `initialize()` | In the constructor, after the configuration is applied. Add the elements here and set form options. |
-| `startup()` | Right after `initialize()`. |
+| `startup()` | Right after `initialize()`. Deprecated since 3.2: use `initialize()`. |
 | `beforeValidation($event)` | At the start of `isValid()`. |
 | `afterValidation($event, $valid)` | At the end of `isValid()`. `$valid` is the result so far. See [rules across fields](#rules-across-fields-aftervalidation). |
 | `beforeRender($event)`, `afterRender($event)` | Only around `$form->render()`, which is what `{Form->render form=…}` calls. `{Form->open}` … `{Form->close}` does not fire them. |
@@ -618,13 +618,19 @@ call the method in `initialize()`.
 | `submittedData` | `submittedData()` | read from the request | give the data yourself (tests, a command) |
 | `attrs` | `attributes()` / `attrs()` | | extra attributes of `<form>` |
 | `csrfToken` | (component only) | `true` | `false`: no `_csrfToken` field |
-| `translate` | `translate()` | `false` | stored and returned, nothing else. Use `translate` on the elements. |
+| `translate` | `translate()` | `false` | deprecated since 3.2, no effect. Use `translate` on the elements. |
 
 Getters and setters share the name: `$form->ajax()` reads the value and
 `$form->ajax(false)` sets it (and returns the form). Other public methods:
 `request()`, `dataManager()`, `toArray()` / `jsonSerialize()` (the JSON
-above), `render()`, `className()`, `registryAlias()`. `allow()` and `deny()`
-exist but have no effect.
+above), `render()`, `className()`, `registryAlias()`.
+
+Deprecated since 3.2 (an `E_USER_DEPRECATED` notice, removed in 4.0), all of
+them without effect: `translate()`, `allow()`, `deny()`, the callback of
+`isValid($callback)` (never called), an overridden `startup()` (use
+`initialize()`), and the options `elements`, `fieldsets`, `groups` and
+`buttons` (add them in `initialize()`). `add('name', [list of elements])`
+is deprecated too: use `addGroup()`.
 
 Every option works with `false` too (`'ajax' => false`, `'clear' => false`),
 and a setter called later, in the controller, still changes the `<form>` tag

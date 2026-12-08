@@ -124,6 +124,43 @@ class FormContractTest extends TestCase {
         });
     }
 
+/**
+ * The deprecation notices a call raises.
+ */
+    private static function _deprecations(callable $call): array {
+        $messages = [];
+        set_error_handler(function ($level, $message) use (&$messages) {
+            $messages[] = $message;
+            return true;
+        }, E_USER_DEPRECATED);
+        try {
+            $call();
+        } finally {
+            restore_error_handler();
+        }
+        return $messages;
+    }
+
+    public function testTheDeadApiIsDeprecated(): void {
+        $this->_known(null, function () {
+            $form = $this->_form();
+            $this->assertSame([], self::_deprecations(fn () => $this->_form()), 'A plain form raises nothing');
+
+            $this->assertCount(1, self::_deprecations(fn () => $form->translate(true)));
+            $this->assertCount(1, self::_deprecations(fn () => $form->allow(['a'])));
+            $this->assertCount(1, self::_deprecations(fn () => $form->deny(['a'])));
+            $this->assertCount(1, self::_deprecations(fn () => $this->_form(['elements' => []])));
+            $this->assertCount(1, self::_deprecations(fn () => $this->_form(['translate' => true])));
+            $this->assertCount(1, self::_deprecations(fn () => $form->isValid(function () {})));
+
+            $messages = self::_deprecations(fn () => new class(['form' => 'f', 'action' => '/t', 'submittedData' => []]) extends Form {
+                public function startup() {}
+            });
+            $this->assertCount(1, $messages);
+            $this->assertStringContainsString('startup()', $messages[0]);
+        });
+    }
+
     public function testAddWithAnArrayAddsAnElementOrAButton(): void {
         $this->_known(null, function () {
             $form = $this->_form();

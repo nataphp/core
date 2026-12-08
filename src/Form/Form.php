@@ -332,6 +332,11 @@ class Form extends NataObject implements Listener, JsonSerializable {
         if ($config['translate'] !== null) {
             $this->translate($config['translate']);
         }
+        foreach (['fieldsets', 'elements', 'groups', 'buttons'] as $key) {
+            if ($config[$key] !== null) {
+                $this->_deprecated(sprintf('The "%s" option of a form has no effect and is deprecated: add them in initialize().', $key));
+            }
+        }
         if ($config['method'] !== null) {
             $this->_method = $config['method'];
         }
@@ -358,6 +363,10 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->config($config);
 
         $this->initialize();
+        if ((new \ReflectionMethod($this, 'startup'))->getDeclaringClass()->getName() !== self::class) {
+            // strtok: an anonymous class's name goes on after a NUL byte
+            $this->_deprecated(sprintf('%s::startup() is deprecated: use initialize().', strtok(static::class, "\0")));
+        }
         $this->startup();
 
         if ($this->hasEntity() && $this->_data->id > 0) {
@@ -377,6 +386,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
 /**
  * Startup.
  *
+ * @deprecated 3.2 Use initialize().
  * @return void
  */
     public function startup() {}
@@ -498,9 +508,11 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * Translate fields.
  *
  * @param bool $translate Disable form
+ * @deprecated 3.2 No effect: use the elements' translate option.
  * @return bool|$this
  */
     public function translate($translate = null) {
+        $this->_deprecated('Form::translate() has no effect and is deprecated: use the elements\' translate option.');
         if ($translate === null) {
             return $this->_translate;
         }
@@ -539,9 +551,11 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * to 'data'.
  *
  * @param string|array $allow Allowed field(s)
+ * @deprecated 3.2 No effect.
  * @return array|$this
  */
     public function allow($allow = null) {
+        $this->_deprecated('Form::allow() has no effect and is deprecated.');
         if ($allow === null) {
             return $this->_allow;
         }
@@ -553,9 +567,11 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * Get/Set list of fields that are allowed .
  *
  * @param string $form Form name
+ * @deprecated 3.2 No effect.
  * @return string Form name
  */
     public function deny($deny = null) {
+        $this->_deprecated('Form::deny() has no effect and is deprecated.');
         return $this;
     }
 
@@ -1085,6 +1101,9 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @return boolean True if valid, false otherwise
  */
     public function isValid($callback = null) {
+        if ($callback !== null) {
+            $this->_deprecated('The callback of Form::isValid() is never called and is deprecated: test the result instead.');
+        }
         if ($this->validateField()) {
             return $this->_isValidField();
         }
@@ -1409,6 +1428,16 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->_isValid = false;
 
         return $this;
+    }
+
+/**
+ * Report a deprecated use (E_USER_DEPRECATED).
+ *
+ * @param string $message Message
+ * @return void
+ */
+    protected function _deprecated(string $message) {
+        trigger_error($message, E_USER_DEPRECATED);
     }
 
 /**
