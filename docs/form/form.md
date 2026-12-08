@@ -375,11 +375,9 @@ $form = $this->Form->get('Contact', ['data' => $message]);
 `{Form->open form='Contact'}` in the template prints the **same** form, with
 its data and errors.
 
-- Call `$this->Form->get()` once per form per request. A second call with
-  options throws `RuntimeException: You cannot configure "Contact"…`. The
-  component always adds `csrfToken`, so even an identical second call
-  throws. Keep the instance, or use `FormRegistry::get('Contact')` without
-  options.
+- A second `$this->Form->get()` for the same form, with the same options
+  (or none), gives the same instance. With other options it throws
+  `RuntimeException: You cannot configure "Contact"…`.
 - `$this->Form->exists('Contact')` tells whether the class exists.
 - Without the component (a command, a test), call
   `new \App\Form\Contact(['form' => 'contact', 'data' => …])` or
@@ -395,7 +393,9 @@ array.
 - On `isValid()`, each **valid** field's value is set on the entity.
   Read-only and disabled fields keep the entity's value, or take their
   `value` when the entity is empty. Request keys that are not elements are
-  ignored. This protects against mass assignment.
+  ignored. This protects against mass assignment. The form's own fields,
+  `_csrfToken` and `___timestamp` (`Form::TECHNICAL_FIELDS`), are never set
+  on the entity.
 - Valid fields are set on the entity **even when another field is invalid**.
   Save only when `isValid()` is true.
 - An entity with an `id` adds the class `edit` to the `<form>`.
@@ -808,7 +808,6 @@ runs, and the action redirects after saving.
 
 These are behaviours of the current code that are easy to trip on:
 
-- **`$this->Form->get()` twice for the same form throws.** Keep the instance.
 - **`clear` is applied to every AJAX answer that has it**, errors included.
   Set it after a successful save.
 - **`{Form->render form=…}` of a form with fieldsets leaves out the form's
@@ -822,5 +821,4 @@ These are behaviours of the current code that are easy to trip on:
   empty array, not null), so `isValid()` runs on the first display.
 - **A group's `max` is not checked by the server**, and its string `title` is
   called as a function when a PHP function has that name.
-- **Valid fields are written to the entity even when the form is invalid**,
-  and so are `_csrfToken` and `___timestamp` when it is valid.
+- **Valid fields are written to the entity even when the form is invalid.**

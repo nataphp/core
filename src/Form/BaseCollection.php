@@ -396,6 +396,10 @@ class BaseCollection implements Iterator {
         if (!$element->isValid()) {
             return;
         }
+        // The form's own fields (CSRF token, timestamp) are not the record's
+        if (in_array((string)$index, Form::TECHNICAL_FIELDS, true)) {
+            return;
+        }
 
         $requestData = $element->data()->request();
         $modelData = $element->data()->model();

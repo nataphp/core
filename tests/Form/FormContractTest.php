@@ -368,7 +368,7 @@ class FormContractTest extends TestCase {
     }
 
     public function testTheTechnicalFieldsDoNotReachTheEntity(): void {
-        $this->_known('FORM-28', function () {
+        $this->_known(null, function () {
             $entity = self::_entity(['name' => 'Ana']);
             $form = $this->_form(['data' => $entity, 'timestamp' => '2026-12-08 10:00:00', 'submittedData' => [
                 'name' => 'Rita', '___timestamp' => strtotime('2026-12-08 10:00:00'),
@@ -444,7 +444,7 @@ class FormContractTest extends TestCase {
     }
 
     public function testTheRegistryGivesTheSameFormTwice(): void {
-        $this->_known('FORM-27', function () {
+        $this->_known(null, function () {
             $config = ['className' => Form::class, 'action' => '/t', 'submittedData' => []];
             $first = FormRegistry::get('Contract', $config);
             $this->assertSame($first, FormRegistry::get('Contract', $config));

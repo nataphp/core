@@ -65,6 +65,13 @@ class Form extends NataObject implements Listener, JsonSerializable {
     const VALIDATE_FIELD = '_validate_field';
 
 /**
+ * The form's own fields: posted and checked, never set on the record.
+ *
+ * @var string[]
+ */
+    const TECHNICAL_FIELDS = ['_csrfToken', '___timestamp'];
+
+/**
  * Check fields with the server as they change (`data-live-validate`).
  *
  * @var bool

@@ -69,7 +69,8 @@ class FormRegistry {
  */
     public static function get($alias, array $config = []) {
         if (static::isLoaded($alias)) {
-            if (!empty($config) && static::$_options[$alias] !== $config) {
+            // The same options again give the same form; other options are refused
+            if (!empty($config) && (static::$_options[$alias] ?? null) !== $config) {
                 throw new RuntimeException(sprintf(
                     'You cannot configure "%s", it already exists in the registry.',
                     $alias
@@ -77,6 +78,8 @@ class FormRegistry {
             }
             return static::$_instances[$alias];
         }
+        // Kept as given, to compare with a later get()
+        $given = $config;
 
         $config += [
             'form' => null,
@@ -109,9 +112,10 @@ class FormRegistry {
         $config['registryAlias'] = $alias;
         $config = Hash::expand($config);
 
-        static::$_options[$alias] = $config;
+        $instance = new $config['className']($config);
+        static::$_options[$alias] = $given;
 
-        return static::$_instances[$alias] = new $config['className']($config);
+        return static::$_instances[$alias] = $instance;
     }
 
 /**

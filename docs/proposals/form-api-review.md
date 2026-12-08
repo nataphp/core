@@ -127,7 +127,7 @@ Nada do que as aplicações fazem hoje muda de significado. Cada item leva um te
 6. **`add()` sem armadilha.** `add('nome', [config])` cria um elemento quando o array é uma configuração, ou seja, uma lista associativa com `element`, `type` ou `className`. O grupo fica só para `add('nome', [lista de elementos])` (`array_is_list`) e emite um aviso de obsoleto. Nenhuma aplicação usa `add()` com dois argumentos.
 7. **`addElement`, `addFieldset`, `addGroup` e `addButton` devolvem o objeto criado.**
 8. **`Form->get()` idempotente.** Com as mesmas opções devolve a mesma instância; só falha quando as opções são diferentes.
-9. **Os campos técnicos não entram na entidade.** `_csrfToken`, `___timestamp` e qualquer elemento `readOnly` cujo valor vem do servidor.
+9. **Os campos técnicos não entram na entidade.** `_csrfToken` e `___timestamp` (`Form::TECHNICAL_FIELDS`). Feito só para estes dois: um `readOnly` num registo novo grava o seu `value` na entidade de propósito (está documentado), por isso tirá-lo fica para decisão (secção 7).
 10. ~~**`submittedData()` deixa de alterar o `Request`.**~~ Passa para a 4.0. Os controllers das aplicações leem os campos do formulário diretamente do pedido, sem a chave do formulário (506 leituras de `$this->request->data('campo')`, por exemplo `send_invite` em acertev). Essas leituras dependem deste efeito.
 11. **Marcar como obsoletos (`E_USER_DEPRECATED`):**
     - os métodos `translate()`, `allow()`, `deny()` e `startup()`, e o argumento de `isValid($callback)`;
@@ -174,12 +174,12 @@ Escritos em `tests/Form/`:
 |---|---|---|
 | `ElementSmokeTest.php`: cada classe carrega (noutro processo); cada elemento desenha nos dois temas, vazio e com valor, sem avisos | 198 | 7 (`htmlTag`, `language`) |
 | `RoundTripTest.php`: ida e volta em `en` e `pt`; `valueAsKey(false)`; um valor vazio continua vazio | 141 | 25 |
-| `FormContractTest.php`: o contrato da secção 2 | 29 | 6 |
+| `FormContractTest.php`: o contrato da secção 2 | 29 | 4 |
 | `ElementRulesTest.php`: regras dos elementos descritas na documentação | 14 | 11 |
 
-Uma falha conhecida é um caso marcado como incompleto com o seu identificador (`FORM-n`, em `tests/Form/Support/KnownIssues.php`). Quando o bug é corrigido, o caso falha e pede que se tire o identificador, para a correção ficar registada. A suite completa passa (1119 testes, 49 incompletos), também por ordem aleatória.
+Uma falha conhecida é um caso marcado como incompleto com o seu identificador (`FORM-n`, em `tests/Form/Support/KnownIssues.php`). Quando o bug é corrigido, o caso falha e pede que se tire o identificador, para a correção ficar registada. A suite completa passa (1119 testes, 47 incompletos), também por ordem aleatória.
 
-Já corrigidos na 3.2 (ramo `proposal/form-api`): FORM-20 e 21 (itens 1 e 2), FORM-22 a 24 (itens 3 e 4), FORM-32 (item 5) e FORM-25 e 26 (itens 6 e 7).
+Já corrigidos na 3.2 (ramo `proposal/form-api`): FORM-20 e 21 (itens 1 e 2), FORM-22 a 24 (itens 3 e 4), FORM-32 (item 5), FORM-25 e 26 (itens 6 e 7), FORM-27 (item 8) e FORM-28 (item 9).
 
 O que os testes mudaram na lista de bugs:
 
@@ -200,3 +200,4 @@ O que os testes mudaram na lista de bugs:
 3. **`render()` e os eventos de render**: manter `$form->render()` (usado por `{Form->render form=…}`) e fazer os eventos correr também no `open`/`close`, ou retirar os eventos?
 4. **`duplicate()`**: alguém ainda precisa? Não há uso nem testes.
 5. **Ponto 1 da 4.0** (a entidade só muda quando o formulário é válido): é a mudança com mais valor e mais risco. Avançamos com ela?
+6. **`readOnly` num registo novo**: hoje grava o seu `value` na entidade (ex.: um `status` fixo). Manter, ou deixar de escrever qualquer `readOnly` na entidade (na 4.0)?
