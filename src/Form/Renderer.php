@@ -220,8 +220,8 @@ class Renderer {
         }
 
         $options = static::options($options);
-        $element->prepareRender();
         $theme = static::_theme($options);
+        $element->prepareRender($theme);
         $widgetName = static::widgetName($element, $options);
         $widget = static::widget($widgetName, $theme);
 
@@ -264,8 +264,8 @@ class Renderer {
         }
 
         $options = static::options($options);
-        $element->prepareRender();
         $theme = static::_theme($options);
+        $element->prepareRender($theme);
         $widgetName = static::widgetName($element, $options);
         $widget = static::widget($widgetName, $theme);
         $field = $widget instanceof \Nata\Form\Widget\Hidden ? null : static::_fieldData($element, $options, $theme, $widget, $widgetName);
@@ -284,8 +284,8 @@ class Renderer {
  */
     public static function fieldData(Element $element, array $options = []): array {
         $options = static::options($options);
-        $element->prepareRender();
         $theme = static::_theme($options);
+        $element->prepareRender($theme);
         $widgetName = static::widgetName($element, $options);
         $field = static::_fieldData($element, $options, $theme, static::widget($widgetName, $theme), $widgetName);
         $element->finishRender();

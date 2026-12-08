@@ -24,6 +24,11 @@ use Nata\I18n\Time\LocalizedDateParser;
  */
 class Datetime extends BaseTime {
 
+/**
+ * Format of the browser's input.
+ */
+    protected const HTML_FORMAT = 'Y-m-d\TH:i';
+
 
 /**
  * Validation: a date and time (the parse read it in the user's locale) of the format.
@@ -71,6 +76,17 @@ class Datetime extends BaseTime {
  */
     public function beforeRender($event) {
         parent::beforeRender($event);
+
+        // The browser's input: its value, min and max in its format
+        if ($this->native()) {
+            $this->attributes()->set([
+                'step' => $this->step(),
+                'min' => $this->_getMinDate('Y-m-d\TH:i'),
+                'max' => $this->_getMaxDate('Y-m-d\TH:i'),
+            ]);
+            $this->widgetType('datetimelocal');
+            return;
+        }
 
         $this->attributes()
             ->set([

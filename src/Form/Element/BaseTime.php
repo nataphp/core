@@ -15,6 +15,7 @@
 
 namespace Nata\Form\Element;
 
+use DateTime;
 use Nata\I18n\Time;
 
 /**
@@ -65,6 +66,14 @@ class BaseTime extends Input {
     protected $_disabledFuture;
 
 /**
+ * The JavaScript picker (true) or the browser's input (false); null: as
+ * the theme says (Theme::datePicker()).
+ *
+ * @var bool|null
+ */
+    protected $_datePicker;
+
+/**
  * Minimum date & time.
  *
  * @var \Nata\I18n\Time|string
@@ -108,6 +117,98 @@ class BaseTime extends Input {
 
 
 /**
+ * Get/set whether the field uses the JavaScript picker; null: as the theme
+ * says.
+ *
+ * @param bool|null $datePicker Picker
+ * @return $this|bool|null
+ */
+    public function datePicker($datePicker = null) {
+        if (func_num_args() === 0) {
+            return $this->_datePicker;
+        }
+        $this->_datePicker = $datePicker === null ? null : (bool)$datePicker;
+        return $this;
+    }
+
+/**
+ * Whether the field is the browser's own input (no picker): the element
+ * says so, or the theme of the render.
+ *
+ * @return bool
+ */
+    public function native(): bool {
+        if ($this->_datePicker !== null) {
+            return !$this->_datePicker;
+        }
+        $theme = $this->renderTheme();
+        return $theme !== null && !$theme->datePicker();
+    }
+
+/**
+ * The value in the format of the browser's input ('Y-m-d', 'H:i',
+ * 'Y-m-d\TH:i'): the browser shows nothing for another. A value that is no
+ * date (typed, refused) as is.
+ *
+ * @param string $format HTML format
+ * @return mixed
+ */
+    protected function _htmlValue(string $format) {
+        $value = $this->value();
+        if ($value === null || $value === '') {
+            return $value;
+        }
+        if (is_object($value) && method_exists($value, 'format')) {
+            return $value->format($format);
+        }
+        if (is_string($value) && !str_contains($value, "\0")) {
+            $date = DateTime::createFromFormat('!' . $this->_dateFormat, $value);
+            if ($date !== false && $date->format($this->_dateFormat) === $value) {
+                return $date->format($format);
+            }
+        }
+        return $value;
+    }
+
+/**
+ * Format of the browser's input for this type ('Y-m-d'…); null: none.
+ */
+    protected const HTML_FORMAT = null;
+
+/**
+ * The value for the markup: in the browser's format when the field is its
+ * own input (the value() stays in the date format, for the app).
+ *
+ * @param array $filter Filter options
+ * @return string
+ */
+    public function getValueOutput(array $filter = []) {
+        if (static::HTML_FORMAT !== null && $this->native()) {
+            return parent::_sanitizer($this->_htmlValue(static::HTML_FORMAT), $filter);
+        }
+        return parent::getValueOutput($filter);
+    }
+
+/**
+ * A time ('9:05', '09:05:00', Time) as the browser's input has it ('H:i').
+ *
+ * @param mixed $time Time
+ * @return string|null
+ */
+    protected function _htmlTime($time): ?string {
+        if ($time === null || $time === '') {
+            return null;
+        }
+        if (is_object($time) && method_exists($time, 'format')) {
+            return $time->format('H:i');
+        }
+        if (is_string($time) && preg_match('/^(\d{1,2}):(\d{2})/', $time, $m)) {
+            return sprintf('%02d:%s', $m[1], $m[2]);
+        }
+        return null;
+    }
+
+/**
  * Get/set the date format (PHP date(): 'Y-m-d', 'd/m/Y'…).
  *
  * @param string|null $dateFormat Date format
@@ -134,6 +235,7 @@ class BaseTime extends Input {
             'maxTime' => null,
             'disabledPast' => null,
             'disabledFuture' => null,
+            'datePicker' => null,
             'step' => null
         );
 
@@ -183,6 +285,10 @@ class BaseTime extends Input {
 
         if ($config['disabledFuture'] !== null) {
             $this->_disabledFuture = $config['disabledFuture'];
+        }
+
+        if ($config['datePicker'] !== null) {
+            $this->_datePicker = (bool)$config['datePicker'];
         }
 
     }
@@ -329,11 +435,13 @@ class BaseTime extends Input {
             return $this->_minDate;
         }
 
+        // The minimum date first, then min; today's start with disabledPast
+        $min = $this->_minDate ?? $this->_min;
 		if ($this->_disabledPast) {
-			$this->_min = (new Time('now', 'UTC'))->modify('00:00:00');
+			$min = (new Time('now', 'UTC'))->modify('00:00:00');
 		}
 
-        $now = $this->_getTimeInstance($this->_min);
+        $now = $this->_getTimeInstance($min);
 
 		return $now->format($format);
     }
@@ -355,11 +463,12 @@ class BaseTime extends Input {
             return $this->_maxDate;
         }
 
+        $max = $this->_maxDate ?? $this->_max;
 		if ($this->_disabledFuture) {
-			$this->_max = 'now';
+			$max = 'now';
 		}
 
-        $now = $this->_getTimeInstance($this->_max);
+        $now = $this->_getTimeInstance($max);
 
 		return $now->format($format);
     }

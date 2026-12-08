@@ -26,6 +26,11 @@ use Nata\Utility\Validation;
 class Date extends BaseTime {
 
 /**
+ * Format of the browser's input.
+ */
+    protected const HTML_FORMAT = 'Y-m-d';
+
+/**
  * Default date format.
  *
  * @var string
@@ -42,6 +47,14 @@ class Date extends BaseTime {
     public function beforeRender($event) {
         parent::beforeRender($event);
 
+        // The browser's input: its value, min and max in its format
+        if ($this->native()) {
+            $this->attributes()->set([
+                'min' => $this->_getMinDate('Y-m-d'),
+                'max' => $this->_getMaxDate('Y-m-d'),
+            ]);
+            return;
+        }
 
         $this->attributes()
             ->set(array(

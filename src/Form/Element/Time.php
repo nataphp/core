@@ -24,6 +24,11 @@ use Nata\Utility\Validation;
 class Time extends BaseTime {
 
 /**
+ * Format of the browser's input.
+ */
+    protected const HTML_FORMAT = 'H:i';
+
+/**
  * Default time format.
  *
  * @var string
@@ -69,13 +74,23 @@ class Time extends BaseTime {
  */
     public function beforeRender($event) {
         parent::beforeRender($event);
+
+        // The browser's input: its value in its format
+        if ($this->native()) {
+            $this->attributes()->set([
+                'step' => $this->step(),
+                'min' => $this->_htmlTime($this->_minTime ?? $this->_min),
+                'max' => $this->_htmlTime($this->_maxTime ?? $this->_max),
+            ]);
+            return;
+        }
+
         $this->attributes()
             ->set(array(
                 'autocomplete' => 'off',
                 'step' => $this->step(),
                 'min' => $this->_min,
                 'max' => $this->_max,
-                'format' => $this->_dateFormat,
                 'data' => array(
                     'autoclose' => true,
                     'format' => $this->_dateFormat,

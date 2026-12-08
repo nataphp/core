@@ -305,6 +305,13 @@ class Element extends NataObject implements Listener {
     protected $_submittedValue;
 
 /**
+ * Theme of the render being prepared.
+ *
+ * @var \Nata\Form\Theme|null
+ */
+    protected $_renderTheme;
+
+/**
  * Whether the submitted value went through parse.
  *
  * @var bool
@@ -1708,9 +1715,11 @@ class Element extends NataObject implements Listener {
  * Prepare the element for a render: the show/hide conditions and the
  * `<name>.beforeRender` event (where elements set their attributes).
  *
+ * @param \Nata\Form\Theme|null $theme Theme of the render (renderTheme())
  * @return void
  */
-    public function prepareRender(): void {
+    public function prepareRender(?Theme $theme = null): void {
+        $this->_renderTheme = $theme;
         $this->attributes()->removeData('show-when')->removeData('hide-when');
 
         $showWhen = $this->_toggleVisibilityWhen($this->_showWhen);
@@ -1725,6 +1734,15 @@ class Element extends NataObject implements Listener {
 
         $event = new Event($this->name() . '.beforeRender', $this);
         $this->eventManager()->dispatch($event);
+    }
+
+/**
+ * Theme of the render being prepared (in beforeRender), or null.
+ *
+ * @return \Nata\Form\Theme|null
+ */
+    public function renderTheme(): ?Theme {
+        return $this->_renderTheme;
     }
 
 /**

@@ -250,6 +250,11 @@ from the request.
   the counter nor a description of the element or the render. For no hint
   at all: `'counter' => false, 'lengthHint' => false`, and a counter widget
   only where the limit is short and matters.
+- Dates, per theme: `'datePicker' => false` renders date, datetime and time
+  fields as the browser's own inputs (`type="date"`, `"datetime-local"`,
+  `"time"`), without the JavaScript picker, with the value, `min` and `max`
+  in the browser's format (`Y-m-d`, `Y-m-d\TH:i`, `H:i`); `dateFormat` stays
+  the app's. An element's `'datePicker' => true|false` wins over the theme.
 - Order of the attributes, fixed: `id`, `name`, `type`, `value`, `class`,
   the element's and render's other attributes, constraints (`required`,
   `minlength`, `maxlength`, `min`, `max`, `step`, `pattern`), `aria-*`,

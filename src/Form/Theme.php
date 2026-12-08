@@ -214,6 +214,13 @@ class Theme {
     protected $_counter;
 
 /**
+ * Date and time fields with the JavaScript picker; null: as the parent.
+ *
+ * @var bool|null
+ */
+    protected $_datePicker;
+
+/**
  * Automatic sentences of the length rules; null: as the parent.
  *
  * @var bool|null
@@ -291,6 +298,8 @@ class Theme {
         $this->_groups = $config['groups'] ?? $core['groups'] ?? null;
         $counter = $config['counter'] ?? $core['counter'] ?? null;
         $this->_counter = $counter === null ? null : (bool)$counter;
+        $datePicker = $config['datePicker'] ?? $core['datePicker'] ?? null;
+        $this->_datePicker = $datePicker === null ? null : (bool)$datePicker;
         $lengthHint = $config['lengthHint'] ?? $core['lengthHint'] ?? null;
         $this->_lengthHint = $lengthHint === null ? null : (bool)$lengthHint;
 
@@ -392,6 +401,24 @@ class Theme {
             }
         }
         return 'role';
+    }
+
+/**
+ * Whether date, datetime and time fields use the JavaScript picker
+ * (flatpickr). Off: `'datePicker' => false` in the theme, and they are the
+ * browser's own inputs (`type="date"`, `"time"`, `"datetime-local"`): the
+ * phone's pickers, the keyboard and screen readers, no JavaScript. An
+ * element's `datePicker` option wins.
+ *
+ * @return bool
+ */
+    public function datePicker(): bool {
+        for ($theme = $this; $theme !== null; $theme = $theme->_parent) {
+            if ($theme->_datePicker !== null) {
+                return $theme->_datePicker;
+            }
+        }
+        return true;
     }
 
 /**

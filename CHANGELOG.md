@@ -3,6 +3,27 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.0.2 (2026-12-08)
+
+### Added
+
+- **Date, datetime and time as the browser's own inputs.** A theme with
+  `'datePicker' => false` (or an element with `'datePicker' => false`; `true`
+  brings the picker back for one field) renders `type="date"`,
+  `"datetime-local"` and `"time"` without the JavaScript picker: no
+  `form-datetimepicker` class, no `data-*` of the picker, and the value, `min`
+  and `max` in the format the browser shows (`Y-m-d`, `Y-m-d\TH:i`, `H:i`).
+  `dateFormat` stays the format of the app (`value()`, the model); what the
+  browser posts is read as before. The element knows the theme it is rendered
+  with (`Element::renderTheme()`).
+
+### Fixed
+
+- **`minDate`/`maxDate` were ignored**: the picker's `data-min-date` and
+  `data-max-date` came out as today. They are the dates given (`min`/`max`
+  when there is none; today with `disabledPast`/`disabledFuture`).
+- **A time field had a stray `format="H:i"` attribute** in the markup.
+
 ## 3.0.1 (2026-12-08)
 
 ### Fixed
