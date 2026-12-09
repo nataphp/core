@@ -24,7 +24,6 @@ trait KnownIssues {
  * @var array<string, string>
  */
     protected static array $_issues = [
-        'FORM-1' => 'htmlTag: HtmlTag::render() is incompatible with Element::render(array $options = []): fatal error when the class loads',
         'FORM-2' => 'language: Language::_catalog() calls L10n::catalog() without an argument: TypeError when the element is built',
         'FORM-3' => 'number: no _formatValue(); in a locale with "." for thousands, the model\'s 1234.56 is shown as 1234.56 and read back as 123456',
         'FORM-4' => 'date/datetime with a non-ISO dateFormat and the picker: the field is type="date" with a d/m/Y value, which the browser drops',

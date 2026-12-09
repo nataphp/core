@@ -461,10 +461,6 @@ Behaviour of the current code that is easy to trip on:
 - **`match` with a literal string** that the value is not equal to is
   passed to `preg_match()` as a pattern, which raises a PHP warning before
   the error.
-- **`htmlTag` cannot be loaded**: `HtmlTag::render()` takes no argument
-  while `Element::render(array $options = [])` does, so PHP stops with a
-  fatal error ("Declaration … must be compatible") as soon as the class is
-  loaded. Use `staticText`, or HTML in the template.
 - **Options' keys are the labels in the core default**
   (`OptionRegistry::valueAsKey(false)`: `['Yes' => 1]`). Apps usually turn
   it on in `config/bootstrap.inc.php` with `OptionRegistry::valueAsKey(true)`
@@ -495,7 +491,6 @@ parent and its purpose. The family decides the widget: every child of
 | [`fiscalId`](elements/fiscalId.md) | `FiscalId` | `Number` | A tax number, checked by country (`type="text" inputmode="numeric"`). |
 | [`gender`](elements/gender.md) | `Gender` | `Select` | Select of genders. |
 | [`hidden`](elements/hidden.md) | `Hidden` | `Input` | A hidden input; no label, no row. |
-| [`htmlTag`](elements/htmlTag.md) | `HtmlTag` | `Element` | A piece of HTML among the fields; not usable in 3.0 (see [things to know](#things-to-know)). |
 | [`input`](elements/input.md) | `Input` | `Element` | The base of every `<input>`; a plain text input on its own. |
 | [`language`](elements/language.md) | `Language` | `Select` | Select of languages (the L10n catalogue), the user's selected. |
 | [`location`](elements/location.md) | `Location` | `Input` | Latitude and longitude (`38.7223,-9.1393`), with a map. |

@@ -430,6 +430,9 @@ class BaseCollection implements Iterator {
         if ($class) {
             $class = Inflector::camelize($class);
             $className = App::className($class, 'Form/' . $package);
+            if (!$className && $package === 'Element' && $class === 'HtmlTag') {
+                throw new \FormException('The element "htmlTag" was removed (it could not be loaded since NataPHP 3.0): write the HTML in the template, between {Form->fields names=…} calls.');
+            }
         }
 
         if (!$className && $default) {

@@ -111,6 +111,16 @@ class FormContractTest extends TestCase {
         });
     }
 
+    public function testTheHtmlTagElementSaysWhatToDo(): void {
+        try {
+            $this->_form()->addElement('heading', ['element' => 'htmlTag', 'tag' => 'h3', 'text' => 'Billing']);
+            $this->fail('htmlTag should throw');
+        } catch (\FormException $exception) {
+            $this->assertStringContainsString('template', $exception->getMessage());
+        }
+        $this->assertFileDoesNotExist(dirname(__DIR__, 2) . '/src/Form/Element/HtmlTag.php');
+    }
+
     public function testTheRemovedApiSaysWhatToDo(): void {
         $this->_known(null, function () {
             foreach (['translate', 'allow', 'deny', 'flattenData', 'startup'] as $method) {

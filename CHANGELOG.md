@@ -3,6 +3,16 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Removed
+
+- The form element `htmlTag` (`Nata\Form\Element\HtmlTag`). It could not be
+  loaded since 3.0 (a fatal error), so no form could use it.
+  `'element' => 'htmlTag'` now throws a `FormException`: write the HTML in the
+  template, between `{Form->fields names=…}` calls. An app's own `HtmlTag`
+  element is still used.
+
 ## 3.4.0 (2026-12-09)
 
 ### Added

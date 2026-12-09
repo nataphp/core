@@ -61,7 +61,6 @@ class ElementSmokeTest extends TestCase {
             'fiscalId' => [[], '123456789', null],
             'gender' => [[], 'female', null],
             'hidden' => [[], 'x', null],
-            'htmlTag' => [['tag' => 'p', 'text' => 'Hello'], null, 'FORM-1'],
             'input' => [[], 'text', null],
             'language' => [[], 'pt', 'FORM-2'],
             'location' => [[], '38.72,-9.14', null],
@@ -114,7 +113,7 @@ class ElementSmokeTest extends TestCase {
         $cases = [];
         foreach (glob(dirname(__DIR__, 2) . '/src/Form/Element/*.php') as $file) {
             $class = basename($file, '.php');
-            $cases[$class] = [$class, $class === 'HtmlTag' ? 'FORM-1' : null];
+            $cases[$class] = [$class, null];
         }
         return $cases;
     }
@@ -135,11 +134,6 @@ class ElementSmokeTest extends TestCase {
 
     #[DataProvider('renders')]
     public function testTheElementRenders(string $key, array $config, $value, string $theme, ?string $issue): void {
-        if ($issue === 'FORM-1') {
-            // Loading the class is a fatal error that would end the whole run;
-            // testTheClassLoads() fails once it loads, and this case comes back
-            $this->markTestIncomplete($issue . ': ' . self::$_issues[$issue]);
-        }
         $this->_known($issue, function () use ($key, $config, $value, $theme) {
             Configure::write('Form.theme', $theme);
             Theme::reset();
