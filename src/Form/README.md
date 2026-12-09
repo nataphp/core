@@ -109,7 +109,8 @@ with `[data-nata-form-error-message]`, `form-lang-container`,
 ### Templates of a theme
 
 `templates/Form/<theme>/` (the app's folder first, then the core's, then the
-theme it `extends`):
+theme it `extends`). `Renderer::template('row')` gives the path of one for
+the theme being rendered, and throws a `FormException` when the theme has none:
 
 | Template | What |
 |---|---|
