@@ -132,6 +132,34 @@ class RendererTest extends TestCase {
         $this->assertStringContainsString('aria-label="Title"', $html);
     }
 
+/**
+ * The <option>s: the plain ones take a short path (no attributes of their
+ * own), the others the general one; both write the same HTML as 3.1.
+ */
+    public function testSelectOptions(): void {
+        $options = [
+            'draft' => 'Draft & <new>',
+            'tip' => ['label' => 'Tip', 'value' => 'tip', 'description' => 'A "hint"'],
+            'archived' => ['label' => 'Archived', 'value' => 'archived', 'disabled' => true, 'description' => 'Hidden "from" the site',
+                'attrs' => ['data' => ['color' => 'grey', 'someKey' => 'x'], 'class' => 'text-gray-500  extra', 'id' => 'ignored']],
+            ['label' => 'Large', 'value' => 'l', 'attrs' => ['data' => ['price' => 3, 'flag' => false]]],
+            'zero' => '0',
+        ];
+        $html = $this->_control(['element' => 'select', 'name' => 's', 'options' => $options, 'value' => 'l']);
+        preg_match_all('#<option[^>]*>[^<]*</option>#', $html, $found);
+
+        $this->assertSame([
+            '<option value="draft">Draft &amp; &lt;new&gt;</option>',
+            '<option value="tip" title="A &quot;hint&quot;">Tip</option>',
+            '<option value="archived" class="text-gray-500 extra" title="Hidden &quot;from&quot; the site" disabled data-color="grey" data-some-key="x">Archived</option>',
+            '<option value="l" selected data-price="3" data-flag="false">Large</option>',
+            '<option value="zero">0</option>',
+        ], $found[0]);
+
+        $html = $this->_control(['element' => 'select', 'name' => 's', 'options' => ['draft' => 'Draft'], 'value' => 'draft', 'disabled' => true]);
+        $this->assertStringContainsString('<option value="draft" disabled selected>Draft</option>', $html);
+    }
+
     public function testLabelAsPlaceholderOfASelectIsItsEmptyOption(): void {
         $html = $this->_control(['type' => 'select', 'name' => 'status', 'label' => 'Status', 'options' => [1 => 'Open']], ['label' => 'placeholder']);
 

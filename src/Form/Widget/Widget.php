@@ -47,6 +47,21 @@ abstract class Widget {
     protected const CONSTRAINTS = ['required', 'minlength', 'maxlength', 'min', 'max', 'step', 'pattern'];
 
 /**
+ * Position of FIRST and CONSTRAINTS names (built once, see order()).
+ *
+ * @var array<string, int>|null
+ */
+    private static $_first;
+    private static $_constraints;
+
+/**
+ * `data-*` names already dasherized.
+ *
+ * @var array<string, string>
+ */
+    private static $_dataNames = [];
+
+/**
  * Write the control.
  *
  * @param \Nata\Form\Element $element Element
@@ -159,7 +174,7 @@ abstract class Widget {
                 continue;
             }
             if ($isData) {
-                $name = Inflector::dasherize($name);
+                $name = self::$_dataNames[$name] ??= Inflector::dasherize($name);
             }
 
             if ($value === true && !$isData) {
@@ -193,13 +208,17 @@ abstract class Widget {
  * @return array
  */
     public static function order(array $attrs): array {
+        // One pass, with the positions looked up (not searched): this runs
+        // for every tag, every <option> included
+        $firstRank = self::$_first ??= array_flip(self::FIRST);
+        $constraintRank = self::$_constraints ??= array_flip(self::CONSTRAINTS);
         $first = $others = $constraints = $aria = $data = [];
         foreach ($attrs as $name => $value) {
             $name = (string)$name;
-            if (in_array($name, static::FIRST, true)) {
-                $first[$name] = $value;
-            } elseif (in_array($name, static::CONSTRAINTS, true)) {
-                $constraints[$name] = $value;
+            if (isset($firstRank[$name])) {
+                $first[$firstRank[$name]] = [$name, $value];
+            } elseif (isset($constraintRank[$name])) {
+                $constraints[$constraintRank[$name]] = [$name, $value];
             } elseif (strncmp($name, 'aria-', 5) === 0) {
                 $aria[$name] = $value;
             } elseif (strncmp($name, 'data-', 5) === 0) {
@@ -210,14 +229,16 @@ abstract class Widget {
         }
 
         $ordered = [];
-        foreach (static::FIRST as $name) {
-            if (array_key_exists($name, $first)) {
-                $ordered[$name] = $first[$name];
+        if ($first) {
+            ksort($first);
+            foreach ($first as [$name, $value]) {
+                $ordered[$name] = $value;
             }
         }
-        foreach (static::CONSTRAINTS as $name) {
-            if (array_key_exists($name, $constraints)) {
-                $others[$name] = $constraints[$name];
+        if ($constraints) {
+            ksort($constraints);
+            foreach ($constraints as [$name, $value]) {
+                $others[$name] = $value;
             }
         }
 

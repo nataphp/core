@@ -104,22 +104,41 @@ class Select extends Widget {
  * @return string HTML
  */
     public static function option($option): string {
+        $extra = $option->attributes()->toArray();
+        unset($extra['id']);
+        // An empty class or data list writes nothing (every option has both)
+        foreach (['class', 'data'] as $name) {
+            if (array_key_exists($name, $extra) && ($extra[$name] === [] || $extra[$name] === null)) {
+                unset($extra[$name]);
+            }
+        }
+        $title = $option->description() ?: null;
+        if (!$extra && ($title === null || is_string($title))) {
+            // Most options: no attributes of their own. The same HTML as
+            // tag() below writes (value, title, disabled, selected), without
+            // ordering and filtering four attributes for each of them
+            return '<option value="' . static::h((string)$option->value()) . '"'
+                . ($title === null ? '' : ' title="' . static::h($title) . '"')
+                . ($option->disabled() ? ' disabled' : '')
+                . ($option->selected() ? ' selected' : '')
+                . '>' . static::h($option->label()) . '</option>';
+        }
+
         $attrs = [
             'value' => (string)$option->value(),
-            'title' => $option->description() ?: null,
+            'title' => $title,
             'disabled' => $option->disabled() ? true : null,
             'selected' => $option->selected() ? true : null,
         ];
-        foreach ($option->attributes()->toArray() as $name => $value) {
+        foreach ($extra as $name => $value) {
             if ($name === 'data') {
                 foreach ((array)$value as $key => $data) {
                     $attrs['data-' . $key] = $data;
                 }
-            } elseif ($name !== 'id' || $value !== null) {
+            } else {
                 $attrs[$name] = $name === 'class' ? static::classes($value) : $value;
             }
         }
-        unset($attrs['id']);
 
         return static::tag('option', $attrs, static::h($option->label()));
     }
