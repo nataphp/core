@@ -3,6 +3,33 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased (3.3.0)
+
+Removes the `Form` API that 3.2 deprecated, and two options nobody should
+need. Each removal fails loudly, with a `FormException` that says what to use
+instead.
+
+### Removed (check your app)
+
+- `Form::translate()`, `allow()`, `deny()` and `flattenData()`, and the
+  argument of `isValid()`. They had no effect.
+- The `startup()` hook. A form that still defines it throws: move the code to
+  `initialize()`.
+- The form options `flattenData`, `duplicate`, `translate`, `elements`,
+  `fieldsets`, `groups` and `buttons`. A form given one of them (with a
+  non-empty value) throws.
+- `duplicate`: copy the record in the controller before giving it to the form:
+  `$entity->unsetProperty('id'); $entity->isNew(true);`.
+- `add('name', [list of elements])` throws: use `addGroup()`.
+
+### Changed (check your app)
+
+- A `readOnly` element never writes to the entity. It shows the entity's
+  value and ignores the request; on a new record its `value` is no longer
+  set on the entity. Set values that come from the server in the controller.
+  `disabled` keeps its behaviour. `staticText` and `htmlTag` are read-only,
+  so they never write either.
+
 ## 3.2.0 (2026-12-09)
 
 A review of the `Form` API (`docs/proposals/form-api-review.md`), with tests

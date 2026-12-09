@@ -341,13 +341,6 @@ class Element extends NataObject implements Listener {
     protected $_readOnly = false;
 
 /**
- * Flatten data.
- *
- * @var bool
- */
-    protected $_flattenData = false;
-
-/**
  * Data manager.
  *
  * @var DataManager
@@ -399,7 +392,6 @@ class Element extends NataObject implements Listener {
             'translate' => null,
             'languages' => null,
             'disabled' => null,
-            'flattenData' => null,
             'readOnly' => null,
             'length' => null,
             'minLength' => null,
@@ -438,7 +430,6 @@ class Element extends NataObject implements Listener {
         $this->_languages = $config['languages'];
         $this->_defaultValue = $config['value'];
         $this->_dataManager = $config['dataManager'];
-        $this->_flattenData = $config['flattenData'];
         $this->_render = $config['render'];
         $this->_showWhen = $config['showWhen'];
         $this->_hideWhen = $config['hideWhen'];

@@ -31,7 +31,6 @@ class GroupCollection extends BaseCollection {
     protected $_defaultConfig = array(
         'group' => null,
         'legend' => null,
-        'duplicate' => null,
         'defaultTitle' => null,
         'addRowText' => null,
         'title' => null,

@@ -288,7 +288,7 @@ class Textarea extends Element {
  */
     public function beforeRender($event) {
         $id = $this->id();
-        $name = $this->_flattenData === true ? $this->name() : $id;
+        $name = $id;
 
         $this->attributes()
             ->addClass($this->_editor ? 'form-text-editor' : '')

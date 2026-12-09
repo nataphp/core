@@ -69,8 +69,8 @@ gives the error box of any field).
   JSON-encoded (`value="[&quot;a&quot;,&quot;b&quot;]"`), each value of a
   `multiple` hidden that is itself an array too.
 - The value is escaped once (`Tom &amp; Jerry`).
-- `'readOnly' => true`: the posted value is ignored; the model keeps its value,
-  or gets the element's `value` when it has none.
+- `'readOnly' => true`: the posted value is ignored and the model is never
+  written; it keeps its value (a new record gets nothing).
 
 ## Rendering
 
@@ -99,9 +99,9 @@ kept.
 ## Tips
 
 - **Never trust a hidden value**: the user can change it. A record id, a
-  price or an owner comes from the server, not from the form. For a value
-  that must reach the model unchanged, use `'readOnly' => true` with
-  `'value' => …`: the posted value is ignored and the default is used.
+  price or an owner comes from the server, not from the form: set it on the
+  entity in the controller. `'readOnly' => true` only shows the entity's
+  value; the posted value is ignored and the form never writes it.
 - **Ids of a list built in JavaScript**: `multiple` and add inputs named
   `f[tag_ids][]` in the script. Empty values are posted too: filter them with
   `'parse' => fn ($v) => is_array($v) ? array_values(array_filter($v, 'strlen')) : $v`.

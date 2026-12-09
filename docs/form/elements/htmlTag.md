@@ -61,8 +61,8 @@ None (read-only).
 
 ## Value
 
-None. Do not give it a `value`: as for every read-only element, a default is
-written to an empty model property of the same name on submit.
+None. As for every read-only element, nothing is written to the model on
+submit, not even a `value`.
 
 ## Rendering
 

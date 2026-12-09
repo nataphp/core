@@ -59,9 +59,8 @@ None: a read-only element is valid and its posted value is never used.
   `->text('…')` (alias of `->value('…')`) sets the shown text directly.
 - Escaped: HTML in the value is shown as text (`&lt;b&gt;`), with or without
   `allowHtml`. An array value shows nothing.
-- To the model: never the posted value. But when the model has no value for
-  this name and the element has a `value`, that default is written to the
-  model on a valid submit (as for every read-only element).
+- To the model: nothing. As for every read-only element, neither the posted
+  value nor the element's `value` is written.
 
 ## Rendering
 

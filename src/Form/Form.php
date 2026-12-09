@@ -128,13 +128,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
     protected $_allowFiles = false;
 
 /**
- * Duplicate data.
- *
- * @var bool
- */
-    protected $_duplicate;
-
-/**
  * Form id.
  *
  * @var string
@@ -154,21 +147,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @var bool
  */
     protected $_disable = false;
-
-/**
- * Allow.
- *
- * @var bool
- */
-    protected $_allow = false;
-
-/**
- * Enable multi-language input on all
- * elements that support it.
- *
- * @var bool
- */
-    protected $_translate = false;
 
 /**
  * Repository data container.
@@ -197,13 +175,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @var int
  */
     protected $_timestamp;
-
-/**
- * Form data flatten (not being keyed with form name).
- *
- * @var array
- */
-    protected $_flattenData;
 
 /**
  * If set to true, will check if user made changes to form
@@ -272,6 +243,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
  */
     public function __construct(array $config = []) {
         Element::assertNoRemovedOptions($config, 'form "' . ($config['form'] ?? static::class) . '"');
+        static::_assertNoRemovedFormOptions($config);
 
         $config += [
             'className' => null,
@@ -284,19 +256,12 @@ class Form extends NataObject implements Listener, JsonSerializable {
             'method' => null,
             'ajax' => null,
             'allowFiles' => null,
-            'duplicate' => null,
             'confirmPageLeave' => null,
             'refererUrl' => null,
-            'flattenData' => false,
             'detectChanges' => false,
             'clear' => null,
             'disable' => null,
-            'translate' => null,
             'registryAlias' => null,
-            'fieldsets' => null,
-            'elements' => null,
-            'groups' => null,
-            'buttons' => null,
             'liveValidate' => false,
             'attrs' => []
         ];
@@ -307,9 +272,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->_data = $config['data'];
         $this->_request = Router::getRequest();
         $this->_submittedData = $config['submittedData'];
-        $this->_duplicate = $config['duplicate'];
         $this->_confirmPageLeave = $config['confirmPageLeave'];
-        $this->_flattenData = $config['flattenData'];
         $this->_liveValidate = (bool)$config['liveValidate'];
 
         // An option is applied when given, false included ('ajax' => false)
@@ -321,14 +284,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
         }
         if ($config['disable'] !== null) {
             $this->disable($config['disable']);
-        }
-        if ($config['translate'] !== null) {
-            $this->translate($config['translate']);
-        }
-        foreach (['fieldsets', 'elements', 'groups', 'buttons'] as $key) {
-            if ($config[$key] !== null) {
-                $this->_deprecated(sprintf('The "%s" option of a form has no effect and is deprecated: add them in initialize().', $key));
-            }
         }
         if ($config['method'] !== null) {
             $this->_method = $config['method'];
@@ -356,11 +311,10 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->config($config);
 
         $this->initialize();
-        if ((new \ReflectionMethod($this, 'startup'))->getDeclaringClass()->getName() !== self::class) {
+        if (method_exists($this, 'startup')) {
             // strtok: an anonymous class's name goes on after a NUL byte
-            $this->_deprecated(sprintf('%s::startup() is deprecated: use initialize().', strtok(static::class, "\0")));
+            throw new \FormException(sprintf('%s::startup() is no longer called (removed in NataPHP 3.3): move its code to initialize().', strtok(static::class, "\0")));
         }
-        $this->startup();
 
         if ($this->hasEntity() && $this->_data->id > 0) {
             $this->attributes()->addClass('edit');
@@ -377,12 +331,28 @@ class Form extends NataObject implements Listener, JsonSerializable {
     public function initialize() {}
 
 /**
- * Startup.
+ * Throw on form options removed in 3.3, naming what to do instead.
  *
- * @deprecated 3.2 Use initialize().
+ * @param array $config Form configuration
  * @return void
+ * @throws \FormException
  */
-    public function startup() {}
+    protected static function _assertNoRemovedFormOptions(array $config) {
+        $removed = [
+            'flattenData' => 'the fields are always read under the form\'s name',
+            'duplicate' => 'copy the record in the controller: $entity->unsetProperty(\'id\'); $entity->isNew(true);',
+            'translate' => 'use the translate option of the elements',
+            'elements' => 'add them in initialize()',
+            'fieldsets' => 'group the fields in the template',
+            'groups' => 'add them in initialize()',
+            'buttons' => 'add them in initialize()',
+        ];
+        foreach ($removed as $option => $instead) {
+            if (!empty($config[$option])) {
+                throw new \FormException(sprintf('The option "%s" of a form was removed in NataPHP 3.3: %s.', $option, $instead));
+            }
+        }
+    }
 
 /**
  * Returns a list of all events that will fire in the model during it's lifecycle.
@@ -393,7 +363,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
     public function implementedEvents() {
         return array(
             'Form.initialize' => 'initialize',
-            'Form.startup' => 'startup',
             'Form.beforeValidation' => 'beforeValidation',
             'Form.afterValidation' => 'afterValidation',
             'Form.beforeRender' => 'beforeRender',
@@ -484,36 +453,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Duplicate form data.
- *
- * @param bool $duplicate Duplicate form data
- * @return bool|$this
- */
-    public function duplicate($duplicate = null) {
-        if ($duplicate === null) {
-            return $this->_duplicate;
-        }
-        $this->_duplicate = $duplicate;
-        return $this;
-    }
-
-/**
- * Translate fields.
- *
- * @param bool $translate Disable form
- * @deprecated 3.2 No effect: use the elements' translate option.
- * @return bool|$this
- */
-    public function translate($translate = null) {
-        $this->_deprecated('Form::translate() has no effect and is deprecated: use the elements\' translate option.');
-        if ($translate === null) {
-            return $this->_translate;
-        }
-        $this->_translate = $translate;
-        return $this;
-    }
-
-/**
  * Get/Set form data timestamp.
  *
  * @param int|string|Time $timestamp Data timestamp
@@ -536,35 +475,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
             'value' => $timestamp->timestamp()
         ]);
 
-        return $this;
-    }
-
-/**
- * Get/Set list of field names that are allowed to be added
- * to 'data'.
- *
- * @param string|array $allow Allowed field(s)
- * @deprecated 3.2 No effect.
- * @return array|$this
- */
-    public function allow($allow = null) {
-        $this->_deprecated('Form::allow() has no effect and is deprecated.');
-        if ($allow === null) {
-            return $this->_allow;
-        }
-        $this->_allow = $allow;
-        return $this;
-    }
-
-/**
- * Get/Set list of fields that are allowed .
- *
- * @param string $form Form name
- * @deprecated 3.2 No effect.
- * @return string Form name
- */
-    public function deny($deny = null) {
-        $this->_deprecated('Form::deny() has no effect and is deprecated.');
         return $this;
     }
 
@@ -767,7 +677,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
         if ($this->_dataManager === null) {
             $submittedData = $this->submittedData();
             $this->_dataManager = new DataManager(array(
-                'duplicate' => $this->_duplicate,
                 'model' => $this->_data,
                 'request' => $submittedData
             ));
@@ -786,15 +695,15 @@ class Form extends NataObject implements Listener, JsonSerializable {
             if ($this->_submittedData === null) {
                 $request = $this->_request;
                 if ($request->is('get')) {
-                    $this->_submittedData = $this->_flattenData ? $request->query() : $request->query($form);
+                    $this->_submittedData = $request->query($form);
                 } else {
-                    $this->_submittedData = $this->_flattenData ? $request->data() : $request->data($form);
-                    if ($this->_submittedData && $this->_flattenData === false) {
+                    $this->_submittedData = $request->data($form);
+                    if ($this->_submittedData) {
                         $request->data($this->_submittedData);
                         $request->data($form, null);
                     }
                 }
-            } elseif ($this->_flattenData === false && isset($this->_submittedData[$form])) {
+            } elseif (isset($this->_submittedData[$form])) {
                 $this->_submittedData = $this->_submittedData[$form];
             }
             return $this->_submittedData;
@@ -802,20 +711,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
 
         $this->_submittedData = $submittedData;
 
-        return $this;
-    }
-
-/**
- * True to process data without the form name as key.
- *
- * @param bool $flattenData Flatten data
- * @return bool Flatten data
- */
-    public function flattenData($flattenData = null) {
-        if ($flattenData === null) {
-            return $this->_flattenData;
-        }
-        $this->_flattenData = $flattenData;
         return $this;
     }
 
@@ -839,8 +734,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
  */
     public function add($name, $elements = [], $config = []) {
         if (!is_array($name) && !empty($elements) && array_is_list($elements)) {
-            trigger_error(sprintf('Form::add(\'%s\', [elements]) adding a group is deprecated: use addGroup([\'group\' => \'%1$s\', \'elements\' => [...]]).', $name), E_USER_DEPRECATED);
-            return $this->groups()->load(['group' => $name, 'elements' => $elements] + $config);
+            throw new \InvalidArgumentException(sprintf('Form::add(\'%s\', [elements]) no longer adds a group (removed in NataPHP 3.3): use addGroup([\'group\' => \'%1$s\', \'elements\' => [...]]).', $name));
         }
         if (!is_array($name)) {
             $name = ['name' => $name] + (array)$elements;
@@ -1090,13 +984,9 @@ class Form extends NataObject implements Listener, JsonSerializable {
 /**
  * Form validation.
  *
- * @param callable $callback Anonymous function to execute if form validates successfully
  * @return boolean True if valid, false otherwise
  */
-    public function isValid($callback = null) {
-        if ($callback !== null) {
-            $this->_deprecated('The callback of Form::isValid() is never called and is deprecated: test the result instead.');
-        }
+    public function isValid() {
         if ($this->validateField()) {
             return $this->_isValidField();
         }
@@ -1206,7 +1096,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $name = preg_replace('/\[\]$/', '', (string)$name);
         if (strpos($name, '[') !== false) {
             $parts = preg_split('/\]?\[|\]/', $name, -1, PREG_SPLIT_NO_EMPTY);
-            if (!$this->_flattenData && $parts && $parts[0] === $this->_form) {
+            if ($parts && $parts[0] === $this->_form) {
                 array_shift($parts);
             }
         } else {
@@ -1402,16 +1292,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->_isValid = false;
 
         return $this;
-    }
-
-/**
- * Report a deprecated use (E_USER_DEPRECATED).
- *
- * @param string $message Message
- * @return void
- */
-    protected function _deprecated(string $message) {
-        trigger_error($message, E_USER_DEPRECATED);
     }
 
 /**

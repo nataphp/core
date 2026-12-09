@@ -45,7 +45,6 @@ place for helpers that several forms share.
 | Method | When |
 |---|---|
 | `initialize()` | In the constructor, after the configuration is applied. Add the elements here and set form options. |
-| `startup()` | Right after `initialize()`. Deprecated since 3.2: use `initialize()`. |
 | `beforeValidation($event)` | At the start of `isValid()`. |
 | `afterValidation($event, $valid)` | At the end of `isValid()`. `$valid` is the result so far. See [rules across fields](#rules-across-fields-aftervalidation). |
 | `beforeRender($event)`, `afterRender($event)` | Only around `$form->render()`, which is what `{Form->render form=…}` calls. `{Form->open}` … `{Form->close}` does not fire them. |
@@ -99,8 +98,8 @@ Every `add…()` method returns what it added (the element, group or button).
 `addFieldset()` was removed in 3.2: see [grouping fields](#grouping-fields).
 
 > Up to 3.1, `add('name', [config])` made a group. Since 3.2 it adds the
-> element. `add('items', [list of element configurations])` still makes a
-> group, with a deprecation notice: use `addGroup()`.
+> element. Since 3.3, `add('items', [list of element configurations])`
+> throws: use `addGroup()`.
 
 Each element's options (label, rules, attributes, value, `parse`/`format`)
 are in [Elements](elements.md). This page covers only what the form does
@@ -139,16 +138,18 @@ To mix them, print each part with `{Form->field}` and `{Form->group}`
 
 ```php
 $this->addElement('source', ['element' => 'hidden', 'value' => 'newsletter']);
-$this->addElement('plan_id', ['element' => 'hidden', 'value' => $planId, 'readOnly' => true]);
+$this->addElement('plan_id', ['element' => 'hidden', 'readOnly' => true]);  // shows the entity's plan_id, never writes it
 ```
 
 A hidden field is never part of a row. If no `{Form->field}` or
 `{Form->fields}` printed it, `{Form->close}` prints it.
 
 A plain hidden field takes the value the browser sends, and anyone can change that value.
-Add `'readOnly' => true` (or `disabled`) when the value must come from the server.
-Such an element ignores the request: its `value` is used only when the data
-(entity) has none, and it is not validated.
+Add `'readOnly' => true` when the field only shows the entity's value: the
+request is ignored, the element is not validated and the form **never writes
+it** to the entity, not even its `value` on a new record. A value that must
+reach the entity from the server (a plan, an owner) is set in the controller,
+not through the form.
 
 ### Conditional fields
 
@@ -373,16 +374,23 @@ array.
 - On display, each field shows the entity's property with the same name,
   or its `value` option when the entity has none.
 - On `isValid()`, each **valid** field's value is set on the entity.
-  Read-only and disabled fields keep the entity's value, or take their
-  `value` when the entity is empty. Request keys that are not elements are
+  Read-only fields are never written: the entity keeps its value. Disabled
+  fields keep the entity's value, or take their `value` when the entity is
+  empty. Request keys that are not elements are
   ignored. This protects against mass assignment. The form's own fields,
   `_csrfToken` and `___timestamp` (`Form::TECHNICAL_FIELDS`), are never set
   on the entity.
 - Valid fields are set on the entity **even when another field is invalid**.
   Save only when `isValid()` is true.
 - An entity with an `id` adds the class `edit` to the `<form>`.
-- `'duplicate' => true` removes the `id` from the data and marks the entity
-  as new, so saving creates a copy. Give it in the options of `get()`.
+- To save a copy of a record, prepare the entity in the controller before
+  giving it to the form (the `duplicate` option was removed in 3.3):
+
+  ```php
+  $entity->unsetProperty('id');
+  $entity->isNew(true);
+  $form = $this->Form->get('Products', ['data' => $entity]);
+  ```
 
 ### Validating and reading values
 
@@ -590,28 +598,25 @@ call the method in `initialize()`.
 | `timestamp` | `timestamp()` | none | hidden `___timestamp`, for `outdated()` |
 | `clear` | `clear()` | `false` | JSON `clear`: the script resets the form |
 | `disable` | `disable()` | `false` | `<form disabled>` and JSON `disable`. Elements added **after** it are disabled: not validated and not written to the data. |
-| `duplicate` | `duplicate()` | none | drop the data's `id` and mark the entity new. Only works as an option (it must be set before the elements are added). |
 | `detectChanges` | (option only) | `false` | `data-detect-changes`: the script marks changed fields |
 | `confirmPageLeave` | `confirmPageLeave()` | none | `data-confirm-page-leave`: warn before leaving with unsaved changes (needs `detectChanges`) |
 | `liveValidate` | `liveValidate()` | `false` | `data-live-validate`: [live validation](#live-validation) |
-| `flattenData` | `flattenData()` | `false` | read the request without the form-name key (`q` instead of `search[q]`). Field names keep the prefix. |
 | `refererUrl` | `refererUrl()` | the referer of the first display | the URL kept for "back" |
 | `submittedData` | `submittedData()` | read from the request | give the data yourself (tests, a command) |
 | `attrs` | `attributes()` / `attrs()` | | extra attributes of `<form>` |
 | `csrfToken` | (component only) | `true` | `false`: no `_csrfToken` field |
-| `translate` | `translate()` | `false` | deprecated since 3.2, no effect. Use `translate` on the elements. |
 
 Getters and setters share the name: `$form->ajax()` reads the value and
 `$form->ajax(false)` sets it (and returns the form). Other public methods:
 `request()`, `dataManager()`, `toArray()` / `jsonSerialize()` (the JSON
 above), `render()`, `className()`, `registryAlias()`.
 
-Deprecated since 3.2 (an `E_USER_DEPRECATED` notice, removed in 4.0), all of
-them without effect: `translate()`, `allow()`, `deny()`, the callback of
-`isValid($callback)` (never called), an overridden `startup()` (use
-`initialize()`), and the options `elements`, `fieldsets`, `groups` and
-`buttons` (add them in `initialize()`). `add('name', [list of elements])`
-is deprecated too: use `addGroup()`.
+Removed in 3.3: `translate()`, `allow()`, `deny()` and `flattenData()`
+(they had no effect), the argument of `isValid()`, the `startup()` hook (a
+form that still defines it throws: move the code to `initialize()`), and
+the options `flattenData`, `duplicate`, `translate`, `elements`,
+`fieldsets`, `groups` and `buttons` (a form given one of them throws a
+`FormException` that says what to do instead).
 
 Every option works with `false` too (`'ajax' => false`, `'clear' => false`),
 and a setter called later, in the controller, still changes the `<form>` tag
@@ -798,11 +803,7 @@ These are behaviours of the current code that are easy to trip on:
 - **`clear` is applied to every AJAX answer that has it**, errors included.
   Set it after a successful save.
 - **An `id` different from the form name breaks submission.** The fields are
-  named `<id>[field]` but the data is read from `<form>`. This applies to
-  `flattenData` too: it changes where the data is read from, not the field
-  names. To print the same form twice on a page, change the `form` name, not the `id`.
-- **A GET form with `flattenData` is always "submitted"** (the query is an
-  empty array, not null), so `isValid()` runs on the first display.
+  named `<id>[field]` but the data is read from `<form>`. To print the same form twice on a page, change the `form` name, not the `id`.
 - **A group's `max` is not checked by the server**, and its string `title` is
   called as a function when a PHP function has that name.
 - **Valid fields are written to the entity even when the form is invalid.**

@@ -81,13 +81,6 @@ class BaseCollection implements Iterator {
     protected $_submitted = false;
 
 /**
- * Flatten form data.
- *
- * @var bool
- */
-    protected $_flattenData = false;
-
-/**
  * Data manager instance.
  *
  * @var \Nata\Form\DataManager
@@ -157,9 +150,6 @@ class BaseCollection implements Iterator {
         $this->_eventManager = $instance->eventManager();
         $this->_submitted = $instance->submitted();
         $this->_dataManager = $instance->dataManager();
-        if ($instance === null) {
-            $this->_flattenData = $form->flattenData();
-        }
     }
 
 /**
@@ -173,8 +163,7 @@ class BaseCollection implements Iterator {
             'layout' => $this->_layout,
             'eventManager' => $this->_eventManager,
             'submitted' => $this->_submitted,
-            'translate' => $this->_translate,
-            'flattenData' => $this->_flattenData
+            'translate' => $this->_translate
         ] + $this->_defaultConfig;
     }
 
@@ -396,8 +385,9 @@ class BaseCollection implements Iterator {
         if (!$element->isValid()) {
             return;
         }
-        // The form's own fields (CSRF token, timestamp) are not the record's
-        if (in_array((string)$index, Form::TECHNICAL_FIELDS, true)) {
+        // The form's own fields (CSRF token, timestamp) are not the record's,
+        // and a read-only field shows the record's value but never writes it
+        if ($element->readOnly() || in_array((string)$index, Form::TECHNICAL_FIELDS, true)) {
             return;
         }
 
@@ -405,9 +395,9 @@ class BaseCollection implements Iterator {
         $modelData = $element->data()->model();
         $defaultValue = $element->defaultValue();
 
-        // If disabled/read only and entity/model is empty (possibly new record)
+        // If disabled and entity/model is empty (possibly new record)
         // set default value in the input as model/entity property's value.
-        if ($element->disabled() || $element->readOnly()) {
+        if ($element->disabled()) {
             if ($element->isEmpty($modelData) && !$element->isEmpty($defaultValue)) {
                 $this->_dataManager->model()->set($index, $defaultValue);
             }

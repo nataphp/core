@@ -44,13 +44,6 @@ class DataManager {
  */
     protected $_translate;
 
-/**
- * Duplicate data.
- *
- * @var bool
- */
-    protected $_duplicate;
-
 
 /**
  * Constructor.
@@ -61,12 +54,10 @@ class DataManager {
     public function __construct(array $data = []) {
         $data += [
             'translate' => $this->_translate,
-            'duplicate' => $this->_duplicate,
             'model' => $this->_model,
             'request' => $this->_request,
         ];
         $this->_translate = $data['translate'];
-        $this->_duplicate = $data['duplicate'];
         $this->model($data['model']);
         $this->request($data['request']);
     }
@@ -109,7 +100,6 @@ class DataManager {
  */
     public function nested($index) {
         return new self([
-            'duplicate' => $this->_duplicate,
             'model' => $this->model()->get($index),
             'request' => $this->request()->get($index)
         ]);
@@ -123,7 +113,6 @@ class DataManager {
  */
     public function get($property) {
         return new self([
-            'duplicate' => $this->_duplicate,
             'model' => $this->model()->get($property),
             'request' => $this->request()->get($property)
         ]);
@@ -171,10 +160,10 @@ class DataManager {
  * @param \Nata\ORM\Entity $model Model data
  * @return mixed Model data
  */
-    public function model($model = null, $duplicate = false) {
+    public function model($model = null) {
         if ($model === null) {
             if (!($this->_model instanceof Model)) {
-                $this->_model = new Model($this->_model, $this->_duplicate);
+                $this->_model = new Model($this->_model);
             }
             return $this->_model;
         }

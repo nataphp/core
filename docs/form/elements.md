@@ -79,8 +79,7 @@ a nested value:
 | `email` | `users[email]` | `users-email` |
 | `address.city` | `users[address][city]` | `users-address-city` |
 
-`users` is the form's name. With the form option `'flattenData' => true` the
-HTML name is the element's name alone. To change the control's id, use
+`users` is the form's name. To change the control's id, use
 `'attrs' => ['id' => …]` (the label's `for` and the `aria-*` ids follow it).
 
 ### Dot notation
@@ -133,7 +132,7 @@ render option `placeholder` ([render options](../../src/Form/README.md#render-op
 | `row` | string, int | one row per element | Elements with the same `row` are rendered side by side through the theme's `row.tpl`. See [Rows](#rows). |
 | `render` | bool | `true` | `false`: the element is never rendered (it still validates and takes its value). |
 | `disabled` | bool | the form's `disable` | Renders `disabled`. A disabled element is not validated and its posted value is ignored. |
-| `readOnly` | bool | `false` | Renders `readonly`. Same as `disabled` for the value: never validated, the posted value is ignored. |
+| `readOnly` | bool | `false` | Renders `readonly`. Shows the entity's value but never writes it: not validated, the posted value is ignored, and the entity is not changed (not even with `value` on a new record). |
 | `showWhen` | array | `null` | Shows the field only when other fields have some values. See [Conditional display](#conditional-display). |
 | `hideWhen` | array | `null` | The opposite: hides the field when other fields have those values. |
 | `liveValidate` | bool | `null` (the form's) | `true`: this field is checked with the server when it changes; `false`: never, even when the form has `liveValidate`. See [Live validation](../../src/Form/README.md#live-validation-of-a-field). |
@@ -142,7 +141,7 @@ render option `placeholder` ([render options](../../src/Form/README.md#render-op
 
 | Option | Type | Default | What it does |
 |---|---|---|---|
-| `value` | mixed | `null` | The default value, shown when the model has none. On a valid submission, when nothing was posted and the model is empty, the model gets it; a `disabled` or `readOnly` element gives it to an empty model too. |
+| `value` | mixed | `null` | The default value, shown when the model has none. On a valid submission, when nothing was posted and the model is empty, the model gets it; a `disabled` element gives it to an empty model too (a `readOnly` one never writes). |
 | `valueType` | string | `null` | Casts the value with `settype()`: `'integer'`, `'float'`, `'boolean'`, `'string'`. With `'integer'`, an empty string is `null`. |
 | `parse` | callable | `null` | `fn ($value, $element)`: the submitted value to the model's, before the validation. Not called for an empty value. |
 | `format` | callable | `null` | `fn ($value, $element)`: the model's value to the control's. Not called for `null`. A string is refused (a date's format is `dateFormat`). |
@@ -234,7 +233,7 @@ $email = $form->elements()->get('email');
 | `description()`, `tooltip()` | |
 | `attributes()` / `attrs()` | The `Attributes`: `set()`, `get()`, `remove()`, `has()`, `addClass()`, `data()`, `addData()`. |
 | `widget()`, `widgetOptions()`, `layout()` | |
-| `disabled()`, `readOnly()`, `liveValidate()`, `showRequired()`, `translate()`, `languages()` | |
+| `disabled()`, `readOnly()`, `liveValidate()`, `showRequired()`, `translate()`, `languages()` | `translate()` here is the element's option, not the removed form method. |
 | `minLength()`, `maxLength()`, `length()`, `between()`, `match()`, `onlyOptions()`, `validation()`, `parse()`, `format()`, `valueType()` | |
 | `options()` | The `OptionRegistry` of a choice type. |
 | `config('key')` | Any option as given, including those of a type (`$element->config('dateFormat')`). |

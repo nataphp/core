@@ -98,60 +98,43 @@ class FormContractTest extends TestCase {
         });
     }
 
-    public function testAddWithANameAndAListStillAddsAGroupButIsDeprecated(): void {
+    public function testAddWithANameAndAListThrows(): void {
         $this->_known(null, function () {
             $form = $this->_form();
-            $deprecations = [];
-            set_error_handler(function ($level, $message) use (&$deprecations) {
-                $deprecations[] = $message;
-                return true;
-            }, E_USER_DEPRECATED);
             try {
-                $group = $form->add('items', [['element' => 'number', 'name' => 'qty']]);
-            } finally {
-                restore_error_handler();
+                $form->add('items', [['element' => 'number', 'name' => 'qty']]);
+                $this->fail('add(name, [list]) still adds something');
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('addGroup', $e->getMessage());
             }
-
-            $this->assertSame($group, $form->groups()->get('items'));
-            $this->assertCount(1, $deprecations);
-            $this->assertStringContainsString('addGroup', $deprecations[0]);
+            $this->assertFalse($form->groups()->has('items'));
         });
     }
 
-/**
- * The deprecation notices a call raises.
- */
-    private static function _deprecations(callable $call): array {
-        $messages = [];
-        set_error_handler(function ($level, $message) use (&$messages) {
-            $messages[] = $message;
-            return true;
-        }, E_USER_DEPRECATED);
-        try {
-            $call();
-        } finally {
-            restore_error_handler();
-        }
-        return $messages;
-    }
-
-    public function testTheDeadApiIsDeprecated(): void {
+    public function testTheRemovedApiSaysWhatToDo(): void {
         $this->_known(null, function () {
-            $form = $this->_form();
-            $this->assertSame([], self::_deprecations(fn () => $this->_form()), 'A plain form raises nothing');
-
-            $this->assertCount(1, self::_deprecations(fn () => $form->translate(true)));
-            $this->assertCount(1, self::_deprecations(fn () => $form->allow(['a'])));
-            $this->assertCount(1, self::_deprecations(fn () => $form->deny(['a'])));
-            $this->assertCount(1, self::_deprecations(fn () => $this->_form(['elements' => []])));
-            $this->assertCount(1, self::_deprecations(fn () => $this->_form(['translate' => true])));
-            $this->assertCount(1, self::_deprecations(fn () => $form->isValid(function () {})));
-
-            $messages = self::_deprecations(fn () => new class(['form' => 'f', 'action' => '/t', 'submittedData' => []]) extends Form {
-                public function startup() {}
-            });
-            $this->assertCount(1, $messages);
-            $this->assertStringContainsString('startup()', $messages[0]);
+            foreach (['translate', 'allow', 'deny', 'flattenData', 'startup'] as $method) {
+                $this->assertFalse(method_exists(Form::class, $method), "Form::$method() is gone");
+            }
+            $some = [['element' => 'text', 'name' => 'x']];
+            foreach (['flattenData' => true, 'translate' => true, 'duplicate' => true, 'elements' => $some, 'fieldsets' => $some, 'groups' => $some, 'buttons' => $some] as $option => $value) {
+                try {
+                    $this->_form([$option => $value]);
+                    $this->fail("The option $option is still accepted");
+                } catch (\FormException $e) {
+                    $this->assertStringContainsString("\"$option\"", $e->getMessage());
+                }
+            }
+            // An empty value does nothing, so it is let through (a URL's '0')
+            $this->assertInstanceOf(Form::class, $this->_form(['duplicate' => '0', 'flattenData' => false, 'elements' => []]));
+            try {
+                new class(['form' => 'f', 'action' => '/t', 'submittedData' => []]) extends Form {
+                    public function startup() {}
+                };
+                $this->fail('A startup() of a form class is silently ignored');
+            } catch (\FormException $e) {
+                $this->assertStringContainsString('initialize()', $e->getMessage());
+            }
         });
     }
 
@@ -400,6 +383,32 @@ class FormContractTest extends TestCase {
 
             $this->assertTrue($form->isValid());
             $this->assertSame('Rita', $entity->name);
+        });
+    }
+
+    public function testAReadOnlyFieldNeverWritesTheEntity(): void {
+        $this->_known(null, function () {
+            // A new record: the field shows its value, the record does not get it
+            $entity = new Entity(['name' => 'Ana']);
+            $form = $this->_form(['data' => $entity, 'submittedData' => ['name' => 'Ana', 'status' => 'published']]);
+            $form->elements()->loadAll([
+                ['element' => 'text', 'name' => 'name'],
+                ['element' => 'text', 'name' => 'status', 'value' => 'draft', 'readOnly' => true],
+            ]);
+            $this->assertTrue($form->isValid());
+            $this->assertFalse($entity->has('status'));
+
+            // An edit: the record's value stays, whatever is posted
+            $entity = self::_entity(['name' => 'Ana', 'status' => 'draft']);
+            $form = $this->_form(['data' => $entity, 'submittedData' => ['name' => 'Rita', 'status' => 'published']]);
+            $form->elements()->loadAll([
+                ['element' => 'text', 'name' => 'name'],
+                ['element' => 'text', 'name' => 'status', 'readOnly' => true],
+            ]);
+            $this->assertStringContainsString('value="draft"', $form->elements()->get('status')->control());
+            $this->assertTrue($form->isValid());
+            $this->assertSame('Rita', $entity->name);
+            $this->assertSame('draft', $entity->status);
         });
     }
 

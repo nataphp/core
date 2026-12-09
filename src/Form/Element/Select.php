@@ -114,7 +114,7 @@ class Select extends Element {
         parent::beforeRender($event);
 
         $id = $this->id();
-        $name = $this->_flattenData === true ? $this->name() : $id;
+        $name = $id;
 
         if ($this->readOnly()) {
             $id[] = 'readonly';

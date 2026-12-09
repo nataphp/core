@@ -90,12 +90,4 @@ class ElementRulesTest extends TestCase {
         });
     }
 
-    public function testFlattenDataNamesTheFieldsWithoutTheFormName(): void {
-        $this->_known('FORM-33', function () {
-            $form = $this->_form(['element' => 'text'], null, ['flattenData' => true]);
-            $html = Renderer::field($form->elements()->get('x'));
-            $this->assertStringContainsString('name="x"', $html);
-        });
-    }
-
 }

@@ -1001,7 +1001,7 @@ class Upload extends Element {
 
         // $attrs->id($attrs->id() . substr(md5(microtime()), 0, 5));
 
-        $name = $this->_flattenData === true ? $this->name() : $id;
+        $name = $id;
         $attrs->name($name);
         $attrs->hidden('name');
 

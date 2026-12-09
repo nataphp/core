@@ -56,17 +56,12 @@ class Model extends DataSet {
  * Constructor.
  *
  * @param mixed $data Model Data
- * @param bool $duplicate Duplicate model
  * @return void
  */
-    public function __construct($data, $duplicate = false) {
+    public function __construct($data) {
         parent::__construct($data);
 
         $this->_primaryKey = $this->get('id');
-
-        if ($duplicate) {
-            $this->_duplicate();
-        }
 
         $this->_translations($data);
     }
@@ -87,23 +82,6 @@ class Model extends DataSet {
         return $this;
     }
 
-/**
- * Remove primary key from model data and dirtify all data.
- * @return void
- */
-    protected function _duplicate() {
-        if (!$this->has('id')) {
-            return;
-        }
-
-        unset($this->_data['id']);
-
-        if ($this->_data instanceof Entity) {
-            $this->_data->accessible('id', true);
-            $this->_data->isNew(true);
-        }
-
-    }
 
 /**
  * Returns the value of a property by name.

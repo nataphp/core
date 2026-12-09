@@ -171,7 +171,7 @@ class Input extends Element {
     public function beforeRender($event) {
         $attrs = $this->attributes();
         $id = $this->id();
-        $name = $this->_flattenData === true ? $this->name() : $id;
+        $name = $id;
         $maxlength = $this->_maxLength;
 
         $attrs

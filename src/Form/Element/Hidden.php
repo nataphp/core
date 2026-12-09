@@ -43,7 +43,7 @@ class Hidden extends Input {
 
         if (!$attributes->get('name')) {
             $id = $this->id();
-            $name = $this->_flattenData === true ? $this->name() : $id;
+            $name = $id;
             $attributes->name($name);
         }
 

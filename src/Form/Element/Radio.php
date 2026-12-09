@@ -73,7 +73,7 @@ class Radio extends Element {
  */
     public function beforeRender($event) {
         $id = $this->id();
-        $name = $this->_flattenData === true ? $this->name() : $id;
+        $name = $id;
         $this->attributes()
             ->id($id)
             ->name($name);
