@@ -3,6 +3,71 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.2.0 (2026-12-09)
+
+A review of the `Form` API (`docs/proposals/form-api-review.md`), with tests
+for every element and for the form's contract (`tests/Form/`).
+
+### Changed (check your app)
+
+- **Form fieldsets were removed.** Grouping fields is the template's job:
+  write the `<fieldset>` around `{Form->fields names=…}` (see
+  `docs/form/form.md#grouping-fields`). `addFieldset()`, `fieldsets()`,
+  `{Form->fieldset}`, `{Form->render fieldset=…}` and `{Form->get fieldset=…}`
+  throw a `FormException` saying so; `{Form->open|close fieldset=…}` (2.x)
+  still write a bare tag. The form's JSON has no `fieldsets` key. A wizard
+  step now gets `has-error` from the page (its `<fieldset>` has a field in
+  error), and the wizard CSS no longer hides a list of options' own
+  `<fieldset>` inside a step.
+- **`add('name', [config])` adds the element** (or the button), like
+  `add(['name' => …])`. It used to add a group. `add('name', [list of
+  elements])` still adds a group, with a deprecation notice.
+- **A form is valid only when nothing in it has an error.** An error set in
+  `afterValidation()` or later in the controller (`invalidate()`, an
+  element's `error()`, the new `$form->error()`) makes `isValid()` false; there
+  is no need for `$event->data('valid', false)` any more (it still works).
+- **`_csrfToken` and `___timestamp` are not set on the entity** any more
+  (`Form::TECHNICAL_FIELDS`).
+
+### Added
+
+- **`$form->error($message)`**: an error of the whole form, not of a field.
+  It makes the form invalid, goes in the JSON as `form.error`, and
+  `{Form->open}` shows it in a box at the top of the form
+  (`[data-nata-form-error]`, theme class key `formError`), which the script
+  fills after an AJAX submission. A post with files and no `allowFiles` is
+  now refused with this message instead of none.
+- **`invalidate()` at any level**: an element of a group row
+  (`items.2.qty`); an unknown field throws `InvalidArgumentException`.
+- `addElement()`, `addGroup()` and `addButton()` return what they added.
+- `Renderer::template($name)`: the path of a template of the current theme.
+
+### Fixed
+
+- Options given as `false` were ignored (`'ajax' => false`, `'clear' => false`,
+  `'disable' => false`).
+- A setter called after the `<form>` attributes were built (always for an
+  edit form) did not change the tag: `ajax()`, `action()`, `method()`,
+  `disable()`, `allowFiles()`, `confirmPageLeave()`.
+- `isValid()` said true while the JSON said `isValid: false` after a late
+  error.
+- `$this->Form->get()` twice with the same options threw; it now returns the
+  same form (other options still throw).
+- `render()` of a form with fieldsets left out the form's own fields, the
+  `_csrfToken` among them.
+
+### Deprecated (`E_USER_DEPRECATED`, removed in 4.0)
+
+`Form::translate()`, `allow()`, `deny()` (no effect), the callback of
+`isValid($callback)` (never called), an overridden `startup()` (use
+`initialize()`), and the form options `elements`, `fieldsets`, `groups` and
+`buttons` (no effect).
+
+### Performance
+
+- A select renders its options about twice as fast (a select of 50 options:
+  300 → 150 µs; a 30-field form: 7.9 → 7.1 ms). The HTML is unchanged.
+
 ## 3.1.4 (2026-12-08)
 
 ### Fixed
