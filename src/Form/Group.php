@@ -613,7 +613,7 @@ class Group {
  * @return sring
  */
     public function render() {
-        return Renderer::fetch(Fieldset::themeTemplate($this->template() ?: 'group'), ['group' => $this]);
+        return Renderer::fetch(Renderer::template($this->template() ?: 'group'), ['group' => $this]);
     }
 
 /**

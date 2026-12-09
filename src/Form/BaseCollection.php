@@ -152,7 +152,7 @@ class BaseCollection implements Iterator {
         }
 
         $this->_id = $instance->id();
-        // The layout of a fieldset or group is the default of its elements (a form has none: it is the template's)
+        // The layout of a group row is the default of its elements (a form has none: it is the template's)
         $this->_layout = $instance instanceof Form ? null : $instance->layout();
         $this->_eventManager = $instance->eventManager();
         $this->_submitted = $instance->submitted();

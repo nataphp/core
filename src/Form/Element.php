@@ -373,9 +373,9 @@ class Element extends NataObject implements Listener {
  *
  * @param \Nata\Form\Form $form Form instance
  * @param array $config Element configuration
- * @param \Nata\Form\GroupRow|Fieldset|null $groupRow Parent instance
+ * @param \Nata\Form\GroupRow|null $groupRow The group row it belongs to
  */
-    public function __construct(Form $form, array $config, GroupRow|Fieldset|null $groupRow = null) {
+    public function __construct(Form $form, array $config, ?GroupRow $groupRow = null) {
         static::assertNoRemovedOptions($config, 'element "' . ($config['name'] ?? '?') . '"');
 
         $config += [
@@ -1780,14 +1780,6 @@ class Element extends NataObject implements Listener {
                 $element = $this->_groupRow->elements()->get($field);
             } else {
                 $element = $this->_form->elements()->get($fieldName);
-                if ($element === null) {
-                    foreach ($this->_form->fieldsets() as $fieldset) {
-                        if ($fieldset->elements()->has($fieldName)) {
-                            $element = $fieldset->elements()->get($fieldName);
-                            break;
-                        }
-                    }
-                }
             }
 
             if ($element === null) {

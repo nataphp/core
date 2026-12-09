@@ -7,7 +7,7 @@ these pages are the reference and the practice.
 
 | Page | What it covers |
 |---|---|
-| [Building forms](form.md) | The `Form` class, fieldsets, groups of rows, conditional fields, translation, and the controller side: validating, saving, AJAX answers. |
+| [Building forms](form.md) | The `Form` class, grouping fields, groups of rows, conditional fields, translation, and the controller side: validating, saving, AJAX answers. |
 | [Elements](elements.md) | What every element has in common (label, rules, attributes, value), and the index of the element types. |
 | [Element reference](elements.md#element-types) | One page per element type: its options, validation, value, rendering and client side. |
 | [The template helper](helper.md) | `{Form->…}` in Smarty: opening and closing, rendering a field whole or part by part, layouts, render options, themes. |

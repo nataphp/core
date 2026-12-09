@@ -25,31 +25,31 @@ const validation = {
             return;
         }
 
-        // Wizard forms: per-fieldset validation
-        if (data.fieldsets) {
-            const stepsList = form.querySelectorAll('ul.form-wizard-steps-list li');
-            const fieldsets = form.querySelectorAll('fieldset');
-
-            for (const [id, fieldset] of Object.entries(data.fieldsets)) {
-                validation.element.check(form, fieldset.elements);
-                validation.group.check(form, fieldset.groups);
-
-                const fieldsetEl = form.querySelector('#' + id);
-                if (fieldsetEl && stepsList.length > 0) {
-                    const index = Array.from(fieldsets).indexOf(fieldsetEl);
-                    const step = stepsList[index];
-                    if (step) {
-                        fieldset.isValid === false
-                            ? step.classList.add('has-error')
-                            : step.classList.remove('has-error');
-                    }
-                }
-            }
-        }
-
         validation.element.check(form, data.elements);
         validation.group.check(form, data.groups);
         validation.formError(form, data.error);
+        validation.steps(form);
+    },
+
+    /**
+     * Wizard forms: a step (`ul.form-wizard-steps-list li`) has an error when
+     * its pane, the <fieldset> of the same index, has a field with an error.
+     * The panes are the template's <fieldset>s, not a field's own
+     * (`.form-group`, a list of checkboxes).
+     *
+     * @param {HTMLFormElement} form
+     */
+    steps(form) {
+        const steps = form.querySelectorAll('ul.form-wizard-steps-list li');
+        if (steps.length === 0) {
+            return;
+        }
+        const panes = form.querySelectorAll('fieldset:not(.form-group)');
+        steps.forEach((step, index) => {
+            const pane = panes[index];
+            const invalid = !!pane && !!pane.querySelector('.nata-field--invalid, .panel-danger');
+            step.classList.toggle('has-error', invalid);
+        });
     },
 
     /**

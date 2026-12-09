@@ -812,6 +812,22 @@ class Renderer {
     }
 
 /**
+ * Path of a template of the theme being rendered.
+ *
+ * @param string $name Template name
+ * @return string
+ * @throws \FormException When the theme has no such template
+ */
+    public static function template(string $name): string {
+        $theme = static::theme();
+        $file = $theme->template($name);
+        if ($file === null) {
+            throw new \FormException(sprintf('The form theme "%s" has no template "%s.tpl".', $theme->name(), $name));
+        }
+        return $file;
+    }
+
+/**
  * Render a theme template with variables.
  *
  * @param string $file Absolute path of the template

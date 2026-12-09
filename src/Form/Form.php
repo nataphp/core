@@ -222,13 +222,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
     private $_elements;
 
 /**
- * ElementCollection instance.
- *
- * @var \Nata\Form\ElementCollection
- */
-    private $_fieldsets;
-
-/**
  * GroupCollection instance.
  *
  * @var \Nata\Form\GroupCollection
@@ -862,14 +855,14 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Add new fieldset.
+ * Removed in 3.2: fieldsets only arranged the page. Add the elements to the
+ * form and group them in the template.
  *
- * @param string|array $fieldset Fieldset name string or config
- * @param array $config Fieldset configuration
- * @return \Nata\Form\Fieldset
+ * @return never
+ * @throws \FormException
  */
-    public function addFieldset($fieldset, $config = array()) {
-        return $this->fieldsets()->load($fieldset, $config);
+    public function addFieldset() {
+        static::_fieldsetsRemoved();
     }
 
 /**
@@ -906,15 +899,21 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Fieldset collection instance.
+ * Removed in 3.2, see addFieldset().
  *
- * @return \Nata\Form\FieldsetCollection
+ * @return never
+ * @throws \FormException
  */
     public function fieldsets() {
-        if ($this->_fieldsets === null) {
-            $this->_fieldsets = new FieldsetCollection($this);
-        }
-        return $this->_fieldsets;
+        static::_fieldsetsRemoved();
+    }
+
+/**
+ * @return never
+ * @throws \FormException
+ */
+    protected static function _fieldsetsRemoved() {
+        throw new \FormException('Form fieldsets were removed in NataPHP 3.2: add the elements to the form (elements()->loadAll()) and group them in the template (<fieldset>, {Form->fields names=…}).');
     }
 
 /**
@@ -1005,7 +1004,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Render the form's fields, groups, fieldsets and buttons (not the <form>
+ * Render the form's fields, groups and buttons (not the <form>
  * tag: that is the helper's {Form->open}/{Form->close}).
  *
  * @param array $options 'theme' and 'layout' of this render (default: the
@@ -1019,10 +1018,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
         try {
             $this->dispatchEvent('Form.beforeRender');
 
-            // The form's own elements and groups too when it has fieldsets:
-            // the hidden fields (_csrfToken, ___timestamp) are among them
-            $html = $this->fieldsets()->render();
-            $html .= $this->elements()->render();
+            $html = $this->elements()->render();
             $html .= $this->groups()->render();
             $html .= $this->buttons()->render();
 
@@ -1045,9 +1041,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
         }
         $empty = true;
 
-        if (!$this->fieldsets()->isEmpty() && $empty) {
-            $empty = false;
-        }
         if (!$this->elements()->isEmpty() && $empty) {
             $empty = false;
         }
@@ -1115,9 +1108,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
 
             $this->dispatchEvent('Form.beforeValidation');
 
-            if (!$this->fieldsets()->isValid() && $valid) {
-                $valid = false;
-            }
             if (!$this->elements()->isValid() && $valid) {
                 $valid = false;
             }
@@ -1234,7 +1224,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Element at a path: of the form, of a fieldset, or of a group row
+ * Element at a path: of the form, or of a group row
  * (`group, index, field`).
  *
  * @param array $parts Path
@@ -1245,26 +1235,12 @@ class Form extends NataObject implements Listener, JsonSerializable {
         if ($this->elements()->has($path)) {
             return $this->elements()->get($path);
         }
-        foreach ($this->fieldsets()->get() as $fieldset) {
-            if ($fieldset->elements()->has($path)) {
-                return $fieldset->elements()->get($path);
-            }
-        }
 
-        if (count($parts) >= 3 && ctype_digit((string)$parts[1])) {
-            $groups = [$this->groups()];
-            foreach ($this->fieldsets()->get() as $fieldset) {
-                $groups[] = $fieldset->groups();
-            }
-            foreach ($groups as $collection) {
-                if (!$collection->has($parts[0])) {
-                    continue;
-                }
-                $row = $collection->get($parts[0])->rows((int)$parts[1]);
-                $field = implode('.', array_slice($parts, 2));
-                if ($row !== null && $row->elements()->has($field)) {
-                    return $row->elements()->get($field);
-                }
+        if (count($parts) >= 3 && ctype_digit((string)$parts[1]) && $this->groups()->has($parts[0])) {
+            $row = $this->groups()->get($parts[0])->rows((int)$parts[1]);
+            $field = implode('.', array_slice($parts, 2));
+            if ($row !== null && $row->elements()->has($field)) {
+                return $row->elements()->get($field);
             }
         }
         return null;
@@ -1369,7 +1345,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
                 'form' => $this->_form,
                 'validateField' => $this->validateField(),
                 'isValid' => false,
-                'fieldsets' => [],
                 'elements' => $element ? [$element->attrs()->id() => $element->toArray()] : [],
                 'groups' => []
             ];
@@ -1382,7 +1357,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
             'isValid' => $this->_isValid === true && $this->_hasErrors() ? false : $this->_isValid,
             'error' => $this->_error,
             'refererUrl' => $this->refererUrl(),
-            'fieldsets' => $this->fieldsets()->toArray(),
             'elements' => $this->elements()->toArray(),
             'groups' => $this->groups()->toArray()
         ];
@@ -1399,8 +1373,8 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @throws \InvalidArgumentException when the form has no such element
  */
     public function invalidate(string $field, string $message) {
-        // The names a field is known by: `email`, an element of a fieldset by
-        // its own name, a group row's as `items.2.qty` or `form[items][2][qty]`
+        // The names a field is known by: `email`, a group row's as
+        // `items.2.qty` or `form[items][2][qty]`
         $element = $this->_elementAt(explode('.', $field)) ?? (strpos($field, '[') !== false ? $this->_fieldElement($field) : null);
         if (!$element) {
             throw new \InvalidArgumentException(sprintf('The form "%s" has no element "%s".', $this->_form, $field));
@@ -1450,16 +1424,12 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Whether an element has an error now: the form's own, a fieldset's, or a
- * group row's.
+ * Whether an element has an error now: the form's own or a group row's.
  *
  * @return bool
  */
     protected function _hasElementErrors() {
         $containers = [$this];
-        foreach ($this->fieldsets()->get() as $fieldset) {
-            $containers[] = $fieldset;
-        }
         while ($containers) {
             $container = array_shift($containers);
             foreach ($container->elements()->get() as $element) {

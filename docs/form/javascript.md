@@ -138,7 +138,6 @@ The Form component answers `{"form": {…}}` (see [Building forms](form.md)):
     "clear": false,
     "disable": false,
     "refererUrl": null,
-    "fieldsets": {},
     "elements": {
       "post-title": {"id": "post-title", "error": "Please give a title.", "isValid": false, "value": "", "required": true, "isEmpty": true, "vartype": "string"}
     },
@@ -220,7 +219,7 @@ The answer's errors are written into the markup every theme keeps (see
 | the closest `.form-group` | class `has-error` | removed |
 | a tab (`[data-toggle="tab"][href="#<pane id>"]`) of the pane holding the field | its `<li>` gets `has-error` | (not removed) |
 | a group row (`#<row id>`) | class `panel-danger` (and not `panel-default`) | the reverse |
-| a wizard step (`ul.form-wizard-steps-list li`, same index as the fieldset) | `has-error` | removed |
+| a wizard step (`ul.form-wizard-steps-list li`), when its `<fieldset>` holds an invalid field or row (see [Wizard](#wizard)) | `has-error` | removed |
 
 Each element's check fires `nata:form:element:before:validation` and
 `nata:form:element:after:validation` on its control, with the element's JSON
@@ -423,11 +422,20 @@ The core 3.x has no wizard script: the step markup and step switching are the
 app's. What it provides:
 
 - `nata.wizard.css` (include it: it is not loaded by itself): `form.form-wizard`
-  shows only `fieldset.active`; the step list `ul.form-wizard-steps-list`
+  shows only the step `fieldset.active`; the step list `ul.form-wizard-steps-list`
   (`li.active`, `li.done`, `li.stepped`, `.step-index`, `.step-title`,
   `.step-description`); the navigation `.form-wizard-nav`;
-- validation: after an AJAX answer, each `li` of the step list whose fieldset
-  (same position among the form's fieldsets) is invalid gets `has-error`.
+- validation: after each AJAX answer, each `li` of the step list gets
+  `has-error` when the `<fieldset>` at the same index holds a field with an
+  error (`.nata-field--invalid`) or a group row in error (`.panel-danger`);
+  otherwise the class is removed.
+
+The steps are the `<fieldset>`s the template writes (the form has no
+fieldsets since 3.2, see [grouping fields](form.md#grouping-fields)). Both
+the CSS and the script take `fieldset:not(.form-group)`, so a field's own
+`<fieldset>` (a list of checkboxes or radios with `'groups' => 'fieldset'`)
+is neither a step nor hidden. This is the current behaviour, not a finished
+wizard: a better solution is still to be designed.
 
 ## Components of elements
 

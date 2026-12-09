@@ -10,7 +10,7 @@ A form has three parts, each with one job:
 |---|---|---|
 | **Form / Element** | name, value, validation, options, semantic attributes (`required`, `maxlength`, `inputmode`, `autocomplete`, `rows`…) | `App\Form\*` classes |
 | **Widget** | the control alone (`<input>`, `<select>`, a list of checkboxes…), written in PHP with `Nata\Utility\Html` | `Nata\Form\Widget\*` |
-| **Theme** | the classes of each control and the markup around it (label, description, error, rows, groups, fieldsets) | `Form.themes.<name>` config + `templates/Form/<name>/*.tpl` |
+| **Theme** | the classes of each control and the markup around it (label, description, error, rows, groups) | `Form.themes.<name>` config + `templates/Form/<name>/*.tpl` |
 
 A form class says *what* is asked and how it is validated. It does not say
 how it looks: no theme, layout, column size or design classes.
@@ -32,7 +32,12 @@ Removed (an exception names the replacement when they are used):
 | `Attributes::consumeClass()` | gone: rendering never changes the element |
 
 Unchanged: form classes, `FormRegistry`, validation, `isValid()`, `toArray()`,
-options, groups and fieldsets as data, the JSON sent to `nata.form.js`.
+options and groups as data, the JSON sent to `nata.form.js`.
+
+Form fieldsets were removed in 3.2: `addFieldset()`, `fieldsets()` and
+`{Form->fieldset}` throw a `FormException`, and the JSON has no `fieldsets`
+key. Group the fields in the template instead: a `<fieldset>` around
+`{Form->fields names=…}` ([Building forms](../../docs/form/form.md#grouping-fields)).
 
 ## 2. Themes
 
@@ -85,7 +90,7 @@ change only some keys: `Configure::write('Form.themes.daisyui.classes.input', 'i
 | `password.group`, `password.toggle` | the password's wrapper (`relative`) and its show/hide button |
 | `invalid` | added to the control when it has an error |
 | `button`, `button.submit`, `button.link` | buttons |
-| `fieldset`, `legend` | fieldsets |
+| `formError` | the box of the form's own error (`$form->error()`), at the top of the form |
 
 The classes of the `nata` and `daisyui` themes are in
 `src/Form/Theme.php`: an app that builds its CSS with Tailwind scans it too,
@@ -111,7 +116,7 @@ theme it `extends`):
 | `field.tpl` | one field: label, control, description, error. The default layout. |
 | `horizontal.tpl` | the same, label beside the control |
 | `<layout>.tpl` | any other layout an app defines (`'layout' => 'checkbox_described'`) |
-| `row.tpl`, `group.tpl`, `fieldset.tpl` | rows of a group, repeatable groups, fieldsets (as in 2.x) |
+| `row.tpl`, `group.tpl` | rows of a group, repeatable groups (as in 2.x) |
 | `widget/<name>.tpl` | optional: a control written in Smarty instead of PHP (see 5) |
 
 ### `field.tpl` contract
@@ -174,7 +179,6 @@ fills it after an AJAX submission.
 {Form->fields}                                          {* every field not yet rendered in this form *}
 {Form->fields names='name,email'}
 {Form->group name='staff_entries'}
-{Form->fieldset name='basic'}
 {Form->buttons}  {Form->button name='submit' class='w-full'}
 {Form->element name='email' assign=el}                  {* the Element, escape hatch *}
 {Form->close}                                           {* hidden fields not yet rendered, CSRF token, </form> *}
@@ -182,8 +186,7 @@ fills it after an AJAX submission.
 {Form->render form='Users'}                             {* the whole form, open to close *}
 ```
 
-`name` finds an element of the form, of any of its fieldsets, or of a group
-row (`group.0.field`).
+`name` finds an element of the form or of a group row (`group.0.field`).
 
 ### Render options
 
@@ -208,15 +211,18 @@ never change the element (rendering twice gives the same HTML):
 Precedence, lowest first: theme classes, element `attrs` (form class), render
 options.
 
-`group` and `fieldset` take them too and pass them to every field inside
+`group` takes them too and passes them to every field inside
 (`{Form->group name='items' class='input-sm'}`); a field's own options win.
 `buttons`/`button` take `class`, `replace_class` and `attrs`.
 
 ### 2.x calls
 
-`{Form->render field=…}` (and `fields=`, `group=`, `fieldset=`, `button=`,
-`types=`) and `add_class=` still work, as `field`/`fields`/`group`/`fieldset`/
-`buttons` and `class`, and raise `E_USER_DEPRECATED` once per template.
+`{Form->render field=…}` (and `fields=`, `group=`, `button=`, `types=`) and
+`add_class=` still work, as `field`/`fields`/`group`/`buttons` and `class`,
+and raise `E_USER_DEPRECATED` once per template. `{Form->render fieldset=…}`
+and `{Form->get fieldset=…}` throw a `FormException` (no form fieldsets since
+3.2); `{Form->open fieldset=…}` and `{Form->close fieldset=…}` still write a
+bare `<fieldset>` and `</fieldset>`.
 `{Form->render form=…}` alone, the whole form, is not deprecated.
 `{Form->get}`, `{Form->has}` and `{Form->refererUrl}` are unchanged.
 
@@ -290,7 +296,7 @@ Markup: the form gets `data-live-validate`; an element's own `liveValidate`
 gives `data-live-validate="true"` (any kind of field: a select, a list of
 checkboxes) or `"false"` (never that one). The name sent is the field's HTML
 name (`post[email]`, `post[items][0][qty]`, `post[title][pt]`); the server
-finds the element of the form, of a fieldset or of a group row. A form's
+finds the element of the form or of a group row. A form's
 `afterValidation()` runs too, so an error it adds (`$this->invalidate()`)
 reaches the answer. Files are not sent; only the last answer of a field is
 shown.

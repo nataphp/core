@@ -179,7 +179,7 @@ Escritos em `tests/Form/`:
 
 Uma falha conhecida é um caso marcado como incompleto com o seu identificador (`FORM-n`, em `tests/Form/Support/KnownIssues.php`). Quando o bug é corrigido, o caso falha e pede que se tire o identificador, para a correção ficar registada. A suite completa passa (1120 testes, 46 incompletos), também por ordem aleatória.
 
-Já corrigidos na 3.2 (ramo `proposal/form-api`): FORM-20 e 21 (itens 1 e 2), FORM-22 a 24 (itens 3 e 4), FORM-32 (item 5), FORM-25 e 26 (itens 6 e 7), FORM-27 (item 8), FORM-28 (item 9) e FORM-31 (item 13). Item 11 feito, menos o `flattenData` (à espera da decisão 2); nenhuma aplicação usa a API marcada, fora o `4winners_old` (`isValid(function…)`).
+Já corrigidos na 3.2 (ramo `proposal/form-api`): FORM-20 e 21 (itens 1 e 2), FORM-22 a 24 (itens 3 e 4), FORM-32 (item 5), FORM-25 e 26 (itens 6 e 7), FORM-27 (item 8), FORM-28 (item 9) e FORM-31 (item 13). **Fieldsets removidos já na 3.2** (decisão de 2026-12-09): agrupar campos é trabalho do template. `addFieldset()`, `fieldsets()`, `{Form->fieldset}` e `render`/`get fieldset=` lançam uma `FormException` com a alternativa; o JSON deixou de ter `fieldsets`; o wizard marca os passos a partir do DOM (`fieldset:not(.form-group)`), à espera de uma solução própria para wizards. O `maismls-nxt`, a única aplicação que os usa, fica de fora (vai ser refeito). Item 11 feito, menos o `flattenData` (à espera da decisão 2); nenhuma aplicação usa a API marcada, fora o `4winners_old` (`isValid(function…)`).
 
 O que os testes mudaram na lista de bugs:
 

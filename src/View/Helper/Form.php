@@ -19,7 +19,6 @@ namespace Nata\View\Helper;
 use FormException;
 use Nata\Form\Button;
 use Nata\Form\Element;
-use Nata\Form\Fieldset;
 use Nata\Form\Form as FormInstance;
 use Nata\Form\FormRegistry;
 use Nata\Form\Group;
@@ -87,10 +86,10 @@ class Form extends Helper {
     public function open($params, $smarty = null) {
         $params = (array)$params;
 
-        // 2.x: {Form->open fieldset='…'}
+        // 2.x: {Form->open fieldset='…'}, a bare <fieldset> (the form has no
+        // fieldsets since 3.2: the grouping is the template's)
         if (!empty($params['fieldset'])) {
-            $fieldset = $this->_fieldset($this->_form($params), (string)$params['fieldset']);
-            return $fieldset === null ? '<fieldset>' : '<fieldset ' . (clone $fieldset->attributes())->set(['title' => $fieldset->title()]) . '>';
+            return '<fieldset>';
         }
 
         $form = $this->_form($params);
@@ -279,8 +278,8 @@ class Form extends Helper {
     }
 
 /**
- * Several fields: the ones named (`names='a,b'`), or every field, group and
- * fieldset not yet rendered in this opening.
+ * Several fields: the ones named (`names='a,b'`), or every field and group
+ * not yet rendered in this opening.
  *
  * @param array $params Smarty parameters
  * @param \Smarty_Internal_Template|null $smarty Template
@@ -319,25 +318,6 @@ class Form extends Helper {
                     $html .= $group->render();
                 }
             }
-            foreach ($form->fieldsets()->get() as $fieldset) {
-                if (isset($done['fieldset:' . spl_object_id($fieldset)])) {
-                    continue;
-                }
-                // A fieldset not touched yet keeps its wrapper; one in progress, the rest of its fields
-                if ($this->_touched($fieldset, $done)) {
-                    $html .= $this->_rest($fieldset->elements(), $done, $form);
-                    foreach ($fieldset->groups()->get() as $group) {
-                        if (!isset($done['group:' . spl_object_id($group)])) {
-                            $this->_rendered($group, $form);
-                            $html .= $group->render();
-                        }
-                    }
-                } else {
-                    $html .= $fieldset->render();
-                    $this->_renderedAll($fieldset->elements(), $form);
-                }
-                $this->_rendered($fieldset, $form);
-            }
         } finally {
             Renderer::pop();
         }
@@ -368,26 +348,22 @@ class Form extends Helper {
     }
 
 /**
- * A fieldset with its fields.
+ * Removed in 3.2 with the form's fieldsets: write the <fieldset> in the
+ * template, around {Form->fields names=…}.
  *
- * @param array $params Smarty parameters
- * @param \Smarty_Internal_Template|null $smarty Template
- * @return string
+ * @return never
+ * @throws \FormException
  */
-    public function fieldset($params, $smarty = null) {
-        $params = (array)$params;
-        $form = $this->_form($params);
-        $html = '';
-        foreach ((array)$this->_names($params['name'] ?? $params['fieldset'] ?? $params['fieldsets'] ?? null) as $name) {
-            $fieldset = $form === null ? null : $this->_fieldset($form, $name);
-            if ($fieldset === null) {
-                continue;
-            }
-            $this->_rendered($fieldset, $form);
-            $this->_renderedAll($fieldset->elements(), $form);
-            $html .= $this->_within($this->_options($params, $smarty), fn() => $fieldset->render());
-        }
-        return $html;
+    public function fieldset() {
+        static::_fieldsetsRemoved();
+    }
+
+/**
+ * @return never
+ * @throws \FormException
+ */
+    protected static function _fieldsetsRemoved() {
+        throw new FormException('Form fieldsets were removed in NataPHP 3.2: write the <fieldset> in the template, around {Form->fields names=…}.');
     }
 
 /**
@@ -440,9 +416,9 @@ class Form extends Helper {
 /**
  * The whole form, open to close.
  *
- * The 2.x selections (`field=`, `fields=`, `group=`, `fieldset=`, `button=`,
- * `types=`) still work, as field/fields/group/fieldset/buttons, and are
- * reported as deprecated once per template.
+ * The 2.x selections (`field=`, `fields=`, `group=`, `button=`, `types=`)
+ * still work, as field/fields/group/buttons, and are reported as deprecated
+ * once per template. `fieldset=` throws: the form has no fieldsets since 3.2.
  *
  * @param array $params Smarty parameters
  * @param \Smarty_Internal_Template|null $smarty Template
@@ -470,8 +446,7 @@ class Form extends Helper {
             return $this->group($params, $smarty);
         }
         if (!empty($params['fieldset']) || !empty($params['fieldsets'])) {
-            $this->_deprecated($smarty, 'render fieldset=', '{Form->fieldset name=…}');
-            return $this->fieldset($params, $smarty);
+            static::_fieldsetsRemoved();
         }
 
         $html = $this->open($params, $smarty);
@@ -484,8 +459,8 @@ class Form extends Helper {
     }
 
 /**
- * Instances of the form (2.x): the form, or its fields, groups, fieldsets or
- * buttons named.
+ * Instances of the form (2.x): the form, or its fields, groups or buttons
+ * named.
  *
  * @param array $params Smarty parameters
  * @return mixed
@@ -504,8 +479,8 @@ class Form extends Helper {
             $find = fn($name) => $this->_element($form, $name);
         } elseif ($names = $this->_names($params['group'] ?? $params['groups'] ?? null)) {
             $find = fn($name) => $this->_group($form, $name);
-        } elseif ($names = $this->_names($params['fieldset'] ?? $params['fieldsets'] ?? null)) {
-            $find = fn($name) => $this->_fieldset($form, $name);
+        } elseif ($this->_names($params['fieldset'] ?? $params['fieldsets'] ?? null)) {
+            static::_fieldsetsRemoved();
         }
         if ($find === null) {
             return $form;
@@ -531,13 +506,7 @@ class Form extends Helper {
  */
     protected function _withTypes(FormInstance $form, ?array $names, $types) {
         foreach ((array)$this->_names($types) as $type) {
-            $collections = [$form->elements()];
-            foreach ($form->fieldsets()->get() as $fieldset) {
-                $collections[] = $fieldset->elements();
-            }
-            foreach ($collections as $elements) {
-                $names = array_merge((array)$names, (array)$elements->typeMap($type));
-            }
+            $names = array_merge((array)$names, (array)$form->elements()->typeMap($type));
         }
         return $names ? array_values(array_unique($names)) : null;
     }
@@ -603,7 +572,7 @@ class Form extends Helper {
 /**
  * Count an instance as rendered in the form's opening.
  *
- * @param object $instance Element, Group or Fieldset
+ * @param object $instance Element or Group
  * @param \Nata\Form\Form|null $form Form (default: the element's)
  * @return void
  */
@@ -613,37 +582,8 @@ class Form extends Helper {
         if ($opening === null) {
             return;
         }
-        $kind = $instance instanceof Group ? 'group' : ($instance instanceof Fieldset ? 'fieldset' : 'element');
+        $kind = $instance instanceof Group ? 'group' : 'element';
         $this->_openings[$opening]['rendered'][$kind . ':' . spl_object_id($instance)] = true;
-    }
-
-/**
- * Count every element of a collection as rendered.
- *
- * @param \Nata\Form\ElementCollection $elements Elements
- * @param \Nata\Form\Form $form Form
- * @return void
- */
-    protected function _renderedAll($elements, FormInstance $form) {
-        foreach ($elements->get() as $element) {
-            $this->_rendered($element, $form);
-        }
-    }
-
-/**
- * Whether some element of a fieldset was rendered.
- *
- * @param \Nata\Form\Fieldset $fieldset Fieldset
- * @param array $done Rendered keys
- * @return bool
- */
-    protected function _touched(Fieldset $fieldset, array $done) {
-        foreach ($fieldset->elements()->get() as $element) {
-            if (isset($done['element:' . spl_object_id($element)])) {
-                return true;
-            }
-        }
-        return false;
     }
 
 /**
@@ -674,20 +614,13 @@ class Form extends Helper {
  * @return string
  */
     protected function _hidden(FormInstance $form, ?array $opening) {
-        $collections = [$form->elements()];
-        foreach ($form->fieldsets()->get() as $fieldset) {
-            $collections[] = $fieldset->elements();
-        }
-
         $html = '';
-        foreach ($collections as $elements) {
-            foreach ($elements->get() as $element) {
-                if ($opening !== null && isset($opening['rendered']['element:' . spl_object_id($element)])) {
-                    continue;
-                }
-                if (Renderer::widgetName($element) === 'hidden') {
-                    $html .= $element->render();
-                }
+        foreach ($form->elements()->get() as $element) {
+            if ($opening !== null && isset($opening['rendered']['element:' . spl_object_id($element)])) {
+                continue;
+            }
+            if (Renderer::widgetName($element) === 'hidden') {
+                $html .= $element->render();
             }
         }
         return $html;
@@ -710,7 +643,7 @@ class Form extends Helper {
     }
 
 /**
- * Find an element: of the form, of one of its fieldsets, or of a group row
+ * Find an element: of the form, or of a group row
  * (`group.0.field`).
  *
  * @param \Nata\Form\Form $form Form
@@ -720,11 +653,6 @@ class Form extends Helper {
     protected function _element(FormInstance $form, string $name) {
         if ($form->elements()->has($name)) {
             return $form->elements()->get($name);
-        }
-        foreach ($form->fieldsets()->get() as $fieldset) {
-            if ($fieldset->elements()->has($name)) {
-                return $fieldset->elements()->get($name);
-            }
         }
 
         $parts = explode('.', $name);
@@ -740,33 +668,14 @@ class Form extends Helper {
     }
 
 /**
- * Find a group of the form or of one of its fieldsets.
+ * Find a group of the form.
  *
  * @param \Nata\Form\Form $form Form
  * @param string $name Name
  * @return \Nata\Form\Group|null
  */
     protected function _group(FormInstance $form, string $name) {
-        if ($form->groups()->has($name)) {
-            return $form->groups()->get($name);
-        }
-        foreach ($form->fieldsets()->get() as $fieldset) {
-            if ($fieldset->groups()->has($name)) {
-                return $fieldset->groups()->get($name);
-            }
-        }
-        return null;
-    }
-
-/**
- * Find a fieldset.
- *
- * @param \Nata\Form\Form $form Form
- * @param string $name Name
- * @return \Nata\Form\Fieldset|null
- */
-    protected function _fieldset(FormInstance $form, string $name) {
-        return $form->fieldsets()->has($name) ? $form->fieldsets()->get($name) : null;
+        return $form->groups()->has($name) ? $form->groups()->get($name) : null;
     }
 
 /**
@@ -785,7 +694,7 @@ class Form extends Helper {
     }
 
 /**
- * Render with options inherited by the fields inside (a group, a fieldset).
+ * Render with options inherited by the fields inside (a group).
  *
  * @param array $options Render options
  * @param callable $render Render

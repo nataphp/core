@@ -3,12 +3,12 @@
 form.form-wizard {
     transition: ease-in-out all 500ms;
 }
-form.form-wizard fieldset {
+form.form-wizard fieldset:not(.form-group) {
     display: none;
     transition: ease-in-out all 500ms;
     padding: 0;
 }
-form.form-wizard fieldset.active {
+form.form-wizard fieldset:not(.form-group).active {
     display: block;
     transition: ease-in-out all 1500ms;
     height: auto;

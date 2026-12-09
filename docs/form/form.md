@@ -6,7 +6,7 @@ asks `isValid()` and saves. The template prints it with the
 [template helper](helper.md). The theme decides how it looks, not the form class
 ([themes](../../src/Form/README.md#2-themes)).
 
-This page covers the form class, fieldsets, groups of rows, conditional and
+This page covers the form class, grouping fields, groups of rows, conditional and
 translated fields, hidden fields, CSRF, the controller side and the form-level
 options. It ends with a [worked example](#worked-example). For what one
 field can do, see [Elements](elements.md) and the
@@ -92,12 +92,11 @@ class Signup extends Form {
 | `add(array $config)` / `add('name', array $config)` | an element, or a button when the configuration has `button` or a `type` of `submit`/`button`/`link`; with a `group` key, a group. Returns what it added. |
 | `addElement($name, array $config)` / `elements()->load(...)` | an element |
 | `elements()->loadAll([...])` | several elements |
-| `addFieldset($name, array $config)` | a [fieldset](#fieldsets) |
 | `addGroup($name, array $config)` | a [group of rows](#groups-of-rows) |
 | `addButton(array $config)` | a button: `type` (`submit`, `button`, `link`), `text`, `name`, `url`, `attrs`, `disabled`, `block`. A `button` key alone (no `type`) is a plain `<button type="button">`. |
 
-Every `add…()` method returns what it added (the element, fieldset, group or
-button).
+Every `add…()` method returns what it added (the element, group or button).
+`addFieldset()` was removed in 3.2: see [grouping fields](#grouping-fields).
 
 > Up to 3.1, `add('name', [config])` made a group. Since 3.2 it adds the
 > element. `add('items', [list of element configurations])` still makes a
@@ -107,7 +106,7 @@ Each element's options (label, rules, attributes, value, `parse`/`format`)
 are in [Elements](elements.md). This page covers only what the form does
 with them.
 
-Collections: `elements()`, `fieldsets()`, `groups()` and `buttons()` have
+Collections: `elements()`, `groups()` and `buttons()` have
 `get($name)` (or `get()` for all), `has($name)`, `loaded()`, `count()` and
 `unload($name)`. Use these to change a form from a controller, for example
 `$form->elements()->get('role')->disabled(true)` or
@@ -132,9 +131,9 @@ $this->addElement('email', ['element' => 'email', 'label' => __('Email'), 'row' 
 ```
 
 The order on the page is the order of `add`. `{Form->fields}` and
-`$form->render()` print the form's own elements first, then its groups,
-then its fieldsets. To mix them, print each part with `{Form->field}`,
-`{Form->group}` and `{Form->fieldset}` ([helper](helper.md)).
+`$form->render()` print the form's own elements first, then its groups.
+To mix them, print each part with `{Form->field}` and `{Form->group}`
+([helper](helper.md)).
 
 ### Hidden fields
 
@@ -211,46 +210,29 @@ $this->addElement('title', [
 - The form option `translate` is stored but nothing reads it. Set
   `translate` on each element.
 
-## Fieldsets
+## Grouping fields
 
-```php
-$this->addFieldset('who', [
-    'title' => __('Who'),
-    'description' => __('About you'),
-    'elements' => [
-        ['name' => 'name', 'element' => 'text', 'label' => __('Name'), 'required' => true],
-    ],
-]);
-$this->addFieldset('what', [
-    'title' => __('What'),
-    'elements' => [
-        ['name' => 'note', 'element' => 'textarea', 'label' => __('Note')],
-    ],
-    'groups' => [/* group configurations, as addGroup() */],
-]);
-```
+Grouping fields under a heading or in a box is the template's job. Write the
+`<fieldset>` in the template and name the fields that go in it:
 
-```html
-<fieldset id="fsform-fieldset-who" class="…" title="Who">
-  <legend class="…">About you</legend>
-  <div class="form-group fsform-name …">…<input id="fsform-name" name="fsform[name]" …>…</div>
+```smarty
+{Form->open}
+<fieldset>
+    <legend>{__('Address')}</legend>
+    {Form->fields names='street,city,postal'}
 </fieldset>
+{Form->fields}   {* the rest *}
+{Form->buttons}
+{Form->close}
 ```
 
-| Option | Default | Effect |
-|---|---|---|
-| `title` | | the `title` attribute of `<fieldset>` |
-| `description` | | the `<legend>` in the core themes. Without it there is no legend. |
-| `elements`, `groups` | `[]` | their configurations |
-| `template` | `fieldset` | another template of the theme (`templates/Form/<theme>/<template>.tpl`) |
-| `layout` | | the default layout of its fields |
+The fields are the form's own elements: add them with `addElement()` or
+`elements()->loadAll()`. They are named, stored and validated like any other
+field. `{Form->fields}` without `names` does not print them again.
 
-A fieldset groups fields only on the page. Its fields are named and stored
-like the form's own fields (`fsform[name]`, `$form->data('name')`). In the JSON,
-they are under `fieldsets.<id>.elements`.
-
-`$form->invalidate('name', …)` finds a fieldset's element by its own name,
-and so does the helper's `{Form->field name='name'}`.
+Form fieldsets were removed in 3.2. `addFieldset()` and `fieldsets()` throw a
+`FormException` that says what to do instead. So do `{Form->fieldset}`,
+`{Form->render fieldset=…}` and `{Form->get fieldset=…}` in a template.
 
 ## Groups of rows
 
@@ -411,7 +393,7 @@ if (!$form->isValid()) {
 ```
 
 `isValid()` is false when nothing was submitted for this form (no
-`contact[…]` in the request). It validates the form's own elements, its fieldsets and its
+`contact[…]` in the request). It validates the form's own elements and its
 groups, runs `afterValidation`, and keeps the result: calling it again
 returns the same answer. Its `$callback` parameter is never called. Put the
 code that should run on success after the `if`.
@@ -443,8 +425,8 @@ if ($form->isValid() && $this->Users->exists(['email' => $user->email])) {
 
 `invalidate($field, $message)` puts the message on the field, makes
 `isValid()` return false from then on, and the error reaches both the JSON and the
-rendered page. It finds the form's elements, a fieldset's (by its own name)
-and a group row's (`items.2.qty`). An unknown field throws an
+rendered page. It finds the form's elements and a group row's
+(`items.2.qty`). An unknown field throws an
 `InvalidArgumentException`.
 
 For an error that belongs to no field (a model rule on a column the form does
@@ -517,7 +499,6 @@ it as JSON with `X-Requested-With: XMLHttpRequest`):
       "disable": false,
       "isValid": false,
       "refererUrl": null,
-      "fieldsets": [],
       "elements": {
         "contact-email": {
           "isValid": false, "isEmpty": false, "vartype": null,

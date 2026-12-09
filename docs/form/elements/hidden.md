@@ -33,7 +33,7 @@ public function initialize() {
 ```
 
 You rarely render a hidden field yourself: `{Form->close}` writes every
-hidden field of the form (and of its fieldsets) not yet rendered in that
+hidden field of the form not yet rendered in that
 opening. `{Form->field name='return_to'}` or `{Form->control name='return_to'}`
 render it in a given place.
 

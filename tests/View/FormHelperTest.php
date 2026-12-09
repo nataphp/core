@@ -131,6 +131,28 @@ class FormHelperTest extends TestCase {
         $this->assertSame('form', $form->attributes()->get('role'));
     }
 
+    public function testFieldsetsAreTheTemplates(): void {
+        $helper = $this->_helper();
+        $form = $this->_form('post');
+
+        // 2.x {Form->open|close fieldset=…}: a bare tag, the template's grouping
+        $this->assertSame('<fieldset>', $helper->open(['form' => $form, 'fieldset' => 'main']));
+        $this->assertSame('</fieldset>', $helper->close(['fieldset' => 'main']));
+
+        foreach ([
+            fn () => $helper->fieldset(['name' => 'main']),
+            fn () => $helper->render(['form' => $form, 'fieldset' => 'main']),
+            fn () => $helper->get(['form' => $form, 'fieldset' => 'main']),
+        ] as $call) {
+            try {
+                $call();
+                $this->fail('A form fieldset still renders');
+            } catch (\FormException $e) {
+                $this->assertStringContainsString('removed in NataPHP 3.2', $e->getMessage());
+            }
+        }
+    }
+
     public function testRenderTheWholeForm(): void {
         $html = $this->_helper()->render(['form' => $this->_form('post')]);
 

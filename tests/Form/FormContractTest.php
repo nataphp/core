@@ -74,12 +74,6 @@ class FormContractTest extends TestCase {
         return new Entity($properties + ['id' => 1], ['markNew' => false]);
     }
 
-    private static function _fieldsetForm(Form $form): Form {
-        $form->elements()->loadAll([['element' => 'text', 'name' => 'name']]);
-        $form->addFieldset('address', ['elements' => [['element' => 'text', 'name' => 'city']]]);
-        return $form;
-    }
-
     // ---------------------------------------------------------------
     // Building
     // ---------------------------------------------------------------
@@ -177,7 +171,7 @@ class FormContractTest extends TestCase {
         $this->_known(null, function () {
             $form = $this->_form();
             $this->assertInstanceOf(Element::class, $form->addElement('email', ['element' => 'email']));
-            $this->assertNotNull($form->addFieldset('address', ['elements' => [['element' => 'text', 'name' => 'city']]]));
+            $this->assertNotNull($form->addGroup(['group' => 'items', 'elements' => [['element' => 'number', 'name' => 'qty']]]));
             $this->assertNotNull($form->addButton(['name' => 'save', 'type' => 'submit', 'text' => 'Save']));
         });
     }
@@ -334,13 +328,17 @@ class FormContractTest extends TestCase {
         });
     }
 
-    public function testInvalidateReachesAFieldsetElement(): void {
+    public function testFieldsetsAreGoneWithAMessage(): void {
         $this->_known(null, function () {
-            $form = self::_fieldsetForm($this->_form(['submittedData' => ['name' => 'Ana', 'city' => 'Lisboa']]));
-            $this->assertTrue($form->isValid());
-
-            $form->invalidate('city', 'Unknown city.');
-            $this->assertFalse($form->isValid());
+            $form = $this->_form();
+            foreach ([fn () => $form->addFieldset('address', []), fn () => $form->fieldsets()] as $call) {
+                try {
+                    $call();
+                    $this->fail('Form fieldsets still work');
+                } catch (\FormException $e) {
+                    $this->assertStringContainsString('removed in NataPHP 3.2', $e->getMessage());
+                }
+            }
         });
     }
 
@@ -357,12 +355,13 @@ class FormContractTest extends TestCase {
         });
     }
 
-    public function testAnErrorSetLaterOnAFieldsetElementMakesTheJsonInvalid(): void {
+    public function testAnErrorSetLaterOnAGroupRowElementMakesTheJsonInvalid(): void {
         $this->_known(null, function () {
-            $form = self::_fieldsetForm($this->_form(['submittedData' => ['name' => 'Ana', 'city' => 'Lisboa']]));
+            $form = $this->_form(['submittedData' => ['items' => [['qty' => '1']]]]);
+            $form->groups()->load(['group' => 'items', 'elements' => [['element' => 'number', 'name' => 'qty']]]);
             $this->assertTrue($form->isValid());
 
-            $form->fieldsets()->get('address')->elements()->get('city')->error('Unknown city.');
+            $form->groups()->get('items')->rows(0)->elements()->get('qty')->error('Out of stock.');
             $this->assertFalse($form->toArray()['isValid']);
         });
     }
@@ -468,15 +467,17 @@ class FormContractTest extends TestCase {
     // Rendering and the registry
     // ---------------------------------------------------------------
 
-    public function testRenderWithFieldsetsKeepsTheFormsOwnElements(): void {
+    public function testRenderRendersEveryFieldOnce(): void {
         $this->_known(null, function () {
-            $form = self::_fieldsetForm($this->_form());
-            $form->elements()->loadAll([['type' => 'hidden', 'name' => '_csrfToken', 'value' => 'token', 'readOnly' => true]]);
+            $form = $this->_form();
+            $form->elements()->loadAll([
+                ['element' => 'text', 'name' => 'name'],
+                ['type' => 'hidden', 'name' => '_csrfToken', 'value' => 'token', 'readOnly' => true],
+            ]);
             $html = $form->render();
 
-            $this->assertSame(1, substr_count($html, 'name="f[city]"'), 'The fieldset\'s field, once');
-            $this->assertSame(1, substr_count($html, 'name="f[name]"'), 'The form\'s own field, once');
-            $this->assertStringContainsString('_csrfToken', $html);
+            $this->assertSame(1, substr_count($html, 'name="f[name]"'));
+            $this->assertSame(1, substr_count($html, '_csrfToken'));
         });
     }
 

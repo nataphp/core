@@ -87,8 +87,9 @@ None.
 
 What to use while it is broken:
 
-- **Headings and sections**: fieldsets (`addFieldset()`, rendered with a
-  `<legend>`), or markup in the template between `{Form->field}` calls.
+- **Headings and sections**: markup in the template, such as a `<fieldset>`
+  with a `<legend>` around `{Form->fields names=…}`
+  ([grouping fields](../form.md#grouping-fields)).
 - **A paragraph that looks like a field** (label and text): [staticText](staticText.md).
 - **Markup inside `{Form->fields}`**: a theme layout (`'layout' => 'my_heading'`,
   `templates/Form/<theme>/my_heading.tpl`) on a [staticText](staticText.md),

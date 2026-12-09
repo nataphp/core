@@ -207,7 +207,6 @@ or a controller:
 
 ```php
 $email = $form->elements()->get('email');
-$city = $form->fieldsets()->get('address')->elements()->get('city');
 ```
 
 ### Value and state
@@ -330,8 +329,8 @@ $form->elements()->get('email')->error(__('This email is already registered.'));
 
 Either makes the form invalid, in `afterValidation()` or in the controller
 after `isValid()`, and reaches the AJAX answer and the rendered field.
-`invalidate()` finds the form's elements, a fieldset's (by its own name) and a
-group row's (`items.2.qty`), and throws `InvalidArgumentException` for an
+`invalidate()` finds the form's elements and a group row's (`items.2.qty`),
+and throws `InvalidArgumentException` for an
 unknown name. For an error that belongs to no field, use `$form->error(…)`.
 
 ## What the browser gets
@@ -407,8 +406,8 @@ $this->addElement('company', [
 
 The control gets `data-show-when` (or `data-hide-when`) with the id of each
 field it watches, and `nata.form.js` hides or shows the field's
-`.form-group` when that field changes. A name of a fieldset's element works
-too; in a group row, `this.<field>` is a field of the same row.
+`.form-group` when that field changes. In a group row, `this.<field>` is a
+field of the same row.
 
 It is only display: the server validates a hidden field as any other. Make
 a field that is required only when it is shown required by a Closure, as

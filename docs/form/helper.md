@@ -70,9 +70,9 @@ fill it after an AJAX submission.
 | [`control`](#control) | the control only (`<input>`, `<select>`, a list of radios…) | `name`, `form`, render options |
 | [`label`](#label) | the label only | `name`, `form`, render options |
 | [`error`](#error) | the error box only | `name`, `form` |
-| [`fields`](#fields) | the fields named, or every field, group and fieldset not rendered yet | `names`, `form`, render options |
+| [`fields`](#fields) | the fields named, or every field and group not rendered yet | `names`, `form`, render options |
 | [`group`](#group) | a group of repeatable rows | `name` (one or `'a,b'`), `form`, render options |
-| [`fieldset`](#fieldset) | a fieldset with its fields | `name` (one or `'a,b'`), `form`, render options |
+| [`fieldset`](#grouping-fields-in-a-fieldset) | removed in 3.2: throws a `FormException` | |
 | [`buttons`](#buttons-and-button) / `button` | the form's buttons, all or some | `names`/`name`, `form`, `class`, `replace_class`, `attrs` |
 | [`element`](#element) | nothing: returns the `Element` (use with `assign=`) | `name`, `form` |
 | [`render`](#render) | the whole form, `open` to `close` | as `open` |
@@ -135,7 +135,7 @@ included in another form's page); each call uses the innermost one.
 {Form->close}
 ```
 
-Renders every hidden field of the form (and of its fieldsets) not rendered yet
+Renders every hidden field of the form not rendered yet
 in this opening, the `_csrfToken` included, then `</form>`. Always close a form
 you opened: the theme and layout of the opening stay in force until then.
 
@@ -215,13 +215,10 @@ into `#<id>-error [data-nata-form-error-message]`.
 {Form->fields names=['name', 'email'] class='input-sm' layout='horizontal'}
 ```
 
-- Without `names`: every element (hidden ones included), group and fieldset
-  of the form **not yet rendered in this opening**, in the form's order.
+- Without `names`: every element (hidden ones included) and group of the
+  form **not yet rendered in this opening**, in the form's order.
   Elements that share a `row` in the form class are put side by side
-  (`row.tpl`, see [Two columns](#two-columns-and-grids)). A fieldset none of
-  whose fields was rendered yet comes whole, with its `<fieldset>`; a fieldset
-  some of whose fields were rendered gives only the rest of its fields, without
-  its wrapper.
+  (`row.tpl`, see [Two columns](#two-columns-and-grids)).
 - With `names`: those elements one after the other (no rows), counted as
   rendered so `{Form->fields}` or `{Form->close}` will not repeat them.
 - The render options apply to every field rendered; a field's own options (set
@@ -244,17 +241,25 @@ JavaScript adds, removes and collapses rows; see
 [JavaScript: groups](javascript.md#groups-of-rows). How to configure a group is
 in [Building forms](form.md).
 
-### fieldset
+### Grouping fields in a fieldset
+
+A form has no fieldsets of its own since 3.2. Write the `<fieldset>` in the
+template, around the fields it groups:
 
 ```smarty
-{Form->fieldset name='customer'}
-{Form->fieldset name='customer' layout='horizontal'}
+{Form->open}
+<fieldset>
+    <legend>{__('Address')}</legend>
+    {Form->fields names='street,city,postal' layout='horizontal'}
+</fieldset>
+{Form->fields}   {* the rest *}
+{Form->buttons}
+{Form->close}
 ```
 
-The fieldset with the theme's `fieldset.tpl` (or its own `'template'`), its
-fields and its groups. The render options go to every field inside. Its fields
-count as rendered. In the core templates the fieldset's `title` goes in the
-`title` attribute and its `description` in the `<legend>`.
+`{Form->fieldset}` throws a `FormException`, and so do
+`{Form->render fieldset=…}` and `{Form->get fieldset=…}`. See
+[Building forms](form.md#grouping-fields).
 
 ### buttons and button
 
@@ -299,8 +304,7 @@ not count the element as rendered.
 {Form->render form='Posts' theme='daisyui' layout='horizontal' class='space-y-4'}
 ```
 
-`open`, every fieldset (or, without fieldsets, every element and group), every
-button, `close`. It takes the parameters of `open`. Use it for forms whose
+`open`, every element and group, every button, `close`. It takes the parameters of `open`. Use it for forms whose
 default look is enough (an admin form, a filter); write the template as soon as
 you want to place anything yourself.
 
@@ -314,7 +318,6 @@ Unchanged from 2.x:
 {Form->get fields='name,email' assign=els}                  {* [name => Element] *}
 {Form->get types='select,hidden' assign=els}                {* the elements of those types *}
 {Form->get group='items' first=true assign=g}
-{Form->get fieldset='customer' first=true assign=fs}
 {Form->get button='save' first=true assign=b}
 {Form->has field='newsletter' assign=hasNewsletter}
 {if $hasNewsletter}…{/if}
@@ -323,7 +326,7 @@ Unchanged from 2.x:
 
 ## Render options
 
-`field`, `control`, `label`, `fields`, `group` and `fieldset` take them. They
+`field`, `control`, `label`, `fields` and `group` take them. They
 apply to that render only and never change the element: rendering the same
 field twice gives the same HTML.
 
@@ -351,17 +354,17 @@ Lowest first:
 
 1. the theme's classes and the generated attributes;
 2. the element's `attrs`, `widget`, `layout`, `widgetOptions` (form class);
-3. the options of an enclosing call (`{Form->group}`, `{Form->fieldset}`,
-   `{Form->fields}`, `layout`/`theme` of `{Form->open}`);
+3. the options of an enclosing call (`{Form->group}`, `{Form->fields}`,
+   `layout`/`theme` of `{Form->open}`);
 4. the options of the call itself.
 
 ```smarty
 {Form->group name='items' class='input-sm'}            {* every field of every row gets input-sm *}
-{Form->fieldset name='customer' layout='horizontal'}  {* label beside the control, in this fieldset *}
+{Form->fields names='street,city' layout='horizontal'} {* label beside the control, for these fields *}
 ```
 
 `layout` is the exception: an element's own `'layout'` (form class) wins over
-the `layout` of `{Form->open}`, `{Form->fieldset}` and `{Form->group}`; only
+the `layout` of `{Form->open}` and `{Form->group}`; only
 `layout=` on the call that renders the field itself wins over it.
 
 Two class rules worth knowing:
@@ -378,12 +381,10 @@ Two class rules worth knowing:
 `name` finds, in order:
 
 1. an element of the form (`email`);
-2. an element of one of its fieldsets (`street`, when in a fieldset);
-3. a field of a group row: `group.row.field` (`items.0.qty`; a nested name
+2. a field of a group row: `group.row.field` (`items.0.qty`; a nested name
    after the row, `items.0.address.city`, is the row element's name).
 
-Groups and fieldsets are found by their names too, in the form or in any of
-its fieldsets.
+Groups are found by their names too.
 
 ## What belongs to an opening
 
@@ -419,7 +420,7 @@ The default: every field one under the other, full width.
 ### Two columns and grids
 
 **From the form class**, elements with the same `row` key are rendered side by
-side by `{Form->fields}`, `{Form->render}`, fieldsets and group rows, with the
+side by `{Form->fields}`, `{Form->render}` and group rows, with the
 theme's `row.tpl`:
 
 ```php
@@ -465,7 +466,7 @@ The label on the left from `sm` up, on top on phones:
 ```smarty
 {Form->open form='Settings' layout='horizontal'}       {* every field *}
 {Form->field name='bio' layout='default'}               {* one field back on top *}
-{Form->fieldset name='advanced' layout='horizontal'}    {* only a fieldset *}
+{Form->fields names='a,b' layout='horizontal'}          {* only these fields *}
 ```
 
 ```html
@@ -612,7 +613,7 @@ A design with the label after the control (floating labels, a checkbox card):
 |---|---|---|
 | the app | `Configure::write('Form.theme', 'daisyui')` in `config/bootstrap.inc.php` | every form (default: `nata`) |
 | one form | `{Form->open form='X' theme='daisyui'}` or `{Form->render form='X' theme='daisyui'}` | that opening |
-| one group, fieldset or field | `theme='nata'` on `{Form->group}`, `{Form->fieldset}`, `{Form->field}`, `{Form->fields}` | that call |
+| one group or field | `theme='nata'` on `{Form->group}`, `{Form->field}`, `{Form->fields}` | that call |
 
 A form class never chooses its theme (`'theme'` in a form's configuration
 throws, see the upgrade notes in the README).
@@ -702,21 +703,19 @@ These still work and raise `E_USER_DEPRECATED` once per template:
 | `{Form->render field='x' add_class='y'}` | `{Form->field name='x' class='y'}` |
 | `{Form->render fields='a,b'}`, `types='select'` | `{Form->fields names='a,b'}` |
 | `{Form->render group='g'}` | `{Form->group name='g'}` |
-| `{Form->render fieldset='f'}` | `{Form->fieldset name='f'}` |
 | `{Form->render button='save'}` | `{Form->button name='save'}` |
 | `add_class=` on any call | `class=` |
 
 `{Form->open fieldset='f'}` and `{Form->close fieldset='f'}` (2.x) write a bare
-`<fieldset>` and `</fieldset>`. `{Form->render form=…}` alone is not
-deprecated.
+`<fieldset>` and `</fieldset>`. `{Form->render fieldset='f'}` throws a
+`FormException`: the form has no fieldsets since 3.2 (see
+[grouping fields](#grouping-fields-in-a-fieldset)). `{Form->render form=…}`
+alone is not deprecated.
 
 ## Known limitations
 
-As of 3.1.4:
+As of 3.2:
 
-- Rendering a group of a fieldset with `{Form->group}` and then calling
-  `{Form->fields}` renders that group again with its fieldset. Render the
-  fieldset with `{Form->fieldset}` instead, or name the fields.
 - `{Form->fields}` without `names` ignores `layout=` and `theme=` (its `class`,
   `attrs` and the other options work). Set the layout on `{Form->open}`, or
   name the fields.

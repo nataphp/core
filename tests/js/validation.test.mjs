@@ -49,3 +49,38 @@ test('a form without the box (an old template) is left alone', () => {
     const form = { querySelector: () => null, querySelectorAll: () => [] };
     assert.doesNotThrow(() => validation.formError(form, 'x'));
 });
+
+// --- Wizard steps -------------------------------------------------------------
+
+function wizard(panesInvalid) {
+    const steps = panesInvalid.map(() => {
+        const classes = new Set();
+        return { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: c => classes.has(c) } };
+    });
+    const panes = panesInvalid.map(invalid => ({ querySelector: () => (invalid ? {} : null) }));
+    const form = {
+        querySelector: () => null,
+        querySelectorAll: sel => {
+            if (sel === 'ul.form-wizard-steps-list li') return steps;
+            if (sel === 'fieldset:not(.form-group)') return panes;
+            return [];
+        },
+    };
+    return { form, steps };
+}
+
+test('a step whose pane has a field with an error is marked', () => {
+    const { form, steps } = wizard([false, true, false]);
+    validation.check(form, { elements: {}, groups: {} });
+
+    assert.deepEqual(steps.map(s => s.classList.contains('has-error')), [false, true, false]);
+});
+
+test('a step fixed in a later answer loses its mark', () => {
+    const { form, steps } = wizard([true]);
+    validation.steps(form);
+    form.querySelectorAll = sel => (sel === 'ul.form-wizard-steps-list li' ? steps : [{ querySelector: () => null }]);
+    validation.steps(form);
+
+    assert.equal(steps[0].classList.contains('has-error'), false);
+});
