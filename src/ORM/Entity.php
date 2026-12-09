@@ -21,6 +21,9 @@ use Nata\Core\NataObject;
 use Nata\Utility\Inflector;
 use Nata\Collection\Collection;
 use Nata\ORM\Behavior\Translate;
+use Nata\ORM\Association\BelongsTo;
+use Nata\ORM\Association\BelongsToMany;
+use Nata\ORM\Association\HasMany;
 use JsonSerializable;
 use ArrayAccess;
 use InvalidArgumentException;
@@ -167,6 +170,21 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
  * @var bool
  */
     protected $_wasNew = false;
+
+/**
+ * Whether this entity is a copy made by duplicate(): save() inserts it and never
+ * looks for an existing row by its unique indexes.
+ *
+ * @var bool
+ */
+    protected $_duplicate = false;
+
+/**
+ * Paths of the associations copied by duplicate() (`Pictures`, `Pictures.Notes`).
+ *
+ * @var array
+ */
+    protected $_duplicatedAssociations = [];
 
 /**
  * List of errors per field as stored in this object.
@@ -616,6 +634,279 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
     }
 
 /**
+ * Returns a new entity with this entity's values, to save as a new record.
+ *
+ * The copy has no primary key, is new, and has every value marked as changed,
+ * so save() inserts all of them. It never takes the place of an existing row
+ * through a unique index: a repeated unique value fails as a duplicate key.
+ * The original entity is not changed.
+ *
+ * ### Options
+ *
+ * - `associations`: which loaded associations go with the copy (default `false`,
+ *   none). A list of names: `['Pictures']` copies them and throws when they are
+ *   not loaded; `'*'` copies the loaded ones; dots reach the associations of an
+ *   association (`'Pictures.Tags'`, `'Pictures.*'`).
+ *
+ * By association type:
+ *
+ * - belongsTo: the copy points to the same record (it is never duplicated).
+ * - belongsToMany: the copy is linked to the same records (the links are new,
+ *   the linked records are not duplicated).
+ * - hasMany, hasOne: each record is duplicated and belongs to the copy.
+ *
+ * ```
+ * $copy = $entity->duplicate();
+ * $copy = $entity->duplicate(['associations' => ['Pictures', 'Tags']]);
+ * $copy = $entity->duplicate(['associations' => ['*', 'Pictures.*']]);
+ * ```
+ *
+ * @param array $options Options
+ * @return static
+ * @throws \InvalidArgumentException When an association is unknown or not loaded
+ */
+    public function duplicate(array $options = []) {
+        $options += ['associations' => false];
+
+        return $this->_duplicateWith(static::_associationTree($options['associations']));
+    }
+
+/**
+ * Whether this entity is a copy made by duplicate().
+ *
+ * @return bool
+ */
+    public function isDuplicate(): bool {
+        return $this->_duplicate;
+    }
+
+/**
+ * Paths of the associations duplicate() copied into this entity (`Pictures`,
+ * `Pictures.Notes`): save() saves them when it is given no `associated` option.
+ *
+ * @return array
+ */
+    public function duplicatedAssociations(): array {
+        return $this->_duplicatedAssociations;
+    }
+
+/**
+ * Turns the associations option into a tree: `['Pictures', 'Pictures.*']`
+ * gives `['Pictures' => ['*' => []]]`.
+ *
+ * @param mixed $associations The option
+ * @return array
+ * @throws \InvalidArgumentException
+ */
+    protected static function _associationTree($associations): array {
+        if ($associations === false || $associations === null) {
+            return [];
+        }
+        if (is_string($associations)) {
+            $associations = [$associations];
+        }
+        if (!is_array($associations)) {
+            throw new InvalidArgumentException('duplicate(): "associations" is false or a list of association names.');
+        }
+
+        $tree = [];
+        foreach ($associations as $path) {
+            if (!is_string($path) || $path === '') {
+                throw new InvalidArgumentException('duplicate(): "associations" is false or a list of association names.');
+            }
+            $names = explode('.', $path);
+            $last = count($names) - 1;
+            $node = &$tree;
+            foreach ($names as $i => $name) {
+                if ($name === '' || ($name === '*' && $i !== $last)) {
+                    throw new InvalidArgumentException(sprintf('duplicate(): "%s" is not an association path ("*" only at the end).', $path));
+                }
+                $node[$name] = $node[$name] ?? [];
+                $node = &$node[$name];
+            }
+            unset($node);
+        }
+
+        return $tree;
+    }
+
+/**
+ * Builds the copy for an association tree.
+ *
+ * @param array $tree Associations to copy, from _associationTree()
+ * @return static
+ */
+    protected function _duplicateWith(array $tree) {
+        $alias = $this->_registryAlias;
+        $table = $alias ? TableRegistry::get($alias) : null;
+        if ($table === null && $tree) {
+            throw new InvalidArgumentException(sprintf(
+                'duplicate(): %s has no table (source), so its associations cannot be copied.',
+                static::class
+            ));
+        }
+
+        // Association of each property, under its name (and the singular one of lists)
+        $byProperty = [];
+        if ($table !== null) {
+            $registry = $table->associations();
+            foreach ($registry->get() as $name) {
+                $association = $registry->get($name);
+                $byProperty[$association->propertyName()] = $association;
+                if ($association instanceof HasMany || $association instanceof BelongsToMany) {
+                    $byProperty[$association->singularPropertyName()] = $association;
+                }
+            }
+        }
+        $primaryKeys = $table !== null ? (array)$table->primaryKey() : ['id'];
+
+        $copy = new static([], [
+            'source' => $alias,
+            'markNew' => true,
+            'enum' => $this->_enumSets
+        ]);
+        $copy->_duplicate = true;
+
+        foreach ($this->_properties as $property => $value) {
+            if (in_array($property, $primaryKeys, true) || in_array($property, $this->_virtual, true)
+                || isset($byProperty[$property])) {
+                continue;
+            }
+            if (is_object($value) && !($value instanceof Entity) && !($value instanceof Traversable)) {
+                $value = clone $value;
+            }
+            $copy->set($property, $value, ['guard' => false, 'setter' => false]);
+        }
+
+        // The associations named, then the loaded ones of '*'
+        $copied = [];
+        $paths = [];
+        foreach ($tree as $name => $children) {
+            if ($name === '*') {
+                continue;
+            }
+            if (!$table->associations()->has($name)) {
+                throw new InvalidArgumentException(sprintf(
+                    'duplicate(): "%s" is not an association of %s.', $name, $table->registryAlias()
+                ));
+            }
+            $association = $table->associations()->get($name);
+            $property = $this->_loadedProperty($association);
+            if ($property === null) {
+                throw new InvalidArgumentException(sprintf(
+                    'duplicate(): the association "%s" of %s is not loaded: contain it in the find before duplicate().',
+                    $association->getName(), $table->registryAlias()
+                ));
+            }
+            $paths[] = $copy->_copyAssociation($association, $property, $this->_properties[$property], $children);
+            $copied[$property] = true;
+        }
+        if (isset($tree['*'])) {
+            foreach ($byProperty as $property => $association) {
+                if (isset($copied[$property]) || !isset($this->_propertiesList[$property])) {
+                    continue;
+                }
+                $paths[] = $copy->_copyAssociation($association, $property, $this->_properties[$property], $tree['*']);
+                $copied[$property] = true;
+            }
+        }
+        $copy->_duplicatedAssociations = array_values(array_unique(array_merge([], ...$paths)));
+
+        return $copy;
+    }
+
+/**
+ * Name of the property where an association is loaded, or null.
+ *
+ * @param \Nata\ORM\Association $association Association
+ * @return string|null
+ */
+    protected function _loadedProperty(Association $association): ?string {
+        $property = $association->propertyName();
+        if (isset($this->_propertiesList[$property])) {
+            return $property;
+        }
+        if ($association instanceof HasMany || $association instanceof BelongsToMany) {
+            $singular = $association->singularPropertyName();
+            if (isset($this->_propertiesList[$singular])) {
+                return $singular;
+            }
+        }
+
+        return null;
+    }
+
+/**
+ * Sets on this copy the copy of a loaded association.
+ *
+ * @param \Nata\ORM\Association $association Association
+ * @param string $property Property where it is loaded
+ * @param mixed $value Loaded value
+ * @param array $children Associations of its records to copy
+ * @return array Paths copied: the association's name and those below it
+ * @throws \InvalidArgumentException When associations below a belongsTo or belongsToMany are named
+ */
+    protected function _copyAssociation(Association $association, string $property, $value, array $children): array {
+        $name = $association->getName();
+        $records = $association instanceof BelongsTo || $association instanceof BelongsToMany;
+        $named = array_diff(array_keys($children), ['*']);
+        if ($records && $named) {
+            throw new InvalidArgumentException(sprintf(
+                'duplicate(): "%s" is a %s: the copy points to the same records, so there is nothing to copy in "%s.%s".',
+                $association->getName(),
+                $association instanceof BelongsTo ? 'belongsTo' : 'belongsToMany',
+                $association->getName(),
+                reset($named)
+            ));
+        }
+
+        if ($value === null || $association instanceof BelongsTo) {
+            if ($value !== null) {
+                $this->set($property, $value, ['guard' => false, 'setter' => false]);
+            }
+            return [$name];
+        }
+
+        $paths = [$name];
+        $copyOne = function ($record) use ($association, $children, $name, &$paths) {
+            if (!$record instanceof Entity) {
+                return $record;
+            }
+            if ($association instanceof BelongsToMany) {
+                // Same record, new link: the join data loses its key and the copy's id
+                $record = clone $record;
+                $joinData = $record->_properties['_joinData'] ?? null;
+                if ($joinData instanceof Entity) {
+                    $joinData = $joinData->_duplicateWith([]);
+                    $joinData->unsetProperty($association->foreignKey());
+                    $record->_properties['_joinData'] = $joinData;
+                }
+                return $record;
+            }
+
+            // hasMany, hasOne: a new record that save() gives to the copy
+            $record = $record->_duplicateWith($children);
+            $record->unsetProperty($association->foreignKey());
+            foreach ($record->_duplicatedAssociations as $path) {
+                $paths[] = $name . '.' . $path;
+            }
+            return $record;
+        };
+
+        if ($value instanceof Entity) {
+            $value = $copyOne($value);
+        } elseif ($value instanceof Collection) {
+            $value = new Collection(array_map($copyOne, $value->toArray()));
+        } elseif (is_array($value)) {
+            $value = array_map($copyOne, $value);
+        }
+
+        $this->set($property, $value, ['guard' => false, 'setter' => false]);
+
+        return array_values(array_unique($paths));
+    }
+
+/**
  * Removes a property or list of properties from this entity.
  *
  * ### Examples:
@@ -628,8 +919,7 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
  * @param string|array $property The property to unset.
  * @return $this
  */
-    public function unsetProperty(string|array $property): self {
-        foreach ((array)$property as $p) {
+    public function unsetProperty(string|array $property): self {        foreach ((array)$property as $p) {
             unset($this->_properties[$p]);
             unset($this->_propertiesList[$p]);
             unset($this->_dirty[$p]);

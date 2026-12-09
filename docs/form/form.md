@@ -384,12 +384,13 @@ array.
   Save only when `isValid()` is true.
 - An entity with an `id` adds the class `edit` to the `<form>`.
 - To save a copy of a record, prepare the entity in the controller before
-  giving it to the form (the `duplicate` option was removed in 3.3):
+  giving it to the form (the `duplicate` option was removed in 3.3). Since
+  3.4, [`Entity::duplicate()`](../orm/duplicate.md) makes the copy, its
+  associations included:
 
   ```php
-  $entity->unsetProperty('id');
-  $entity->isNew(true);
-  $form = $this->Form->get('Products', ['data' => $entity]);
+  $copy = $entity->duplicate();
+  $form = $this->Form->get('Products', ['data' => $copy]);
   ```
 
 ### Validating and reading values

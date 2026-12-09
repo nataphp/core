@@ -1275,6 +1275,14 @@ class Table extends NataObject implements Listener {
             return false;
         }
 
+        // A copy saves, besides every association, those duplicate() copied below them
+        if (!array_key_exists('associated', $options) && $entity instanceof Entity && $entity->isDuplicate()) {
+            $nested = array_filter($entity->duplicatedAssociations(), fn ($path) => str_contains($path, '.'));
+            if ($nested) {
+                $options['associated'] = array_merge(['*'], array_values($nested));
+            }
+        }
+
         $options += [
             'atomic' => true,
             'associated' => true,
@@ -1389,6 +1397,10 @@ class Table extends NataObject implements Listener {
         // Check if is really new based on its primary key or, without it, the unique indexes
         $matchUnique = array_key_exists('__matchUnique', $options) ? $options['__matchUnique'] : $this->_matchUnique;
         unset($options['__matchUnique']);
+        // A copy is a new record: it must not take the place of the row it came from
+        if ($entity->isDuplicate()) {
+            $matchUnique = false;
+        }
         $this->_matchExisting($entity, $matchUnique);
 
         $values = $this->_extractValues($entity, $options);

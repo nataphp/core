@@ -3,6 +3,20 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased (3.4.0)
+
+### Added
+
+- `Entity::duplicate()`: a copy of the entity to save as a new record
+  (`docs/orm/duplicate.md`). Every value is inserted, not only the changed
+  ones, and the copy never takes the place of an existing row through a
+  unique index. The option `associations` copies associations: by name
+  (`['Pictures']`, throws when not loaded), the loaded ones (`['*']`), and
+  nested ones (`'Pictures.Notes'`, `'Pictures.*'`). hasMany and hasOne records
+  are duplicated, belongsToMany gets new links to the same records, belongsTo
+  points to the same record. `save($copy)` saves the nested levels it copied.
+- `Entity::isDuplicate()` and `Entity::duplicatedAssociations()`.
+
 ## 3.3.0 (2026-12-09)
 
 Removes the `Form` API that 3.2 deprecated, and two options nobody should
