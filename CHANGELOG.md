@@ -3,7 +3,7 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
-## Unreleased (3.3.0)
+## 3.3.0 (2026-12-09)
 
 Removes the `Form` API that 3.2 deprecated, and two options nobody should
 need. Each removal fails loudly, with a `FormException` that says what to use
