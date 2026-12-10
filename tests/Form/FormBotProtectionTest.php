@@ -80,28 +80,23 @@ class FormBotProtectionTest extends TestCase {
     }
 
 /**
- * A request, with a session where someone is (or not) signed in.
+ * A request, with an empty session.
  *
  * @param array|null $data POST data (null: a GET without data).
- * @param bool $signedIn Whether Auth.User is in the session.
  * @return \Nata\Http\Request
  */
-    protected function _request(?array $data = null, bool $signedIn = false): Request {
+    protected function _request(?array $data = null): Request {
         $_SERVER['REQUEST_METHOD'] = $data === null ? 'GET' : 'POST';
         $request = new class('/t', false) extends Request {
-            public bool $signedIn = false;
             public function getSession() {
-                $signedIn = $this->signedIn;
-                return new class($signedIn) {
-                    public function __construct(private bool $signedIn) {}
-                    public function check($key) { return $this->signedIn && $key === 'Auth.User'; }
+                return new class {
+                    public function check($key) { return false; }
                     public function read($key) { return null; }
                     public function write($key, $value) {}
                     public function delete($key) {}
                 };
             }
         };
-        $request->signedIn = $signedIn;
         if ($data !== null) {
             $request->data($data);
         }
@@ -296,18 +291,30 @@ class FormBotProtectionTest extends TestCase {
     }
 
 /**
- * 'guests': on for visitors, off for someone signed in.
+ * 'guests' and `sessionKey` were removed in 3.6: each way of giving them
+ * throws and says what to do.
  *
  * @return void
  */
-    public function testGuests(): void {
-        $this->_protect('guests');
-        $this->assertIsArray($this->_form($this->_request())->botProtection());
-
-        $form = $this->_form($this->_request(['f' => ['name' => 'Ana']], true));
-        $this->assertFalse($form->botProtection());
-        $this->assertStringNotContainsString('_hp', $this->_shown($this->_form($this->_request(null, true))));
-        $this->assertTrue($form->isValid());
+    public function testGuestsWasRemoved(): void {
+        $cases = [
+            'option' => fn () => $this->_form($this->_request(), ['botProtection' => 'guests'])->botProtection(),
+            'setter' => fn () => $this->_form($this->_request())->botProtection('guests'),
+            'enabled' => fn () => $this->_form($this->_request())->botProtection(['enabled' => 'guests']),
+            'sessionKey' => fn () => $this->_form($this->_request())->botProtection(['sessionKey' => 'Auth.User']),
+            'Configure' => function () {
+                Configure::write('Form.botProtection', ['sessionKey' => 'Auth.User']);
+                return $this->_form($this->_request(), ['botProtection' => true])->botProtection();
+            },
+        ];
+        foreach ($cases as $case => $call) {
+            try {
+                $call();
+                $this->fail("$case: expected a FormException");
+            } catch (\FormException $exception) {
+                $this->assertStringContainsString('botProtection(!$this->Auth->user())', $exception->getMessage(), $case);
+            }
+        }
     }
 
 /**

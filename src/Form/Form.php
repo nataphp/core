@@ -26,7 +26,6 @@ use Nata\Routing\Router;
 use JsonSerializable;
 use Nata\I18n\Time;
 use FormException;
-use Throwable;
 
 /**
  * Extends funcionality for form objects.
@@ -106,10 +105,10 @@ class Form extends NataObject implements Listener, JsonSerializable {
     protected $_liveValidate = false;
 
 /**
- * Bot protection of this form: null (Configure 'Form.botProtection'),
- * true, false, 'guests' or an array of options.
+ * Bot protection of this form: null (off), true, false or an array of
+ * options.
  *
- * @var bool|string|array|null
+ * @var bool|array|null
  */
     protected $_botProtection;
 
@@ -1114,16 +1113,15 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * without session, cookie or third-party script.
  *
  * Off by default, and turned on form by form (only public forms get bots):
- * the form's `botProtection` option, or this method.
+ * the form's `botProtection` option, or this method. A form used by visitors
+ * and signed-in users alike is decided in the controller, which knows who is
+ * signed in: `$form->botProtection(!$this->Auth->user())`.
  *
  * - `false`: off; `true`: on;
- * - `'guests'`: on while no one is signed in (the session key
- *   `sessionKey`, default "Auth.User"; a visitor without a session cookie
- *   gets no session started for it);
- * - an array: on, with options: `enabled` (true, false or 'guests'),
- *   `minSeconds` (default 3), `names` (default BOT_TRAP_NAMES), `label`
- *   (the trap's label, default "Website"), `tokenField` (default "_hp"),
- *   `sessionKey`, `secret` (default `Security.salt`) and `clock`.
+ * - an array: on, with options: `enabled` (true or false), `minSeconds`
+ *   (default 3), `names` (default BOT_TRAP_NAMES), `label` (the trap's
+ *   label, default "Website"), `tokenField` (default "_hp"), `secret`
+ *   (default `Security.salt`) and `clock`.
  *
  * Configure 'Form.botProtection' holds the app's default options (an array,
  * merged under the form's), never the switch: it turns no form on.
@@ -1175,18 +1173,21 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * The trap is printed by {Form->close} (or render()), so a form with its own
  * `<form>` markup prints `{$form->botTrap()}` inside it.
  *
- * @param bool|string|array|null $botProtection Protection (null: get)
+ * @param bool|array|null $botProtection Protection (null: get)
  * @return array|false|$this The options when on, false when off, or $this
+ * @throws \FormException With the removed 'guests' or `sessionKey`
  */
     public function botProtection($botProtection = null) {
         if (func_num_args() > 0 && $botProtection !== null) {
+            static::_assertNoBotGuests($botProtection);
             $this->_botProtection = $botProtection;
             $this->_botReason = false;
             return $this;
         }
 
         $setting = $this->_botProtection ?? false;
-        $options = is_array($setting) ? $setting + ['enabled' => true] : ['enabled' => $setting === 'guests' ? 'guests' : (bool)$setting];
+        static::_assertNoBotGuests($setting);
+        $options = is_array($setting) ? $setting + ['enabled' => true] : ['enabled' => (bool)$setting];
         if ($options['enabled'] === false) {
             return false;
         }
@@ -1194,13 +1195,13 @@ class Form extends NataObject implements Listener, JsonSerializable {
         if (!is_array($defaults)) {
             throw new \InvalidArgumentException('Configure "Form.botProtection" holds default options (an array): the protection is turned on in each form (its "botProtection" option).');
         }
+        static::_assertNoBotGuests($defaults);
         unset($defaults['enabled']);
         $options += $defaults + [
             'minSeconds' => 3,
             'names' => static::BOT_TRAP_NAMES,
             'label' => 'Website',
             'tokenField' => '_hp',
-            'sessionKey' => 'Auth.User',
             'replay' => false,
             'pow' => false,
             'rateLimit' => false,
@@ -1209,8 +1210,21 @@ class Form extends NataObject implements Listener, JsonSerializable {
             'script' => true,
         ];
 
-        $enabled = $options['enabled'] === 'guests' ? !$this->_signedIn((string)$options['sessionKey']) : (bool)$options['enabled'];
-        return $enabled ? $options : false;
+        return (bool)$options['enabled'] ? $options : false;
+    }
+
+/**
+ * The 'guests' protection and its `sessionKey` were removed in 3.6: a form is
+ * either public or not, and the controller decides for one used by both.
+ *
+ * @param mixed $setting A form's setting or the app's default options
+ * @return void
+ * @throws \FormException
+ */
+    protected static function _assertNoBotGuests($setting): void {
+        if ($setting === 'guests' || (is_array($setting) && (($setting['enabled'] ?? null) === 'guests' || array_key_exists('sessionKey', $setting)))) {
+            throw new \FormException('The bot protection "guests" (and its "sessionKey") was removed in NataPHP 3.6: turn the protection on (true) in the public forms, or decide in the controller: $form->botProtection(!$this->Auth->user()).');
+        }
     }
 
 /**
@@ -1460,24 +1474,6 @@ class Form extends NataObject implements Listener, JsonSerializable {
         return (array)($request->is('get') ? $request->query() : $request->data());
     }
 
-/**
- * Whether someone is signed in, for the 'guests' protection. Without a
- * session cookie no session is started for the check.
- *
- * @param string $sessionKey Session key of the signed-in user
- * @return bool
- */
-    protected function _signedIn(string $sessionKey) {
-        $request = $this->_request;
-        if (!$request) {
-            return false;
-        }
-        try {
-            return (bool)$request->getSession()->check($sessionKey);
-        } catch (Throwable $exception) {
-            return false;
-        }
-    }
 
 /**
  * The field a live validation asks for (request field `_validate_field`,

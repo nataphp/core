@@ -19,7 +19,7 @@ In the form class:
 ```php
 public function initialize() {
     parent::initialize();
-    $this->botProtection('guests');
+    $this->botProtection(true);
     // elements…
 }
 ```
@@ -27,28 +27,28 @@ public function initialize() {
 Or when the controller loads the form:
 
 ```php
-$form = $this->Form->get('Contact/Web', ['botProtection' => 'guests']);
+$form = $this->Form->get('Contact/Web', ['botProtection' => true]);
 ```
 
 | Value | Protection |
 |---|---|
 | `false` (default) | off |
-| `true` | on for every visitor |
-| `'guests'` | on only while no one is signed in |
-| an array | on, with the options below (`'enabled'` is `true`, `false` or `'guests'`) |
+| `true` | on |
+| an array | on, with the options below (`'enabled'` is `true` or `false`) |
 
-### `true` or `'guests'`
+### A form for visitors and signed-in users
 
-`'guests'` leaves out anyone signed in. It is the value for a form used both
-by visitors and by signed-in users: a contact form, comments, a booking. A
-signed-in user has already proven they are not a bot, so their form has no
-trap, no script and no minimum time. Someone is signed in when the session
-has the key `sessionKey` (default `Auth.User`). A visitor without a session
-cookie gets no session started for the check.
+A form is usually either public (sign-up, contact) or behind a login, so
+turning the protection on in the public ones is enough. For a form that both
+use, the controller decides, since it knows who is signed in:
 
-`true` protects everyone, signed in or not. Use it for a form only visitors
-see (sign-up, password reset), where the two are the same, or when an
-account is easy to get and accounts themselves could be bots.
+```php
+$form = $this->Form->get('Comments/Add');
+$form->botProtection(!$this->Auth->user());
+```
+
+The `'guests'` value and its `sessionKey` option, which did this inside the
+form, were removed in 3.6.0: giving them throws a `FormException`.
 
 ## What it checks
 
@@ -69,7 +69,6 @@ Three stronger layers, each off until the array asks for it:
 
 ```php
 $this->botProtection([
-    'enabled' => 'guests',
     'replay' => true,
     'pow' => true,
     'rateLimit' => [5, 3600],
@@ -204,12 +203,11 @@ browser, with or without JavaScript.
 
 | Option | Default | |
 |---|---|---|
-| `enabled` | `true` in an array | `true`, `false` or `'guests'` |
+| `enabled` | `true` in an array | `true` or `false` |
 | `minSeconds` | `3` | seconds between showing and sending |
 | `names` | `Form::BOT_TRAP_NAMES` | the names the trap takes |
 | `label` | `'Website'` | the trap's label, read by nobody but bots |
 | `tokenField` | `'_hp'` | the signed time's field |
-| `sessionKey` | `'Auth.User'` | the session key of a signed-in user, for `'guests'` |
 | `replay` | `false` | [one submission per form shown](#what-it-checks) |
 | `pow` | `false` | `true` (16 bits) or the bits, 1-24 |
 | `rateLimit` | `false` | `true` (`[5, 3600]`) or `[hits, seconds]` |
@@ -219,8 +217,7 @@ browser, with or without JavaScript.
 | `secret` | `Security.salt` | the HMAC secret |
 
 `botProtection()` with no argument returns the options in force, or `false`
-when the protection is off for this request (off, or `'guests'` with someone
-signed in).
+when the protection is off.
 
 ## Defaults for the app
 

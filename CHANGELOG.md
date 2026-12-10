@@ -3,6 +3,18 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased (3.6.0)
+
+### Removed (check your app)
+
+- The bot protection value `'guests'` (also as `'enabled' => 'guests'`) and
+  its option `sessionKey`. A form is either public or behind a login, so the
+  protection is turned on (`true`) in the public ones; for a form used by
+  both, the controller decides: `$form->botProtection(!$this->Auth->user())`.
+  Giving `'guests'` or `sessionKey`, in a form or in
+  `Configure 'Form.botProtection'`, throws a `FormException` that says so.
+  The form no longer reads the session.
+
 ## 3.5.0 (2026-12-10)
 
 ### Added

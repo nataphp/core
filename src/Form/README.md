@@ -526,8 +526,7 @@ A custom control, two ways:
 
 A public form can be protected from spam bots without a CAPTCHA, a
 third-party script, a cookie or a session. It is off by default and turned on
-form by form: `botProtection` `true`, `'guests'` (only while no one is signed
-in) or an array of options. How to use it, every option and the things to
+form by form: `botProtection` `true` or an array of options. How to use it, every option and the things to
 know are in [Bot protection](../../docs/form/bot-protection.md); this is how
 it is built.
 

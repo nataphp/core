@@ -609,7 +609,7 @@ call the method in `initialize()`.
 | `submittedData` | `submittedData()` | read from the request | give the data yourself (tests, a command) |
 | `attrs` | `attributes()` / `attrs()` | | extra attributes of `<form>` |
 | `csrfToken` | (component only) | `true` | `false`: no `_csrfToken` field |
-| `botProtection` | `botProtection()` | `false` | `true` or `'guests'`: [bot protection](bot-protection.md) for a public form |
+| `botProtection` | `botProtection()` | `false` | `true` or an array of options: [bot protection](bot-protection.md) for a public form |
 
 Getters and setters share the name: `$form->ajax()` reads the value and
 `$form->ajax(false)` sets it (and returns the form). Other public methods:
