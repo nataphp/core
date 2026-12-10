@@ -52,6 +52,7 @@ app's `public/nata/` (the script `scripts/sync-nata-assets.php`; it empties
 | `nata.min.js` | `window.nata` (dom, dialog, notifier, router, i18n…), the gettext globals `__()`, `__n()`, `__x()`, `__d()`…, and an interceptor of every `fetch()`/XHR: sends the `csrfToken` cookie as `X-CSRF-Token`, follows `Nata-Location` redirects, shows the `alerts` of a JSON answer, fires `nata:load` after each answer | every page with forms; load it **before** `nata.form.min.js` |
 | `nata.form.min.js` | `window.nata.form` (also `window.nataForm`): everything on this page; initialises itself on `DOMContentLoaded` and again on each `nata:load` | forms |
 | `nata.upload.global.min.js` | `window.Upload`, the uploader alone, for an uploader outside a form | only then; the form bundle already has it |
+| `nata.pow.min.js` | `window.nata.pow`, the proof of work of the [bot protection](bot-protection.md#in-the-browser) alone | never by hand: `{Form->close}` prints it with a `pow` form; the form bundle already has it |
 
 `<html data-base-url>` is the app's base path (`''` or `/` at the root,
 `/myapp` in a folder): every asset below is loaded from

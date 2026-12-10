@@ -341,6 +341,9 @@ Both hidden fields end up in the data of a valid form like any other field:
 `$entity->_csrfToken` and `$entity->___timestamp` are set. They are not
 columns, so they are not stored, but they appear in `$entity->toArray()`.
 
+A public form can also be protected from spam bots: see
+[Bot protection](bot-protection.md).
+
 ## The controller side
 
 ### Loading the form
@@ -606,6 +609,7 @@ call the method in `initialize()`.
 | `submittedData` | `submittedData()` | read from the request | give the data yourself (tests, a command) |
 | `attrs` | `attributes()` / `attrs()` | | extra attributes of `<form>` |
 | `csrfToken` | (component only) | `true` | `false`: no `_csrfToken` field |
+| `botProtection` | `botProtection()` | `false` | `true` or `'guests'`: [bot protection](bot-protection.md) for a public form |
 
 Getters and setters share the name: `$form->ajax()` reads the value and
 `$form->ajax(false)` sets it (and returns the form). Other public methods:

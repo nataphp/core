@@ -13,6 +13,7 @@ these pages are the reference and the practice.
 | [The template helper](helper.md) | `{Form->…}` in Smarty: opening and closing, rendering a field whole or part by part, layouts, render options, themes. |
 | [JavaScript](javascript.md) | The bundles, AJAX submission, validation display, every `data-*` attribute and event. |
 | [Recipes](recipes.md) | Common UI results, from the form class to the template. |
+| [Bot protection](bot-protection.md) | `botProtection()`: a trap field, a signed time, one submission per form shown, a proof of work and a rate limit for public forms, without a CAPTCHA or third-party script. |
 
 ## Where to start
 
@@ -20,4 +21,5 @@ these pages are the reference and the practice.
 - "What can this field do?": its page in the [element reference](elements.md#element-types).
 - "How do I get this layout?": [the template helper](helper.md) and the
   [recipes](recipes.md).
+- A public form that gets spam: [Bot protection](bot-protection.md).
 - A theme or a control of your own: [src/Form/README.md](../../src/Form/README.md#2-themes).
