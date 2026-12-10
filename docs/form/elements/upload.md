@@ -192,7 +192,11 @@ On an edit form the model's value fills the drop zone: an array with a
 `path` (or an Entity), or a list of them. Each gets `_preview`, the full URL
 of the file for jpeg/jpg/png/gif/webp images (`FileStorage::url()`), the path
 for other files (they get an icon with their extension). A file of the
-record is posted back with its own path and accepted as is (not moved).
+record is posted back with its own path and store and accepted as is (not
+moved), in the store it was saved in (the `store` of its row in the value),
+even when that is not the element's store: files the application moved to
+another store after the upload keep working. A row without `store` is in the
+element's store. A new upload (`uploads/tmp/…`) must be in the element's store.
 For one file, the array must have a `hash` key to be shown (see
 [Tips](#tips)). `_joinData` (`featured`, `position`, `caption`,
 `description`) of a belongsToMany is read, and the files are sorted by

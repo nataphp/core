@@ -1289,11 +1289,11 @@ class Upload extends Element {
     }
 
 /**
- * Paths of the files this element already has: the model's value, before the request.
+ * The files this element already has: the model's value, before the request.
  *
- * @return array<int, string>
+ * @return array<string, string|null> The store each path was saved in, keyed by path (null when the row has none)
  */
-    protected function _savedFilePaths(): array {
+    protected function _savedFiles(): array {
         $saved = $this->_data->model();
         if ($saved instanceof Entity || (is_array($saved) && isset($saved['path']))) {
             $saved = [$saved];
@@ -1301,18 +1301,19 @@ class Upload extends Element {
             $saved = iterator_to_array($saved);
         }
 
-        $paths = [];
+        $files = [];
         foreach ((array)$saved as $file) {
-            $path = null;
+            $path = $store = null;
             if (is_array($file) || $file instanceof Entity) {
                 $path = $file['path'] ?? null;
+                $store = $file['store'] ?? null;
             }
             if (is_string($path) && $path !== '') {
-                $paths[] = $path;
+                $files[$path] = is_string($store) && $store !== '' ? $store : null;
             }
         }
 
-        return $paths;
+        return $files;
     }
 
 /**
@@ -1334,15 +1335,22 @@ class Upload extends Element {
                 $this->error(__('Invalid file path.'));
                 return null;
             }
-            // A new upload is in uploads/tmp/. Any other path must be a file this element
-            // already has (the model's value): an `id` in the post used to be enough, so a
-            // user could attach any file of the store, or of the server, to the record.
-            if (!str_starts_with($path, 'uploads/tmp/') && !in_array($path, $this->_savedFilePaths(), true)) {
-                $this->error(__('Invalid file path.'));
-                return null;
+            // A new upload is in uploads/tmp/, in the element's store. Any other path must be
+            // a file this element already has (the model's value), in the store it was saved
+            // in: an `id` in the post used to be enough, so a user could attach any file of
+            // the store, or of the server, to the record. The store comes from the model,
+            // never from the post alone, so a saved path can not be read from another store.
+            $expectedStore = $this->store();
+            if (!str_starts_with($path, 'uploads/tmp/')) {
+                $saved = $this->_savedFiles();
+                if (!array_key_exists($path, $saved)) {
+                    $this->error(__('Invalid file path.'));
+                    return null;
+                }
+                $expectedStore = $saved[$path] ?? $expectedStore;
             }
             $postedStore = FileStorage::getStoreName((string)$storeRaw);
-            $expectedStore = FileStorage::getStoreName($this->store());
+            $expectedStore = FileStorage::getStoreName($expectedStore);
             if ($postedStore !== $expectedStore) {
                 $this->error(__('Store mismatch for uploaded file.'));
                 return null;

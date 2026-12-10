@@ -3,6 +3,18 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.7.2 (2026-12-10)
+
+### Fixed
+
+- `upload`: a file of the record saved in another store than the element's
+  (moved to `public` after the upload to a private store, by `afterMove` or by
+  the application) was refused with «Store mismatch for uploaded file.», so the
+  record could not be edited. It is now accepted in the store it was saved in,
+  read from the element's value, never from the post alone, so a saved path
+  still can not be read from another store. A new upload (`uploads/tmp/…`)
+  must still be in the element's store (NATAPHP-28).
+
 ## 3.7.1 (2026-12-10)
 
 ### Fixed
