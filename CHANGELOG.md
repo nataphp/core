@@ -17,14 +17,34 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   false without an error and without validating any field, because a bot
   shown an error retries and studies the trap. The controller checks
   `isTrapped()` before `isValid()` and answers with a success message
-  slightly different from the real one, saving nothing; `botSignals()` lists signals of a script in the request
+  slightly different from the real one, saving nothing. `botSignals()`
+  lists signals of a script in the request
   (`http_library`, `no_user_agent`, `no_accept_language`, `no_sec_fetch`) to
   log or to weigh, never a verdict by themselves.
-  - Off by default. Configure `Form.botProtection`: `true`, `false`,
-    `'guests'` (only while no one is signed in, by the session key
-    `Auth.User`; no session is started for a visitor without one) or an array
-    of options (`enabled`, `minSeconds`, `names`, `label`, `tokenField`,
-    `sessionKey`). A form's own `botProtection` option overrides it.
+  - Off by default, and turned on form by form (only public forms get
+    bots): the form's `botProtection` option, `true`, `'guests'` (only while
+    no one is signed in, by the session key `Auth.User`; no session is
+    started for a visitor without one) or an array of options (`enabled`,
+    `minSeconds`, `names`, `label`, `tokenField`, `sessionKey`, and the
+    layers below). Configure `Form.botProtection` holds the app's default
+    options (an array) and turns no form on.
+  - Three stronger layers, each off until asked for, keeping what was spent
+    in the cache configuration `cache` (default `rate_limit`; it must
+    exist). Only a valid submission is spent, so a person who fixes an error
+    and sends the same form again is not caught.
+    - `replay`: each form shown has a signed id (`_bp`), spent by a valid
+      submission, so a form shown cannot be posted many times (reason
+      `replay`).
+    - `pow` (`true` for 16 bits, or 1-24): a proof of work
+      (`Nata\Form\ProofOfWork`). `nata.form.js` finds, in a Web Worker as
+      soon as the page loads, a nonce whose SHA-256 of the challenge starts
+      with that many zero bits (16 bits: about 0.1 s on a computer, under
+      1 s on a phone), and holds a form sent before it is done, native or
+      AJAX. A submission without it, a browser without JavaScript included,
+      is caught (reason `pow`). Implies `replay`.
+    - `rateLimit` (`true` for 5 per hour, or `[hits, seconds]`): valid
+      submissions per IP and form (`Nata\Cache\RateLimiter`; reason
+      `rate_limit`).
   - The trap's name changes with each form shown, among `Form::BOT_TRAP_NAMES`
     (plausible names that browsers do not autofill), signed in the token, so
     a bot written for the site cannot skip a known name. It never takes the

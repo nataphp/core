@@ -5,6 +5,7 @@
  * Handles the full server JSON response: validation, redirect, clear, disable.
  */
 import validation from './validation.js';
+import pow from './pow.js';
 
 const submit = {
     /**
@@ -59,6 +60,12 @@ const submit = {
      */
     send(form, options) {
         options = options || {};
+
+        // The bot protection's proof of work: wait for it, then send
+        if (!pow.isReady(form)) {
+            pow.ready(form).then(() => submit.send(form, options));
+            return;
+        }
 
         const allSubmitBtns = _getSubmitButton(form);
         const submittedBtn = _getSubmittedButton(form);

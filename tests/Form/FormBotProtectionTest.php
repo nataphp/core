@@ -6,10 +6,12 @@
 
 namespace Nata\Test\Form;
 
+use Nata\Cache\Cache;
 use Nata\Core\Configure;
 use Nata\Form\Form;
 use Nata\Form\FormRegistry;
 use Nata\Form\Honeypot;
+use Nata\Form\ProofOfWork;
 use Nata\Http\Request;
 use Nata\View\Helper\Form as FormHelper;
 use Nata\View\View;
@@ -30,6 +32,13 @@ class FormBotProtectionTest extends TestCase {
  * @var array
  */
     protected array $_server;
+
+/**
+ * The botProtection option _form() gives the forms (null: none).
+ *
+ * @var bool|string|null
+ */
+    protected $_switch = null;
 
 /**
  * Configuration of a form test, a salt and the fake clock.
@@ -58,14 +67,16 @@ class FormBotProtectionTest extends TestCase {
     }
 
 /**
- * Turn the protection on for every form, with the fake clock.
+ * Turn the protection on for the forms of _form(), with the app's default
+ * options in Configure (the fake clock among them).
  *
- * @param bool|string $enabled Configure value of `enabled`.
- * @param array $options More options.
+ * @param bool|string $enabled The forms' botProtection option.
+ * @param array $options Default options (Configure).
  * @return void
  */
     protected function _protect($enabled = true, array $options = []): void {
-        Configure::write('Form.botProtection', $options + ['enabled' => $enabled, 'clock' => fn () => $this->_now]);
+        $this->_switch = $enabled;
+        Configure::write('Form.botProtection', $options + ['clock' => fn () => $this->_now]);
     }
 
 /**
@@ -105,7 +116,7 @@ class FormBotProtectionTest extends TestCase {
  * @return \Nata\Form\Form
  */
     protected function _form(Request $request, array $config = []): Form {
-        $form = new Form($config + ['form' => 'f', 'action' => '/t']);
+        $form = new Form($config + ['form' => 'f', 'action' => '/t', 'botProtection' => $this->_switch]);
         $form->request($request);
         $form->elements()->loadAll([['element' => 'text', 'name' => 'name', 'required' => true]]);
         return $form;
@@ -159,7 +170,7 @@ class FormBotProtectionTest extends TestCase {
         $this->_protect();
         $taken = ['website', 'homepage', 'url', 'web_address', 'site_url', 'blog', 'portfolio_url'];
         $build = function (Request $request) use ($taken): Form {
-            $form = new Form(['id' => 'u', 'action' => '/t']);
+            $form = new Form(['id' => 'u', 'action' => '/t', 'botProtection' => true]);
             $form->request($request);
             $form->elements()->loadAll(array_map(fn ($name) => ['element' => 'text', 'name' => $name], $taken));
             return $form;
@@ -254,19 +265,28 @@ class FormBotProtectionTest extends TestCase {
     }
 
 /**
- * A form's own option overrides Configure's.
+ * The switch is the form's: Configure only holds default options, and turns
+ * no form on; a form's array is merged over them.
  *
  * @return void
  */
-    public function testTheFormsOptionWins(): void {
-        $this->_protect();
-        $form = $this->_form($this->_request(['f' => ['name' => 'Ana']]), ['botProtection' => false]);
-        $this->assertFalse($form->botProtection());
+    public function testTheSwitchIsTheForms(): void {
+        $this->_protect(null, ['enabled' => true, 'minSeconds' => 30]);
+        $form = $this->_form($this->_request(['f' => ['name' => 'Ana']]));
+        $this->assertFalse($form->botProtection(), 'Configure turns no form on');
         $this->assertTrue($form->isValid());
 
-        // An array: on, merged over Configure's (the clock stays)
-        $form = $this->_submit(['name' => 'Ana'], [], 10, ['botProtection' => ['minSeconds' => 30]]);
-        $this->assertSame(Honeypot::REASON_TOO_FAST, $form->trapReason());
+        // On in the form, with Configure's defaults; an array is merged over them
+        $this->assertSame(Honeypot::REASON_TOO_FAST, $this->_submit(['name' => 'Ana'], [], 10, ['botProtection' => true])->trapReason());
+        $this->assertNull($this->_submit(['name' => 'Ana'], [], 10, ['botProtection' => ['minSeconds' => 5]])->trapReason());
+
+        Configure::write('Form.botProtection', true);
+        try {
+            $this->_form($this->_request(), ['botProtection' => true])->botProtection();
+            $this->fail('Configure cannot be the switch');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('each form', $exception->getMessage());
+        }
 
         Configure::delete('Form.botProtection');
         $form = $this->_form($this->_request(), ['botProtection' => true]);
@@ -322,4 +342,138 @@ class FormBotProtectionTest extends TestCase {
         $this->assertSame([], $this->_form($this->_request())->botSignals());
     }
 
+/**
+ * A cache for the stronger layers (replay, pow, rateLimit), emptied.
+ *
+ * @return void
+ */
+    protected function _cache(): void {
+        $path = TMP . 'cache' . DS . 'form_bot_test' . DS;
+        if (!is_dir($path)) {
+            mkdir($path, 0777, true);
+        }
+        if (Cache::settings('form_bot_test') === null) {
+            Cache::config('form_bot_test', ['engine' => 'File', 'path' => $path, 'duration' => '+1 day', 'prefix' => 'fbt_']);
+        }
+        Cache::clear(false, 'form_bot_test');
+    }
+
+/**
+ * What a browser posts back for a form shown: the trap, the time and the
+ * challenge (solved, when it asks for work).
+ *
+ * @param array $config Form configuration.
+ * @param bool $solve Whether to do the work.
+ * @return array Top-level data.
+ */
+    protected function _shownData(array $config = [], bool $solve = true): array {
+        $html = $this->_shown($this->_form($this->_request(), $config));
+        [$name, $token] = $this->_trap($html);
+        $data = [$name => '', '_hp' => $token];
+        if (preg_match('/name="_bp" value="([^"]+)"(?: data-nata-pow="(\d+)")?/', $html, $bp)) {
+            $data['_bp'] = isset($bp[2]) && $solve ? ProofOfWorkTest::solve($bp[1], (int)$bp[2]) : $bp[1];
+        }
+        return $data;
+    }
+
+/**
+ * Replay: a form shown and sent once cannot be sent again; a submission
+ * with an error spends nothing, so the person fixes it and sends again.
+ *
+ * @return void
+ */
+    public function testReplay(): void {
+        $this->_cache();
+        $this->_protect(true, ['replay' => true, 'cache' => 'form_bot_test']);
+        $shown = $this->_shownData();
+        $this->assertArrayHasKey('_bp', $shown);
+        $this->_now += 10;
+
+        $form = $this->_form($this->_request(['f' => ['name' => '']] + $shown));
+        $this->assertFalse($form->isTrapped());
+        $this->assertFalse($form->isValid(), 'The name is missing');
+
+        $form = $this->_form($this->_request(['f' => ['name' => 'Ana']] + $shown));
+        $this->assertTrue($form->isValid(), 'Fixed and sent again');
+
+        $form = $this->_form($this->_request(['f' => ['name' => 'Ana']] + $shown));
+        $this->assertTrue($form->isTrapped());
+        $this->assertSame(Form::TRAP_REPLAY, $form->trapReason());
+        $this->assertFalse($form->isValid());
+
+        // Without the id, or a forged one
+        unset($shown['_bp']);
+        $this->assertSame(Honeypot::REASON_TOKEN, $this->_form($this->_request(['f' => ['name' => 'Ana']] + $shown))->trapReason());
+    }
+
+/**
+ * Proof of work: the form asks for it, a submission without it (no
+ * JavaScript) is caught, one with it passes, once.
+ *
+ * @return void
+ */
+    public function testProofOfWork(): void {
+        $this->_cache();
+        $this->_protect(true, ['pow' => 8, 'cache' => 'form_bot_test']);
+        $this->assertStringContainsString('data-nata-pow="8"', $this->_shown($this->_form($this->_request())));
+
+        $unsolved = $this->_shownData([], false);
+        $solved = $this->_shownData();
+        $this->_now += 10;
+        $form = $this->_form($this->_request(['f' => ['name' => 'Ana']] + $unsolved));
+        $this->assertSame(ProofOfWork::REASON_POW, $form->trapReason());
+
+        $this->assertTrue($this->_form($this->_request(['f' => ['name' => 'Ana']] + $solved))->isValid());
+        $this->assertSame(Form::TRAP_REPLAY, $this->_form($this->_request(['f' => ['name' => 'Ana']] + $solved))->trapReason());
+
+        // true is 16 bits
+        $this->_protect(true, ['pow' => true, 'cache' => 'form_bot_test']);
+        $this->assertStringContainsString('data-nata-pow="16"', $this->_shown($this->_form($this->_request())));
+    }
+
+/**
+ * Rate limit: valid submissions per IP and form; the ones with errors do not
+ * count, and another IP has its own.
+ *
+ * @return void
+ */
+    public function testRateLimit(): void {
+        $this->_cache();
+        $this->_protect(true, ['rateLimit' => [2, 3600], 'cache' => 'form_bot_test']);
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.7';
+        $send = function (string $name): Form {
+            $shown = $this->_shownData();
+            $this->_now += 10;
+            $form = $this->_form($this->_request(['f' => ['name' => $name]] + $shown));
+            $form->isValid();
+            return $form;
+        };
+
+        $this->assertFalse($send('')->isTrapped());
+        $this->assertTrue($send('Ana')->isValid());
+        $this->assertTrue($send('Rui')->isValid());
+        $this->assertSame(Form::TRAP_RATE_LIMIT, $send('Eva')->trapReason());
+
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.8';
+        $this->assertTrue($send('Eva')->isValid());
+
+        // An hour later, the first IP again
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.7';
+        $this->_now += 3600;
+        $this->assertTrue($send('Eva')->isValid());
+    }
+
+/**
+ * The stronger layers need their cache.
+ *
+ * @return void
+ */
+    public function testTheStrongerLayersNeedTheCache(): void {
+        $this->_protect(true, ['replay' => true, 'cache' => 'no_such_cache']);
+        $shown = $this->_shownData();
+        $this->_now += 10;
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('no_such_cache');
+        $this->_form($this->_request(['f' => ['name' => 'Ana']] + $shown))->isTrapped();
+    }
 }

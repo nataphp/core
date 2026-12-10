@@ -15,6 +15,8 @@
 
 namespace Nata\Form;
 
+use Nata\Cache\Cache;
+use Nata\Cache\RateLimiter;
 use Nata\Core\Configure;
 use Nata\Core\NataObject;
 use Nata\Event\Listener;
@@ -74,6 +76,20 @@ class Form extends NataObject implements Listener, JsonSerializable {
     const TECHNICAL_FIELDS = ['_csrfToken', '___timestamp'];
 
 /**
+ * trapReason() of a form shown already sent.
+ *
+ * @var string
+ */
+    const TRAP_REPLAY = 'replay';
+
+/**
+ * trapReason() of a submission over the rate limit.
+ *
+ * @var string
+ */
+    const TRAP_RATE_LIMIT = 'rate_limit';
+
+/**
  * Names the bot trap takes (Honeypot `names`), one at random per form shown:
  * plausible to a bot, and none that browsers autofill (name, email, phone,
  * address, company), so a person's browser never fills the trap.
@@ -104,6 +120,14 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * @var string|null|false
  */
     protected $_botReason = false;
+
+/**
+ * Id of the submission's challenge (ProofOfWork salt) and the rate limit
+ * bucket, spent when the submission is valid.
+ *
+ * @var array|null
+ */
+    protected $_botTicket = null;
 
 /**
  * Whether the bot trap was already printed in this form (by render()).
@@ -1058,6 +1082,9 @@ class Form extends NataObject implements Listener, JsonSerializable {
             // One rule: a form with an error anywhere is not valid, whether the
             // error came from the validation or was set in afterValidation()
             $this->_isValid = $event->data('valid') && !$this->_hasErrors();
+            if ($this->_isValid) {
+                $this->_spendBotTicket();
+            }
         }
         return $this->_isValid;
     }
@@ -1086,8 +1113,8 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * `Nata\Form\Honeypot`), printed with the form and checked by isValid(),
  * without session, cookie or third-party script.
  *
- * Off by default. Configure 'Form.botProtection' sets it for every form and
- * a form's own `botProtection` option (or this method) overrides it:
+ * Off by default, and turned on form by form (only public forms get bots):
+ * the form's `botProtection` option, or this method.
  *
  * - `false`: off; `true`: on;
  * - `'guests'`: on while no one is signed in (the session key
@@ -1096,8 +1123,28 @@ class Form extends NataObject implements Listener, JsonSerializable {
  * - an array: on, with options: `enabled` (true, false or 'guests'),
  *   `minSeconds` (default 3), `names` (default BOT_TRAP_NAMES), `label`
  *   (the trap's label, default "Website"), `tokenField` (default "_hp"),
- *   `sessionKey`, `secret` (default `Security.salt`) and `clock`. A form's
- *   array is merged over Configure's.
+ *   `sessionKey`, `secret` (default `Security.salt`) and `clock`.
+ *
+ * Configure 'Form.botProtection' holds the app's default options (an array,
+ * merged under the form's), never the switch: it turns no form on.
+ *
+ * Three stronger layers, off by default, for the same array:
+ *
+ * - `replay` (true): each form shown has a signed id (`challengeField`,
+ *   default "_bp") that a valid submission spends, so a bot cannot post the
+ *   same form shown many times;
+ * - `pow` (true for 16 bits, or the bits, 1-24): a proof of work. The
+ *   browser (nata.form.js) solves the id's challenge, about 2^bits SHA-256,
+ *   while the person fills the form in; a submission without the work is
+ *   caught, so a browser without JavaScript is too. Implies `replay`;
+ * - `rateLimit` (true for [5, 3600], or [hits, seconds]): valid submissions
+ *   per IP and form in the window (`Nata\Cache\RateLimiter`).
+ *
+ * They keep what was spent in the cache configuration `cache` (default
+ * "rate_limit"), which must exist and keep entries at least as long as the
+ * rate limit window; a replay is refused while its id is in the cache. Only
+ * a valid submission is spent, so a person who fixes an error and sends the
+ * same form again is not caught.
  *
  * A submission caught in the trap is not valid, with no error and no field
  * validated. Answer it as if it had worked, so the bot does not retry nor
@@ -1133,19 +1180,27 @@ class Form extends NataObject implements Listener, JsonSerializable {
             return $this;
         }
 
-        $normalize = function ($setting): array {
-            if (is_array($setting)) {
-                return $setting + ['enabled' => true];
-            }
-            return ['enabled' => $setting === 'guests' ? 'guests' : (bool)$setting];
-        };
-        $global = $normalize(Configure::read('Form.botProtection') ?? false);
-        $options = ($this->_botProtection === null ? [] : $normalize($this->_botProtection)) + $global + [
+        $setting = $this->_botProtection ?? false;
+        $options = is_array($setting) ? $setting + ['enabled' => true] : ['enabled' => $setting === 'guests' ? 'guests' : (bool)$setting];
+        if ($options['enabled'] === false) {
+            return false;
+        }
+        $defaults = Configure::read('Form.botProtection') ?? [];
+        if (!is_array($defaults)) {
+            throw new \InvalidArgumentException('Configure "Form.botProtection" holds default options (an array): the protection is turned on in each form (its "botProtection" option).');
+        }
+        unset($defaults['enabled']);
+        $options += $defaults + [
             'minSeconds' => 3,
             'names' => static::BOT_TRAP_NAMES,
             'label' => 'Website',
             'tokenField' => '_hp',
             'sessionKey' => 'Auth.User',
+            'replay' => false,
+            'pow' => false,
+            'rateLimit' => false,
+            'cache' => 'rate_limit',
+            'challengeField' => '_bp',
         ];
 
         $enabled = $options['enabled'] === 'guests' ? !$this->_signedIn((string)$options['sessionKey']) : (bool)$options['enabled'];
@@ -1168,7 +1223,13 @@ class Form extends NataObject implements Listener, JsonSerializable {
             return '';
         }
         $this->_botTrapRendered = true;
-        return $this->_honeypot($options)->html((string)$options['label'], 'form-' . $this->id() . '-hp');
+        $html = $this->_honeypot($options)->html((string)$options['label'], 'form-' . $this->id() . '-hp');
+        $pow = $this->_proofOfWork($options);
+        if ($pow) {
+            $html .= '<input type="hidden" name="' . h((string)$options['challengeField']) . '" value="' . h($pow->challenge()) . '"'
+                . ($pow->bits() > 0 ? ' data-nata-pow="' . $pow->bits() . '"' : '') . '>';
+        }
+        return $html;
     }
 
 /**
@@ -1186,14 +1247,118 @@ class Form extends NataObject implements Listener, JsonSerializable {
                 return false;
             }
             $honeypot = $this->_honeypot($options);
-            $this->_botReason = $honeypot->isBot($this->_rawData()) ? $honeypot->reason() : null;
+            $this->_botReason = $honeypot->isBot($this->_rawData()) ? $honeypot->reason() : $this->_strongerTrap($options);
         }
         return $this->_botReason !== null;
     }
 
 /**
+ * The stronger layers (`pow`, `replay`, `rateLimit`): the reason they catch
+ * the submission for, or null (and the ticket to spend when it is valid).
+ *
+ * @param array $options Options of botProtection()
+ * @return string|null
+ */
+    protected function _strongerTrap(array $options) {
+        $ticket = [];
+        $pow = $this->_proofOfWork($options);
+        if ($pow) {
+            $id = $pow->verify($this->_rawData()[$options['challengeField']] ?? null);
+            if ($id === null) {
+                return $pow->reason();
+            }
+            if (Cache::read('form_bp_' . $id, $this->_botCache($options)) !== null) {
+                return static::TRAP_REPLAY;
+            }
+            $ticket['id'] = $id;
+        }
+        $limit = $this->_rateLimit($options);
+        if ($limit) {
+            [$hits, $seconds] = $limit;
+            $bucket = 'form_' . md5(($this->id() ?: static::class) . '|' . ($this->_request ? (string)$this->_request->clientIp() : ''));
+            $limiter = new RateLimiter($this->_botCache($options), $options['clock'] ?? null);
+            if ($limiter->remaining($bucket, $hits, $seconds) === 0) {
+                return static::TRAP_RATE_LIMIT;
+            }
+            $ticket['limit'] = [$limiter, $bucket, $hits, $seconds];
+        }
+        $this->_botTicket = $ticket + ['cache' => $options['cache']];
+        return null;
+    }
+
+/**
+ * Spend a valid submission's ticket: its id cannot be posted again, and it
+ * counts for the rate limit.
+ *
+ * @return void
+ */
+    protected function _spendBotTicket() {
+        $ticket = $this->_botTicket;
+        $this->_botTicket = null;
+        if (!$ticket) {
+            return;
+        }
+        if (isset($ticket['id'])) {
+            Cache::write('form_bp_' . $ticket['id'], 1, $ticket['cache']);
+        }
+        if (isset($ticket['limit'])) {
+            [$limiter, $bucket, $hits, $seconds] = $ticket['limit'];
+            $limiter->hit($bucket, $hits, $seconds);
+        }
+    }
+
+/**
+ * The ProofOfWork of the options (0 bits for `replay` alone), or null when
+ * neither `pow` nor `replay` is on.
+ *
+ * @param array $options Options of botProtection()
+ * @return \Nata\Form\ProofOfWork|null
+ */
+    protected function _proofOfWork(array $options) {
+        $bits = $options['pow'] === true ? 16 : (int)$options['pow'];
+        if ($bits <= 0 && !$options['replay']) {
+            return null;
+        }
+        return new ProofOfWork(['bits' => max(0, $bits)] + array_intersect_key($options, ['secret' => true]));
+    }
+
+/**
+ * The rate limit of the options, [hits, seconds], or null.
+ *
+ * @param array $options Options of botProtection()
+ * @return array|null
+ */
+    protected function _rateLimit(array $options) {
+        $limit = $options['rateLimit'];
+        if ($limit === true) {
+            return [5, 3600];
+        }
+        if (is_array($limit) && count($limit) === 2) {
+            return [max(1, (int)reset($limit)), max(1, (int)end($limit))];
+        }
+        return null;
+    }
+
+/**
+ * The cache configuration of the stronger layers, which must exist.
+ *
+ * @param array $options Options of botProtection()
+ * @return string
+ * @throws \RuntimeException When it is not configured
+ */
+    protected function _botCache(array $options) {
+        $cache = (string)$options['cache'];
+        if (Cache::settings($cache) === null) {
+            throw new \RuntimeException(sprintf('Form bot protection: the cache "%s" is not configured (needed by replay, pow and rateLimit).', $cache));
+        }
+        return $cache;
+    }
+
+/**
  * Why isTrapped() said yes: "filled", "missing" (the trap field was not sent),
- * "token" (no time, or a forged one) or "too_fast"; null otherwise.
+ * "token" (no time or id, or a forged one), "too_fast", "pow" (no proof of
+ * work, or a wrong one), "replay" (a form shown already sent) or
+ * "rate_limit"; null otherwise.
  *
  * @return string|null
  */

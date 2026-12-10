@@ -16,6 +16,7 @@ import password      from './password.js';
 import tooltip       from './tooltip.js';
 import { showWhen, hideWhen } from './showwhen.js';
 import translate     from './translate.js';
+import pow           from './pow.js';
 import datetime      from './components/datetime.js';
 import autocomplete  from './components/autocomplete.js';
 import upload        from './components/upload.js';
@@ -64,6 +65,7 @@ const form = {
     showWhen,
     hideWhen,
     translate,
+    pow,
     components,
 
     /**
@@ -80,6 +82,7 @@ const form = {
         showWhen.init();
         hideWhen.init();
         translate.init();
+        pow.init();
         components.init();
     }
 };
