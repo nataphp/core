@@ -39,9 +39,13 @@ This file starts at 1.1.5; earlier versions are described by their commits.
       (`Nata\Form\ProofOfWork`). `nata.form.js` finds, in a Web Worker as
       soon as the page loads, a nonce whose SHA-256 of the challenge starts
       with that many zero bits (16 bits: about 0.1 s on a computer, under
-      1 s on a phone), and holds a form sent before it is done, native or
-      AJAX. A submission without it, a browser without JavaScript included,
-      is caught (reason `pow`). Implies `replay`.
+      1 s on a phone), and holds a form sent before it is done, native,
+      AJAX or htmx, and before `minSeconds` have passed (so a person whose
+      form the page filled in is never too fast). A submission without it,
+      a browser without JavaScript included, is caught (reason `pow`).
+      Implies `replay`. The trap prints `nata.pow.min.js` (new; option
+      `script`), so a page without nata.form.min.js does the work too, and
+      challenges swapped in later (htmx, AJAX) are found by themselves.
     - `rateLimit` (`true` for 5 per hour, or `[hits, seconds]`): valid
       submissions per IP and form (`Nata\Cache\RateLimiter`; reason
       `rate_limit`).
