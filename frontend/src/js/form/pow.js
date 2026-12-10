@@ -5,8 +5,9 @@
  * data-nata-pow="<bits>">`. As soon as the page loads, the browser looks for
  * the first nonce whose SHA-256 of "<challenge>:<nonce>" starts with `bits`
  * zero bits (in a Web Worker, or in small slices on the page when workers are
- * blocked) and sets the input to "<challenge>.<nonce>". A form sent before
- * that waits for it, native or AJAX (htmx included), and goes on its own once
+ * blocked) and sets the input to "<challenge>.<nonce>". It also waits the
+ * form's minimum time (`data-nata-wait`, seconds). A form sent before that
+ * waits for it, native or AJAX (htmx included), and goes on its own once
  * it is solved. Challenges added later (htmx swaps, AJAX) are found by a
  * MutationObserver.
  *
@@ -168,6 +169,9 @@ function _solve(input) {
     if (!promises.has(input)) {
         const challenge = input.value;
         const bits = parseInt(input.dataset.nataPow, 10) || 0;
+        // The form's minSeconds, counted from now (after the server's own
+        // count began): a person who sends sooner waits, never caught as too fast
+        const until = Date.now() + (parseFloat(input.dataset.nataWait) || 0) * 1000 + 250;
         let solving;
         try {
             solving = typeof Worker === 'function' && typeof Blob === 'function' && typeof URL.createObjectURL === 'function'
@@ -178,6 +182,8 @@ function _solve(input) {
         }
         promises.set(input, solving.then(nonce => {
             input.value = challenge + '.' + nonce;
+            return new Promise(resolve => setTimeout(resolve, Math.max(0, until - Date.now())));
+        }).then(() => {
             input.dataset.nataPowSolved = '1';
         }));
     }

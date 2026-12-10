@@ -1135,7 +1135,8 @@ class Form extends NataObject implements Listener, JsonSerializable {
  *   same form shown many times;
  * - `pow` (true for 16 bits, or the bits, 1-24): a proof of work. The
  *   browser solves the id's challenge, about 2^bits SHA-256, while the
- *   person fills the form in; a submission without the work is caught, so a
+ *   person fills the form in, and holds a submission until `minSeconds`
+ *   have passed (so a person with a filled-in form is never too fast); a submission without the work is caught, so a
  *   browser without JavaScript is too. Implies `replay`. The trap prints
  *   `<script src="/nata/nata.pow.min.js">` (with `Asset.version`), which
  *   does the work, also for content swapped in later (htmx, AJAX); `script`
@@ -1232,7 +1233,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $pow = $this->_proofOfWork($options);
         if ($pow) {
             $html .= '<input type="hidden" name="' . h((string)$options['challengeField']) . '" value="' . h($pow->challenge()) . '"'
-                . ($pow->bits() > 0 ? ' data-nata-pow="' . $pow->bits() . '"' : '') . '>';
+                . ($pow->bits() > 0 ? ' data-nata-pow="' . $pow->bits() . '" data-nata-wait="' . (int)$options['minSeconds'] . '"' : '') . '>';
             if ($pow->bits() > 0 && $options['script']) {
                 // The work is done by nata.pow.min.js (in nata.form.min.js too): a page
                 // without the script would have every person caught

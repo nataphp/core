@@ -416,7 +416,7 @@ class FormBotProtectionTest extends TestCase {
         $this->_cache();
         $this->_protect(true, ['pow' => 8, 'cache' => 'form_bot_test']);
         $html = $this->_shown($this->_form($this->_request()));
-        $this->assertStringContainsString('data-nata-pow="8"', $html);
+        $this->assertStringContainsString('data-nata-pow="8" data-nata-wait="3"', $html);
         $this->assertMatchesRegularExpression('#<script src="[^"]*/nata/nata\.pow\.min\.js" defer></script>#', $html, 'The script that does the work');
         $this->assertStringNotContainsString('nata.pow.min.js', $this->_shown($this->_form($this->_request(), ['botProtection' => ['script' => false]])));
 
@@ -431,7 +431,7 @@ class FormBotProtectionTest extends TestCase {
 
         // true is 16 bits
         $this->_protect(true, ['pow' => true, 'cache' => 'form_bot_test']);
-        $this->assertStringContainsString('data-nata-pow="16"', $this->_shown($this->_form($this->_request())));
+        $this->assertStringContainsString('data-nata-pow="16" data-nata-wait="3"', $this->_shown($this->_form($this->_request())));
     }
 
 /**
