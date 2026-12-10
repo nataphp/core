@@ -150,6 +150,32 @@ class FormBotProtectionTest extends TestCase {
     }
 
 /**
+ * The trap never takes the name of a field the form posts at the top level
+ * (a form without a name), so a person filling "url" is not caught.
+ *
+ * @return void
+ */
+    public function testTheTrapAvoidsTheFormsFields(): void {
+        $this->_protect();
+        $taken = ['website', 'homepage', 'url', 'web_address', 'site_url', 'blog', 'portfolio_url'];
+        $build = function (Request $request) use ($taken): Form {
+            $form = new Form(['id' => 'u', 'action' => '/t']);
+            $form->request($request);
+            $form->elements()->loadAll(array_map(fn ($name) => ['element' => 'text', 'name' => $name], $taken));
+            return $form;
+        };
+        for ($i = 0; $i < 10; $i++) {
+            [$name] = $this->_trap($this->_shown($build($this->_request())));
+            $this->assertSame('link', $name);
+        }
+
+        [, $token] = $this->_trap($this->_shown($build($this->_request())));
+        $this->_now += 10;
+        $form = $build($this->_request(array_fill_keys($taken, 'https://ana.pt') + ['link' => '', '_hp' => $token]));
+        $this->assertFalse($form->isTrapped());
+    }
+
+/**
  * Off by default: no trap, and a submission is validated as before.
  *
  * @return void
@@ -161,7 +187,7 @@ class FormBotProtectionTest extends TestCase {
 
         $form = $this->_form($this->_request(['f' => ['name' => 'Ana']]));
         $this->assertTrue($form->isValid());
-        $this->assertFalse($form->isBot());
+        $this->assertFalse($form->isTrapped());
     }
 
 /**
@@ -180,13 +206,14 @@ class FormBotProtectionTest extends TestCase {
 
         $form = $this->_submit(['name' => 'Ana']);
         $this->assertTrue($form->isValid());
-        $this->assertFalse($form->isBot());
-        $this->assertNull($form->botReason());
+        $this->assertFalse($form->isTrapped());
+        $this->assertNull($form->trapReason());
         $this->assertSame('Ana', $form->elements()->get('name')->value());
     }
 
 /**
- * Each kind of bot: not valid, a generic error, no field validated.
+ * Each kind of bot: caught, not valid, no error (a bot shown an error retries
+ * and studies the trap), no field validated.
  *
  * @return void
  */
@@ -200,17 +227,17 @@ class FormBotProtectionTest extends TestCase {
         foreach ($cases as $reason => $submit) {
             $form = $submit();
             $this->assertFalse($form->isValid(), $reason);
-            $this->assertTrue($form->isBot(), $reason);
-            $this->assertSame($reason, $form->botReason());
-            $this->assertSame('The form could not be sent. Please try again.', $form->error());
+            $this->assertTrue($form->isTrapped(), $reason);
+            $this->assertSame($reason, $form->trapReason());
+            $this->assertNull($form->error(), 'No error to give the trap away');
             $this->assertEmpty($form->elements()->get('name')->error(), 'The required name is not validated');
         }
 
         // Without the trap field, or without anything of the protection
         $form = $this->_form($this->_request(['f' => ['name' => 'Ana'], '_hp' => '1']));
-        $this->assertTrue($form->isBot());
+        $this->assertTrue($form->isTrapped());
         $form = $this->_form($this->_request(['f' => ['name' => 'Ana']]));
-        $this->assertSame(Honeypot::REASON_TOKEN, $form->botReason());
+        $this->assertSame(Honeypot::REASON_TOKEN, $form->trapReason());
     }
 
 /**
@@ -223,7 +250,7 @@ class FormBotProtectionTest extends TestCase {
         [, $token] = $this->_trap($this->_shown($this->_form($this->_request())));
         $this->_now += 10;
         $form = $this->_form($this->_request(['f' => ['name' => 'Ana'], '_hp' => $token]));
-        $this->assertSame(Honeypot::REASON_MISSING, $form->botReason());
+        $this->assertSame(Honeypot::REASON_MISSING, $form->trapReason());
     }
 
 /**
@@ -239,7 +266,7 @@ class FormBotProtectionTest extends TestCase {
 
         // An array: on, merged over Configure's (the clock stays)
         $form = $this->_submit(['name' => 'Ana'], [], 10, ['botProtection' => ['minSeconds' => 30]]);
-        $this->assertSame(Honeypot::REASON_TOO_FAST, $form->botReason());
+        $this->assertSame(Honeypot::REASON_TOO_FAST, $form->trapReason());
 
         Configure::delete('Form.botProtection');
         $form = $this->_form($this->_request(), ['botProtection' => true]);

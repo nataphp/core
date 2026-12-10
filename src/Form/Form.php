@@ -1033,9 +1033,10 @@ class Form extends NataObject implements Listener, JsonSerializable {
                 return false;
             }
 
-            // A bot: no field is validated (nothing to learn from the errors)
-            if ($this->isBot()) {
-                $this->_error = __('The form could not be sent. Please try again.');
+            // Caught in the bot trap: not valid, but without an error (a bot
+            // shown an error retries and studies the trap); no field is
+            // validated, so there is nothing to learn from the errors either
+            if ($this->isTrapped()) {
                 return $this->_isValid = false;
             }
 
@@ -1098,15 +1099,26 @@ class Form extends NataObject implements Listener, JsonSerializable {
  *   `sessionKey`, `secret` (default `Security.salt`) and `clock`. A form's
  *   array is merged over Configure's.
  *
- * A bot's submission is not valid and no field is validated: the form gets
- * a generic error, and isBot() and botReason() tell it. To answer a bot as if
- * it had worked (so it learns nothing), check isBot() before isValid():
+ * A submission caught in the trap is not valid, with no error and no field
+ * validated. Answer it as if it had worked, so the bot does not retry nor
+ * study the trap: check isTrapped() before isValid(), and tell the two apart
+ * with a success message slightly different from the real one (only you
+ * know the difference):
  *
  * ```php
- * if ($form->submitted() && $form->isBot()) {
- *     return $this->redirect(['action' => 'sent']); // nothing is saved
+ * if ($form->isTrapped()) {
+ *     $this->Flash->success(__('Message sent.')); // nothing is saved
+ *     return $this->redirect(['action' => 'contact']);
+ * }
+ * if ($form->isValid()) {
+ *     // save, send…
+ *     $this->Flash->success(__('Message sent!'));
+ *     return $this->redirect(['action' => 'contact']);
  * }
  * ```
+ *
+ * A controller that does not check isTrapped() shows the bot the form again,
+ * without an error.
  *
  * The trap is printed by {Form->close} (or render()), so a form with its own
  * `<form>` markup prints `{$form->botTrap()}` inside it.
@@ -1160,13 +1172,14 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Whether the submission comes from a bot: a filled or missing trap, a
- * missing or forged time, or one sent faster than `minSeconds`. False when
- * the protection is off or nothing was submitted.
+ * Whether the submission was caught in the bot trap: a filled or missing
+ * trap, a missing or forged time, or one sent faster than `minSeconds`. False
+ * when the protection is off or nothing was submitted. Such a submission is
+ * not valid (isValid()), without an error: answer it with a success.
  *
  * @return bool
  */
-    public function isBot() {
+    public function isTrapped() {
         if ($this->_botReason === false) {
             $options = $this->submitted() ? $this->botProtection() : false;
             if ($options === false) {
@@ -1179,13 +1192,13 @@ class Form extends NataObject implements Listener, JsonSerializable {
     }
 
 /**
- * Why isBot() said yes: "filled", "missing" (the trap field was not sent),
+ * Why isTrapped() said yes: "filled", "missing" (the trap field was not sent),
  * "token" (no time, or a forged one) or "too_fast"; null otherwise.
  *
  * @return string|null
  */
-    public function botReason() {
-        return $this->isBot() ? $this->_botReason : null;
+    public function trapReason() {
+        return $this->isTrapped() ? $this->_botReason : null;
     }
 
 /**
@@ -1230,10 +1243,31 @@ class Form extends NataObject implements Listener, JsonSerializable {
     protected function _honeypot(array $options) {
         return new Honeypot([
             'names' => $options['names'],
+            'exclude' => $this->_postedNames(),
             'tokenField' => $options['tokenField'],
             'minSeconds' => $options['minSeconds'],
             'requireField' => true,
         ] + array_intersect_key($options, ['secret' => true, 'clock' => true]));
+    }
+
+/**
+ * Top-level names the form posts, which the bot trap must not take: the
+ * form's name when it has one (its fields go inside it), otherwise the names
+ * of its elements, groups and buttons (`address.city` posts `address`).
+ *
+ * @return string[]
+ */
+    protected function _postedNames() {
+        if ((string)$this->_form !== '') {
+            return [(string)$this->_form];
+        }
+        $names = [];
+        foreach ([$this->elements(), $this->groups(), $this->buttons()] as $collection) {
+            foreach ($collection->loaded() as $name) {
+                $names[] = preg_split('/[.\[]/', (string)$name, 2)[0];
+            }
+        }
+        return array_values(array_unique($names));
     }
 
 /**

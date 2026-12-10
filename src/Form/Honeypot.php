@@ -10,6 +10,7 @@
 namespace Nata\Form;
 
 use InvalidArgumentException;
+use LogicException;
 use Nata\Core\Configure;
 
 /**
@@ -74,6 +75,13 @@ class Honeypot {
     protected array $_names;
 
 /**
+ * Names of `names` the trap never takes: the form's own fields.
+ *
+ * @var string[]
+ */
+    protected array $_exclude;
+
+/**
  * Name of the hidden token field.
  *
  * @var string
@@ -120,7 +128,10 @@ class Honeypot {
  * Constructor.
  *
  * Options: `field` (default "website"), `names` (names the trap takes, one
- * at random per form shown; default none: always `field`), `tokenField`
+ * at random per form shown; default none: always `field`), `exclude` (names
+ * of `names` never taken, such as the form's own fields; they stay in the
+ * signature, so a token is checked the same whatever the form holds when it
+ * is posted), `tokenField`
  * (default "_hp"), `minSeconds` (default 3), `requireField` (a post without
  * the trap field is a bot; default false), `secret` (default `Security.salt`)
  * and `clock` (callable returning the Unix time; default time()).
@@ -132,6 +143,7 @@ class Honeypot {
         $options += [
             'field' => 'website',
             'names' => [],
+            'exclude' => [],
             'tokenField' => '_hp',
             'minSeconds' => 3,
             'requireField' => false,
@@ -149,6 +161,7 @@ class Honeypot {
                 throw new InvalidArgumentException(sprintf('Honeypot: "%s" is not a valid name for the trap field.', $name));
             }
         }
+        $this->_exclude = array_map('strval', (array)$options['exclude']);
         $this->_tokenField = (string)$options['tokenField'];
         $this->_minSeconds = max(0, (int)$options['minSeconds']);
         $this->_requireField = (bool)$options['requireField'];
@@ -177,7 +190,11 @@ class Honeypot {
             $field = $this->_field;
             $token = $time . '.' . $this->_sign($time);
         } else {
-            $index = (string)random_int(0, count($this->_names) - 1);
+            $free = array_keys(array_diff($this->_names, $this->_exclude));
+            if ($free === []) {
+                throw new LogicException('Honeypot: every name of "names" is excluded (the form has fields with all of them).');
+            }
+            $index = (string)$free[random_int(0, count($free) - 1)];
             $field = $this->_names[$index];
             $token = $time . '.' . $index . '.' . $this->_sign($time . '.' . $index);
         }

@@ -194,6 +194,27 @@ class HoneypotTest extends TestCase {
     }
 
 /**
+ * Excluded names are never taken, and a token is checked the same whatever
+ * is excluded when the form is posted; with every name excluded, an error.
+ *
+ * @return void
+ */
+    public function testExclude(): void {
+        $names = ['website', 'homepage', 'url'];
+        $honeypot = $this->_honeypot(['names' => $names, 'exclude' => ['website', 'url']]);
+        for ($i = 0; $i < 30; $i++) {
+            $this->assertSame('homepage', $honeypot->fields()['field']);
+        }
+
+        $fields = $honeypot->fields();
+        $this->_now += 10;
+        $this->assertFalse($this->_honeypot(['names' => $names])->isBot(['homepage' => '', '_hp' => $fields['token']]));
+
+        $this->expectException(\LogicException::class);
+        $this->_honeypot(['names' => $names, 'exclude' => $names])->fields();
+    }
+
+/**
  * With requireField, a post without the trap field is a bot.
  *
  * @return void

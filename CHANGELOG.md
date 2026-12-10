@@ -10,12 +10,14 @@ This file starts at 1.1.5; earlier versions are described by their commits.
 - **Bot protection for forms, without third-party scripts**
   (`Form::botProtection()`). A protected form gets a trap field (hidden off
   screen, out of the tab order, in an `aria-hidden` box) and the signed time
-  it was shown (`Nata\Form\Honeypot`, HMAC of `Security.salt`). `isValid()`
-  refuses a submission with the trap filled or missing, without a valid time,
-  or sent faster than `minSeconds` (default 3): the form gets a generic error
-  and no field is validated. `isBot()` and `botReason()` (`filled`,
-  `missing`, `token`, `too_fast`) let a controller answer a bot as if it had
-  worked; `botSignals()` lists signals of a script in the request
+  it was shown (`Nata\Form\Honeypot`, HMAC of `Security.salt`). A submission
+  with the trap filled or missing, without a valid time, or sent faster than
+  `minSeconds` (default 3) is caught: `isTrapped()` is true, `trapReason()`
+  tells why (`filled`, `missing`, `token`, `too_fast`), and `isValid()` is
+  false without an error and without validating any field, because a bot
+  shown an error retries and studies the trap. The controller checks
+  `isTrapped()` before `isValid()` and answers with a success message
+  slightly different from the real one, saving nothing; `botSignals()` lists signals of a script in the request
   (`http_library`, `no_user_agent`, `no_accept_language`, `no_sec_fetch`) to
   log or to weigh, never a verdict by themselves.
   - Off by default. Configure `Form.botProtection`: `true`, `false`,
@@ -25,7 +27,8 @@ This file starts at 1.1.5; earlier versions are described by their commits.
     `sessionKey`). A form's own `botProtection` option overrides it.
   - The trap's name changes with each form shown, among `Form::BOT_TRAP_NAMES`
     (plausible names that browsers do not autofill), signed in the token, so
-    a bot written for the site cannot skip a known name.
+    a bot written for the site cannot skip a known name. It never takes the
+    name of a field the form posts (`Honeypot` option `exclude`).
   - `{Form->close}` (or `{Form->all}`) prints it; a form with its own
     `<form>` markup prints `{$form->botTrap()}`. It works for AJAX submissions
     unchanged (the fields go in the `FormData`).
