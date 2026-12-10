@@ -3,6 +3,37 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased
+
+### Added
+
+- **Bot protection for forms, without third-party scripts**
+  (`Form::botProtection()`). A protected form gets a trap field (hidden off
+  screen, out of the tab order, in an `aria-hidden` box) and the signed time
+  it was shown (`Nata\Form\Honeypot`, HMAC of `Security.salt`). `isValid()`
+  refuses a submission with the trap filled or missing, without a valid time,
+  or sent faster than `minSeconds` (default 3): the form gets a generic error
+  and no field is validated. `isBot()` and `botReason()` (`filled`,
+  `missing`, `token`, `too_fast`) let a controller answer a bot as if it had
+  worked; `botSignals()` lists signals of a script in the request
+  (`http_library`, `no_user_agent`, `no_accept_language`, `no_sec_fetch`) to
+  log or to weigh, never a verdict by themselves.
+  - Off by default. Configure `Form.botProtection`: `true`, `false`,
+    `'guests'` (only while no one is signed in, by the session key
+    `Auth.User`; no session is started for a visitor without one) or an array
+    of options (`enabled`, `minSeconds`, `names`, `label`, `tokenField`,
+    `sessionKey`). A form's own `botProtection` option overrides it.
+  - The trap's name changes with each form shown, among `Form::BOT_TRAP_NAMES`
+    (plausible names that browsers do not autofill), signed in the token, so
+    a bot written for the site cannot skip a known name.
+  - `{Form->close}` (or `{Form->all}`) prints it; a form with its own
+    `<form>` markup prints `{$form->botTrap()}`. It works for AJAX submissions
+    unchanged (the fields go in the `FormData`).
+- `Honeypot`: options `names` (the trap's name drawn per form shown and
+  signed in the token) and `requireField` (a post without the trap field is
+  a bot, reason `missing`); `html()` takes the trap's `id`. Tokens without
+  `names` are unchanged.
+
 ## 3.4.1 (2026-12-09)
 
 ### Removed

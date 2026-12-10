@@ -154,6 +154,74 @@ class HoneypotTest extends TestCase {
     }
 
 /**
+ * With names, the trap's name comes with the token: each form shown may
+ * have another, and only the signed one is checked.
+ *
+ * @return void
+ */
+    public function testNamesChangeWithTheToken(): void {
+        $names = ['website', 'homepage', 'url'];
+        $honeypot = $this->_honeypot(['names' => $names]);
+
+        $seen = [];
+        for ($i = 0; $i < 60; $i++) {
+            $fields = $honeypot->fields();
+            $this->assertContains($fields['field'], $names);
+            $this->assertMatchesRegularExpression('/^\d+\.[0-2]\.[0-9a-f]{64}$/', $fields['token']);
+            $seen[$fields['field']] = true;
+        }
+        $this->assertCount(3, $seen, 'Every name comes up');
+
+        $fields = $honeypot->fields();
+        $this->_now += 10;
+        $data = [$fields['field'] => '', '_hp' => $fields['token']];
+        $this->assertFalse($honeypot->isBot($data));
+
+        // Filling the signed trap is a bot; another name is just data
+        $this->assertTrue($honeypot->isBot([$fields['field'] => 'x'] + $data));
+        $this->assertSame(Honeypot::REASON_FILLED, $honeypot->reason());
+        $other = current(array_diff($names, [$fields['field']]));
+        $this->assertFalse($honeypot->isBot($data + [$other => 'Maria']));
+
+        // Another index with the same signature is forged
+        [$time, $index, $hmac] = explode('.', $fields['token']);
+        $this->assertTrue($honeypot->isBot(['_hp' => $time . '.' . (($index + 1) % 3) . '.' . $hmac] + array_fill_keys($names, '')));
+        $this->assertSame(Honeypot::REASON_TOKEN, $honeypot->reason());
+
+        // The markup carries the name of its token
+        preg_match('/name="([a-z]+)" value="" tabindex/', $honeypot->html('Website', 'f-hp'), $name);
+        $this->assertContains($name[1], $names);
+    }
+
+/**
+ * With requireField, a post without the trap field is a bot.
+ *
+ * @return void
+ */
+    public function testRequireField(): void {
+        $honeypot = $this->_honeypot();
+        $data = $this->_humanData($honeypot);
+        unset($data['website']);
+        $this->assertFalse($honeypot->isBot($data), 'Not required by default');
+
+        $honeypot = $this->_honeypot(['requireField' => true]);
+        $data = $this->_humanData($honeypot);
+        unset($data['website']);
+        $this->assertTrue($honeypot->isBot($data));
+        $this->assertSame(Honeypot::REASON_MISSING, $honeypot->reason());
+    }
+
+/**
+ * A name that cannot be a field name, or the token's, is refused.
+ *
+ * @return void
+ */
+    public function testInvalidNames(): void {
+        $this->expectException(InvalidArgumentException::class);
+        $this->_honeypot(['names' => ['ok', '_hp']]);
+    }
+
+/**
  * The secret defaults to Security.salt and is required.
  *
  * @return void

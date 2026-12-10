@@ -15,6 +15,7 @@
 
 namespace Nata\Form;
 
+use Nata\Core\Configure;
 use Nata\Core\NataObject;
 use Nata\Event\Listener;
 use Nata\ORM\Entity;
@@ -23,6 +24,7 @@ use Nata\Routing\Router;
 use JsonSerializable;
 use Nata\I18n\Time;
 use FormException;
+use Throwable;
 
 /**
  * Extends funcionality for form objects.
@@ -72,11 +74,43 @@ class Form extends NataObject implements Listener, JsonSerializable {
     const TECHNICAL_FIELDS = ['_csrfToken', '___timestamp'];
 
 /**
+ * Names the bot trap takes (Honeypot `names`), one at random per form shown:
+ * plausible to a bot, and none that browsers autofill (name, email, phone,
+ * address, company), so a person's browser never fills the trap.
+ *
+ * @var string[]
+ */
+    const BOT_TRAP_NAMES = ['website', 'homepage', 'url', 'web_address', 'site_url', 'blog', 'portfolio_url', 'link'];
+
+/**
  * Check fields with the server as they change (`data-live-validate`).
  *
  * @var bool
  */
     protected $_liveValidate = false;
+
+/**
+ * Bot protection of this form: null (Configure 'Form.botProtection'),
+ * true, false, 'guests' or an array of options.
+ *
+ * @var bool|string|array|null
+ */
+    protected $_botProtection;
+
+/**
+ * Why this form's submission is a bot ("filled", "missing", "token",
+ * "too_fast"); null for a person, false before the check.
+ *
+ * @var string|null|false
+ */
+    protected $_botReason = false;
+
+/**
+ * Whether the bot trap was already printed in this form (by render()).
+ *
+ * @var bool
+ */
+    protected $_botTrapRendered = false;
 
 /**
  * Field being validated alone: its HTML or dotted name; false: none.
@@ -263,6 +297,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
             'disable' => null,
             'registryAlias' => null,
             'liveValidate' => false,
+            'botProtection' => null,
             'attrs' => []
         ];
 
@@ -274,6 +309,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
         $this->_submittedData = $config['submittedData'];
         $this->_confirmPageLeave = $config['confirmPageLeave'];
         $this->_liveValidate = (bool)$config['liveValidate'];
+        $this->_botProtection = $config['botProtection'];
 
         // An option is applied when given, false included ('ajax' => false)
         if ($config['id'] !== null) {
@@ -915,6 +951,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
             $html = $this->elements()->render();
             $html .= $this->groups()->render();
             $html .= $this->buttons()->render();
+            $html .= $this->botTrap();
 
             $this->dispatchEvent('Form.afterRender');
         } finally {
@@ -996,6 +1033,12 @@ class Form extends NataObject implements Listener, JsonSerializable {
                 return false;
             }
 
+            // A bot: no field is validated (nothing to learn from the errors)
+            if ($this->isBot()) {
+                $this->_error = __('The form could not be sent. Please try again.');
+                return $this->_isValid = false;
+            }
+
             $this->dispatchEvent('Form.beforeValidation');
 
             if (!$this->elements()->isValid() && $valid) {
@@ -1035,6 +1078,194 @@ class Form extends NataObject implements Listener, JsonSerializable {
             $this->_attributes->addData('live-validate', $this->_liveValidate ? 1 : null);
         }
         return $this;
+    }
+
+/**
+ * Get/set the bot protection: a trap field and a signed time (the same as
+ * `Nata\Form\Honeypot`), printed with the form and checked by isValid(),
+ * without session, cookie or third-party script.
+ *
+ * Off by default. Configure 'Form.botProtection' sets it for every form and
+ * a form's own `botProtection` option (or this method) overrides it:
+ *
+ * - `false`: off; `true`: on;
+ * - `'guests'`: on while no one is signed in (the session key
+ *   `sessionKey`, default "Auth.User"; a visitor without a session cookie
+ *   gets no session started for it);
+ * - an array: on, with options: `enabled` (true, false or 'guests'),
+ *   `minSeconds` (default 3), `names` (default BOT_TRAP_NAMES), `label`
+ *   (the trap's label, default "Website"), `tokenField` (default "_hp"),
+ *   `sessionKey`, `secret` (default `Security.salt`) and `clock`. A form's
+ *   array is merged over Configure's.
+ *
+ * A bot's submission is not valid and no field is validated: the form gets
+ * a generic error, and isBot() and botReason() tell it. To answer a bot as if
+ * it had worked (so it learns nothing), check isBot() before isValid():
+ *
+ * ```php
+ * if ($form->submitted() && $form->isBot()) {
+ *     return $this->redirect(['action' => 'sent']); // nothing is saved
+ * }
+ * ```
+ *
+ * The trap is printed by {Form->close} (or render()), so a form with its own
+ * `<form>` markup prints `{$form->botTrap()}` inside it.
+ *
+ * @param bool|string|array|null $botProtection Protection (null: get)
+ * @return array|false|$this The options when on, false when off, or $this
+ */
+    public function botProtection($botProtection = null) {
+        if (func_num_args() > 0 && $botProtection !== null) {
+            $this->_botProtection = $botProtection;
+            $this->_botReason = false;
+            return $this;
+        }
+
+        $normalize = function ($setting): array {
+            if (is_array($setting)) {
+                return $setting + ['enabled' => true];
+            }
+            return ['enabled' => $setting === 'guests' ? 'guests' : (bool)$setting];
+        };
+        $global = $normalize(Configure::read('Form.botProtection') ?? false);
+        $options = ($this->_botProtection === null ? [] : $normalize($this->_botProtection)) + $global + [
+            'minSeconds' => 3,
+            'names' => static::BOT_TRAP_NAMES,
+            'label' => 'Website',
+            'tokenField' => '_hp',
+            'sessionKey' => 'Auth.User',
+        ];
+
+        $enabled = $options['enabled'] === 'guests' ? !$this->_signedIn((string)$options['sessionKey']) : (bool)$options['enabled'];
+        return $enabled ? $options : false;
+    }
+
+/**
+ * The bot trap's markup, to print inside the `<form>`: once per form shown
+ * ({Form->close} and render() print it; call it only for a form with its own
+ * markup). Empty when the protection is off.
+ *
+ * @return string HTML
+ */
+    public function botTrap() {
+        if ($this->_botTrapRendered) {
+            return '';
+        }
+        $options = $this->botProtection();
+        if ($options === false) {
+            return '';
+        }
+        $this->_botTrapRendered = true;
+        return $this->_honeypot($options)->html((string)$options['label'], 'form-' . $this->id() . '-hp');
+    }
+
+/**
+ * Whether the submission comes from a bot: a filled or missing trap, a
+ * missing or forged time, or one sent faster than `minSeconds`. False when
+ * the protection is off or nothing was submitted.
+ *
+ * @return bool
+ */
+    public function isBot() {
+        if ($this->_botReason === false) {
+            $options = $this->submitted() ? $this->botProtection() : false;
+            if ($options === false) {
+                return false;
+            }
+            $honeypot = $this->_honeypot($options);
+            $this->_botReason = $honeypot->isBot($this->_rawData()) ? $honeypot->reason() : null;
+        }
+        return $this->_botReason !== null;
+    }
+
+/**
+ * Why isBot() said yes: "filled", "missing" (the trap field was not sent),
+ * "token" (no time, or a forged one) or "too_fast"; null otherwise.
+ *
+ * @return string|null
+ */
+    public function botReason() {
+        return $this->isBot() ? $this->_botReason : null;
+    }
+
+/**
+ * Signals of a script in the request, to log or to weigh with other checks
+ * (a rate limit, for example). They never make a submission a bot by
+ * themselves: privacy tools and old browsers send requests like these too.
+ *
+ * - "no_user_agent", "http_library" (curl, python-requests, Go…);
+ * - "no_accept_language";
+ * - "no_sec_fetch": no `Sec-Fetch-Mode` header (every current browser sends
+ *   it).
+ *
+ * @return string[]
+ */
+    public function botSignals() {
+        $request = $this->_request;
+        if (!$request) {
+            return [];
+        }
+        $signals = [];
+        $userAgent = trim((string)$request->header('User-Agent'));
+        if ($userAgent === '') {
+            $signals[] = 'no_user_agent';
+        } elseif (preg_match('#\b(curl|wget|python-requests|python-urllib|aiohttp|httpx|go-http-client|okhttp|java/|apache-httpclient|libwww-perl|lwp::|php/|guzzlehttp|axios|node-fetch|undici|scrapy|postmanruntime|httpie)\b#i', $userAgent)) {
+            $signals[] = 'http_library';
+        }
+        if (trim((string)$request->header('Accept-Language')) === '') {
+            $signals[] = 'no_accept_language';
+        }
+        if (trim((string)$request->header('Sec-Fetch-Mode')) === '') {
+            $signals[] = 'no_sec_fetch';
+        }
+        return $signals;
+    }
+
+/**
+ * The Honeypot of the protection's options.
+ *
+ * @param array $options Options of botProtection()
+ * @return \Nata\Form\Honeypot
+ */
+    protected function _honeypot(array $options) {
+        return new Honeypot([
+            'names' => $options['names'],
+            'tokenField' => $options['tokenField'],
+            'minSeconds' => $options['minSeconds'],
+            'requireField' => true,
+        ] + array_intersect_key($options, ['secret' => true, 'clock' => true]));
+    }
+
+/**
+ * The raw request data (the trap and the time are outside the form's name).
+ *
+ * @return array
+ */
+    protected function _rawData() {
+        $request = $this->_request;
+        if (!$request) {
+            return [];
+        }
+        return (array)($request->is('get') ? $request->query() : $request->data());
+    }
+
+/**
+ * Whether someone is signed in, for the 'guests' protection. Without a
+ * session cookie no session is started for the check.
+ *
+ * @param string $sessionKey Session key of the signed-in user
+ * @return bool
+ */
+    protected function _signedIn(string $sessionKey) {
+        $request = $this->_request;
+        if (!$request) {
+            return false;
+        }
+        try {
+            return (bool)$request->getSession()->check($sessionKey);
+        } catch (Throwable $exception) {
+            return false;
+        }
     }
 
 /**

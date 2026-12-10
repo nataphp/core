@@ -154,8 +154,8 @@ class Form extends Helper {
     }
 
 /**
- * The hidden fields not rendered in this opening (the CSRF token among them)
- * and `</form>`.
+ * The hidden fields not rendered in this opening (the CSRF token among them),
+ * the bot trap of a protected form (Form::botProtection()) and `</form>`.
  *
  * @param array $params Smarty parameters
  * @param \Smarty_Internal_Template|null $smarty Template
@@ -176,11 +176,13 @@ class Form extends Helper {
             if ($form === null) {
                 return '';
             }
-            return $this->_hidden($form, null) . '</form>';
+            return $this->_hidden($form, null) . $form->botTrap() . '</form>';
         }
 
         try {
             $html = $opening['all'] ? '' : $this->_hidden($opening['form'], $opening);
+            // The bot trap, when render() ({Form->all}) did not print it
+            $html .= $opening['form']->botTrap();
         } finally {
             Renderer::pop();
             if ($smarty) {

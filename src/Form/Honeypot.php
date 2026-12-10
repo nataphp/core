@@ -23,12 +23,19 @@ use Nata\Core\Configure;
  *    without a valid token, or sent less than `minSeconds` after the form was
  *    shown, is a bot.
  *
+ * With `names`, the trap's name changes each time the form is shown: one of
+ * those names, chosen at random and signed in the token, so a bot written for
+ * the site cannot skip a known name. Keep them plausible (a bot fills a field
+ * that looks real) and away from what browsers autofill (name, email, phone,
+ * address, company), or a person's browser falls into the trap.
+ *
  * The token has no upper age: a person may leave the page open for hours, and
  * a bot that can fetch the page can always fetch a fresh token. Pair it with a
  * rate limit (`Nata\Cache\RateLimiter`).
  *
  * The secret defaults to `Security.salt`. The field and token live outside
- * the namespace of a Nata form: read them from the raw request data.
+ * the namespace of a Nata form: read them from the raw request data. A Nata
+ * form does all of this with its `botProtection` option.
  *
  * ```php
  * // controller, when showing the form
@@ -48,15 +55,23 @@ class Honeypot {
  * Reasons given by reason().
  */
     const REASON_FILLED = 'filled';
+    const REASON_MISSING = 'missing';
     const REASON_TOKEN = 'token';
     const REASON_TOO_FAST = 'too_fast';
 
 /**
- * Name of the trap field. Something a bot wants to fill.
+ * Name of the trap field (without `names`). Something a bot wants to fill.
  *
  * @var string
  */
     protected string $_field;
+
+/**
+ * Names the trap takes, one per form shown (empty: always `$_field`).
+ *
+ * @var string[]
+ */
+    protected array $_names;
 
 /**
  * Name of the hidden token field.
@@ -71,6 +86,14 @@ class Honeypot {
  * @var int
  */
     protected int $_minSeconds;
+
+/**
+ * Whether a post without the trap field is a bot (a browser always sends it,
+ * empty).
+ *
+ * @var bool
+ */
+    protected bool $_requireField;
 
 /**
  * HMAC secret.
@@ -96,18 +119,22 @@ class Honeypot {
 /**
  * Constructor.
  *
- * Options: `field` (default "website"), `tokenField` (default "_hp"),
- * `minSeconds` (default 3), `secret` (default `Security.salt`) and `clock`
- * (callable returning the Unix time; default time()).
+ * Options: `field` (default "website"), `names` (names the trap takes, one
+ * at random per form shown; default none: always `field`), `tokenField`
+ * (default "_hp"), `minSeconds` (default 3), `requireField` (a post without
+ * the trap field is a bot; default false), `secret` (default `Security.salt`)
+ * and `clock` (callable returning the Unix time; default time()).
  *
  * @param array $options Options.
- * @throws \InvalidArgumentException Without a secret.
+ * @throws \InvalidArgumentException Without a secret, or with an invalid name.
  */
     public function __construct(array $options = []) {
         $options += [
             'field' => 'website',
+            'names' => [],
             'tokenField' => '_hp',
             'minSeconds' => 3,
+            'requireField' => false,
             'secret' => Configure::read('Security.salt'),
             'clock' => null,
         ];
@@ -116,20 +143,27 @@ class Honeypot {
         }
 
         $this->_field = (string)$options['field'];
+        $this->_names = array_values(array_unique(array_map('strval', (array)$options['names'])));
+        foreach ($this->_names as $name) {
+            if (!preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/', $name) || $name === (string)$options['tokenField']) {
+                throw new InvalidArgumentException(sprintf('Honeypot: "%s" is not a valid name for the trap field.', $name));
+            }
+        }
         $this->_tokenField = (string)$options['tokenField'];
         $this->_minSeconds = max(0, (int)$options['minSeconds']);
+        $this->_requireField = (bool)$options['requireField'];
         $this->_secret = $options['secret'];
         $this->_clock = $options['clock'] ?? 'time';
     }
 
 /**
- * A new token for a form being shown now.
+ * A new token for a form being shown now. With `names`, use fields(): the
+ * token names its own trap.
  *
- * @return string "<timestamp>.<hmac>"
+ * @return string "<timestamp>.<hmac>", or "<timestamp>.<name index>.<hmac>" with `names`
  */
     public function token(): string {
-        $time = (string)(int)($this->_clock)();
-        return $time . '.' . $this->_sign($time);
+        return $this->fields()['token'];
     }
 
 /**
@@ -138,28 +172,43 @@ class Honeypot {
  * @return array{field: string, tokenField: string, token: string}
  */
     public function fields(): array {
+        $time = (string)(int)($this->_clock)();
+        if ($this->_names === []) {
+            $field = $this->_field;
+            $token = $time . '.' . $this->_sign($time);
+        } else {
+            $index = (string)random_int(0, count($this->_names) - 1);
+            $field = $this->_names[$index];
+            $token = $time . '.' . $index . '.' . $this->_sign($time . '.' . $index);
+        }
+
         return [
-            'field' => $this->_field,
+            'field' => $field,
             'tokenField' => $this->_tokenField,
-            'token' => $this->token(),
+            'token' => $token,
         ];
     }
 
 /**
  * Markup of the trap field and the token, to print inside the <form>.
  * Hidden with inline CSS (no stylesheet needed), not with `display: none`,
- * which some bots skip.
+ * which some bots skip. The trap is out of the tab order and its box is
+ * `aria-hidden`, so neither the keyboard nor a screen reader reaches it.
  *
  * @param string $label Label of the trap field, read by nobody but bots.
+ * @param string|null $id Id of the trap field (default "hp-<name>"): give one
+ *     per form when a page has two.
  * @return string HTML.
  */
-    public function html(string $label = 'Website'): string {
-        $field = htmlspecialchars($this->_field, ENT_QUOTES, 'UTF-8');
+    public function html(string $label = 'Website', ?string $id = null): string {
+        $fields = $this->fields();
+        $field = htmlspecialchars($fields['field'], ENT_QUOTES, 'UTF-8');
+        $id = htmlspecialchars($id ?? 'hp-' . $fields['field'], ENT_QUOTES, 'UTF-8');
         return '<div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">'
-            . '<label for="hp-' . $field . '">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</label>'
-            . '<input type="text" id="hp-' . $field . '" name="' . $field . '" value="" tabindex="-1" autocomplete="off">'
+            . '<label for="' . $id . '">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</label>'
+            . '<input type="text" id="' . $id . '" name="' . $field . '" value="" tabindex="-1" autocomplete="off">'
             . '</div>'
-            . '<input type="hidden" name="' . htmlspecialchars($this->_tokenField, ENT_QUOTES, 'UTF-8') . '" value="' . htmlspecialchars($this->token(), ENT_QUOTES, 'UTF-8') . '">';
+            . '<input type="hidden" name="' . htmlspecialchars($this->_tokenField, ENT_QUOTES, 'UTF-8') . '" value="' . htmlspecialchars($fields['token'], ENT_QUOTES, 'UTF-8') . '">';
     }
 
 /**
@@ -171,17 +220,28 @@ class Honeypot {
     public function isBot(array $data): bool {
         $this->_reason = null;
 
-        $trap = $data[$this->_field] ?? '';
-        if (!is_string($trap) || trim($trap) !== '') {
-            return $this->_refuse(static::REASON_FILLED);
+        // Without names the trap is known before the token: checked first
+        if ($this->_names === [] && $this->_trapRefused($data, $this->_field)) {
+            return true;
         }
 
         $token = $data[$this->_tokenField] ?? null;
-        if (!is_string($token) || !preg_match('/^(\d{1,12})\.([0-9a-f]{64})$/', $token, $parts)) {
+        $pattern = $this->_names === [] ? '/^(\d{1,12})\.([0-9a-f]{64})$/' : '/^(\d{1,12})\.(\d{1,3})\.([0-9a-f]{64})$/';
+        if (!is_string($token) || !preg_match($pattern, $token, $parts)) {
             return $this->_refuse(static::REASON_TOKEN);
         }
-        if (!hash_equals($this->_sign($parts[1]), $parts[2])) {
+        $signed = $this->_names === [] ? $parts[1] : $parts[1] . '.' . $parts[2];
+        if (!hash_equals($this->_sign($signed), end($parts))) {
             return $this->_refuse(static::REASON_TOKEN);
+        }
+
+        if ($this->_names !== []) {
+            if (!isset($this->_names[(int)$parts[2]])) {
+                return $this->_refuse(static::REASON_TOKEN);
+            }
+            if ($this->_trapRefused($data, $this->_names[(int)$parts[2]])) {
+                return true;
+            }
         }
 
         $elapsed = (int)($this->_clock)() - (int)$parts[1];
@@ -193,7 +253,7 @@ class Honeypot {
     }
 
 /**
- * Why the last isBot() said yes: "filled", "token" or "too_fast".
+ * Why the last isBot() said yes: "filled", "missing", "token" or "too_fast".
  *
  * @return string|null Reason, or null when it said no.
  */
@@ -202,14 +262,34 @@ class Honeypot {
     }
 
 /**
- * HMAC of a timestamp, bound to the field names so a token of one form
- * does not pass another.
+ * Whether the trap field refuses the post: filled, or missing when it is
+ * required.
  *
- * @param string $time Timestamp.
+ * @param array $data Raw request data.
+ * @param string $field Name of the trap.
+ * @return bool True when refused (the reason is recorded).
+ */
+    protected function _trapRefused(array $data, string $field): bool {
+        if (!array_key_exists($field, $data)) {
+            return $this->_requireField ? $this->_refuse(static::REASON_MISSING) : false;
+        }
+        $trap = $data[$field];
+        if (!is_string($trap) || trim($trap) !== '') {
+            return $this->_refuse(static::REASON_FILLED);
+        }
+        return false;
+    }
+
+/**
+ * HMAC of a timestamp (and, with `names`, of the trap's index), bound to the
+ * field names so a token of one form does not pass another.
+ *
+ * @param string $signed Timestamp, or "timestamp.index".
  * @return string Hex HMAC-SHA256.
  */
-    protected function _sign(string $time): string {
-        return hash_hmac('sha256', 'honeypot|' . $this->_field . '|' . $this->_tokenField . '|' . $time, $this->_secret);
+    protected function _sign(string $signed): string {
+        $names = $this->_names === [] ? $this->_field : implode(',', $this->_names);
+        return hash_hmac('sha256', 'honeypot|' . $names . '|' . $this->_tokenField . '|' . $signed, $this->_secret);
     }
 
 /**
