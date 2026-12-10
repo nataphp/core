@@ -3,6 +3,21 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.7.1 (2026-12-10)
+
+### Fixed
+
+- The form's own error box (`{Form->open}`, `role="alert"`) is no longer
+  `hidden` while empty. It is a live region: screen readers often do not
+  announce a message put in a region that was not in the accessibility tree
+  before (3.7.0 made it `hidden` and the script showed it and filled it in
+  one step). It is always in the page again; while empty, `nata.form.css`
+  takes it out of the flow (as `nata-sr-only`), so it still takes no room. A
+  theme without the core CSS does the same with
+  `.nata-form-error:not(.nata-form-error--visible)`. The fields' error boxes
+  keep `hidden` while empty: they are not live regions, a control's
+  `aria-describedby` points to them.
+
 ## 3.7.0 (2026-12-10)
 
 ### Changed

@@ -106,11 +106,11 @@ const validation = {
         if (msgEl) {
             msgEl.textContent = error || '';
         }
-        if (error) {
-            validation.showBox(box, 'nata-form-error--visible');
-        } else {
-            validation.hideBox(box, 'nata-form-error--visible');
-        }
+        // A live region (role="alert"): it stays in the accessibility tree,
+        // never `hidden`, so the text set above is announced; the CSS takes it
+        // out of the flow while it has no --visible class
+        box.hidden = false;
+        box.classList.toggle('nata-form-error--visible', !!error);
     },
 
     /**

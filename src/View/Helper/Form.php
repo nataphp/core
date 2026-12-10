@@ -145,7 +145,8 @@ class Form extends Helper {
 
 /**
  * The box of the form's own error ($form->error()), at the top of the form.
- * Always there, empty and `hidden` when there is no error, so the form
+ * Always there, empty when there is no error (out of the flow by the CSS,
+ * but never `hidden`: it is a live region), so the form
  * scripts can fill it from the JSON response: keep `[data-nata-form-error]`
  * and `[data-nata-form-error-message]`.
  *
@@ -156,8 +157,10 @@ class Form extends Helper {
         $error = (string)$form->error();
         $class = Widget::classes('nata-form-error', $error !== '' ? 'nata-form-error--visible' : '', Renderer::theme()->class('formError'));
 
-        // Hidden while empty: it takes no room, with or without the core CSS
-        return '<div id="form-' . h($form->id()) . '-error" class="' . h($class) . '" role="alert" data-nata-form-error' . ($error === '' ? ' hidden' : '') . '>'
+        // A live region: always in the accessibility tree, also while empty,
+        // so a message put in it later is announced (never `hidden`). Empty, the
+        // CSS takes it out of the flow: .nata-form-error:not(--visible)
+        return '<div id="form-' . h($form->id()) . '-error" class="' . h($class) . '" role="alert" data-nata-form-error>'
             . '<span data-nata-form-error-message>' . h($error) . '</span></div>';
     }
 

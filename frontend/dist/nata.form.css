@@ -329,13 +329,31 @@ button[type="submit"]:disabled {
 }
 
 /**
- * An empty error box is `hidden` (the server and nata.form.js set it): it
- * takes no room, also as an item of a flex or grid parent with a gap. The
- * boxes' own `display` would otherwise win over the attribute.
+ * An empty field error box is `hidden` (the server and nata.form.js set it):
+ * it takes no room, also as an item of a flex or grid parent with a gap. The
+ * box's own `display` would otherwise win over the attribute.
  */
-.nata-field-error[hidden],
-.nata-form-error[hidden] {
+.nata-field-error[hidden] {
     display: none;
+}
+
+/**
+ * The form's own error box is a live region (role="alert"): it must be in the
+ * accessibility tree before a message is put in it, or screen readers may not
+ * announce it, so it is never `hidden`. While empty it is only taken out of
+ * the flow, as .nata-sr-only: no room, even in a parent with a gap. A theme
+ * without this CSS does the same with this selector.
+ */
+.nata-form-error:not(.nata-form-error--visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 /**

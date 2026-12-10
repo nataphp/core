@@ -311,7 +311,9 @@ class FormContractTest extends TestCase {
 
             $html = $helper->open(['form' => $form]);
             $helper->close();
-            $this->assertMatchesRegularExpression('/<div id="form-[^"]+-error" class="nata-form-error" role="alert" data-nata-form-error hidden><span data-nata-form-error-message><\/span><\/div>/', $html, 'An empty, hidden box for the scripts');
+            // A live region: in the page (never `hidden`) before any message,
+            // or screen readers may not announce it; the CSS takes it out of the flow
+            $this->assertMatchesRegularExpression('/<div id="form-[^"]+-error" class="nata-form-error" role="alert" data-nata-form-error><span data-nata-form-error-message><\/span><\/div>/', $html, 'An empty box for the scripts, never hidden');
 
             $form->error('Could not <save>.');
             $html = $helper->open(['form' => $form]);

@@ -118,12 +118,14 @@ What `open` writes:
 - `data-nata-form-theme` names the theme used, for your CSS or scripts.
 - Right after the tag comes the box of the form's own error
   (`$form->error()`): `<div id="form-<id>-error" class="nata-form-error"
-  role="alert" data-nata-form-error hidden><span data-nata-form-error-message></span></div>`.
-  Empty, it has the `hidden` attribute and takes no room, with or without the
-  core CSS. With an error it has no `hidden` and has `nata-form-error--visible`;
-  the script fills it from the JSON after an AJAX submission, and sets
-  `hidden` again when the error goes. Style it with the theme's `formError`
-  class key.
+  role="alert" data-nata-form-error><span data-nata-form-error-message></span></div>`.
+  It is a live region, so it is always in the page, never `hidden`: a
+  message put in a region that was not there is often not announced by
+  screen readers. Empty, `nata.form.css` takes it out of the flow (as
+  `nata-sr-only`), so it takes no room; a theme without that CSS does the same
+  with `.nata-form-error:not(.nata-form-error--visible)`. With an error it has
+  `nata-form-error--visible`; the script fills it from the JSON after an AJAX
+  submission. Style it with the theme's `formError` class key.
 - `open` never changes the form: the same form opened again starts clean.
 - Between `open` and `close`, the template's `$form` is the form opened; the
   previous value is put back by `close` (so `{$form->form()}` works inside).

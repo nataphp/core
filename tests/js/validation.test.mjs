@@ -17,7 +17,7 @@ function formWithBox() {
     const classes = new Set(['nata-form-error']);
     const message = { textContent: '' };
     const box = {
-        hidden: true,
+        hidden: false,
         offsetHeight: 0,
         classList: {
             add: c => classes.add(c),
@@ -50,7 +50,14 @@ test('no error hides the box and empties it', () => {
 
     assert.equal(message.textContent, '');
     assert.ok(!box.classList.contains('nata-form-error--visible'));
-    assert.equal(box.hidden, true, 'an empty box takes no room');
+    assert.equal(box.hidden, false, 'a live region stays in the accessibility tree; the CSS takes it out of the flow');
+});
+
+test('a box that came hidden (3.7.0 markup) is shown again', () => {
+    const { form, box } = formWithBox();
+    box.hidden = true;
+    validation.formError(form, 'Could not save.');
+    assert.equal(box.hidden, false);
 });
 
 test('a form without the box (an old template) is left alone', () => {
