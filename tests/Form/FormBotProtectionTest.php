@@ -415,7 +415,10 @@ class FormBotProtectionTest extends TestCase {
     public function testProofOfWork(): void {
         $this->_cache();
         $this->_protect(true, ['pow' => 8, 'cache' => 'form_bot_test']);
-        $this->assertStringContainsString('data-nata-pow="8"', $this->_shown($this->_form($this->_request())));
+        $html = $this->_shown($this->_form($this->_request()));
+        $this->assertStringContainsString('data-nata-pow="8"', $html);
+        $this->assertMatchesRegularExpression('#<script src="[^"]*/nata/nata\.pow\.min\.js" defer></script>#', $html, 'The script that does the work');
+        $this->assertStringNotContainsString('nata.pow.min.js', $this->_shown($this->_form($this->_request(), ['botProtection' => ['script' => false]])));
 
         $unsolved = $this->_shownData([], false);
         $solved = $this->_shownData();

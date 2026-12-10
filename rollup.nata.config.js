@@ -26,6 +26,18 @@ export default [
         }
     },
     {
+        // The form's proof of work alone (Form::botTrap() prints it)
+        input: 'frontend/src/js/form/pow.global.js',
+        context: 'window',
+        output: {
+            file: 'frontend/dist/nata.pow.min.js',
+            format: 'iife',
+            name: 'nataPow',
+            sourcemap: true,
+            plugins: [terser()]
+        }
+    },
+    {
         // Standalone global bundle: exposes window.Upload
         input: 'frontend/src/js/upload/upload.global.js',
         context: 'window',

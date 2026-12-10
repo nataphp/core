@@ -6,11 +6,21 @@
  * the first nonce whose SHA-256 of "<challenge>:<nonce>" starts with `bits`
  * zero bits (in a Web Worker, or in small slices on the page when workers are
  * blocked) and sets the input to "<challenge>.<nonce>". A form sent before
- * that waits for it, native or AJAX, and goes on its own once it is solved.
+ * that waits for it, native or AJAX (htmx included), and goes on its own once
+ * it is solved. Challenges added later (htmx swaps, AJAX) are found by a
+ * MutationObserver.
+ *
+ * It is in nata.form.min.js and alone in nata.pow.min.js (which botTrap()
+ * prints, for pages without nata.form): both share one state on `window`, so
+ * a page with both binds once.
  */
 
-const promises = new WeakMap();
-let submitBound = false;
+const state = (typeof window !== 'undefined' && window.__nataPow)
+    || {promises: new WeakMap(), bound: false};
+if (typeof window !== 'undefined') {
+    window.__nataPow = state;
+}
+const promises = state.promises;
 
 /**
  * Find the first nonce from `start` (up to `count` tries) whose SHA-256 of
@@ -193,10 +203,24 @@ const pow = {
      */
     init() {
         document.querySelectorAll('form input[data-nata-pow]').forEach(input => _solve(input));
-        if (submitBound) {
+        if (state.bound) {
             return;
         }
-        submitBound = true;
+        state.bound = true;
+        // Challenges that arrive later: htmx swaps, AJAX responses
+        if (typeof MutationObserver === 'function') {
+            new MutationObserver(mutations => {
+                mutations.forEach(mutation => mutation.addedNodes.forEach(node => {
+                    if (node.nodeType !== 1) {
+                        return;
+                    }
+                    if (node.matches('input[data-nata-pow]')) {
+                        _solve(node);
+                    }
+                    node.querySelectorAll('input[data-nata-pow]').forEach(input => _solve(input));
+                }));
+            }).observe(document.documentElement, {childList: true, subtree: true});
+        }
         // Capture, before the form's own listeners (AJAX submission included)
         document.addEventListener('submit', event => {
             const form = event.target;
