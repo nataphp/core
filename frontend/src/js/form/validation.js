@@ -3,7 +3,9 @@
  *
  * Template convention (all themes must follow):
  *   Field wrapper:  <div class="... {id}[ nata-field--invalid]">
- *   Error container: <div id="{id}-error" class="nata-field-error[ nata-field-error--visible]">
+ *   Error container: <div id="{id}-error" class="nata-field-error[ nata-field-error--visible]"[ hidden]>
+ *   (`hidden` while empty, so an empty box takes no room even without the
+ *   core CSS; showBox()/hideBox() keep it in step with the class)
  *                        <span data-nata-form-error-message></span>
  *                    </div>
  *
@@ -14,6 +16,42 @@
  *   .has-error              on the closest .form-group (tab/wizard indicators)
  */
 const validation = {
+    /**
+     * Show an error box: drop `hidden`, let the browser lay it out, then add
+     * the visible class, so the opening transition still runs.
+     *
+     * @param {HTMLElement} box
+     * @param {string} visibleClass
+     */
+    showBox(box, visibleClass) {
+        if (box.hidden) {
+            box.hidden = false;
+            void box.offsetHeight;
+        }
+        box.classList.add(visibleClass);
+    },
+
+    /**
+     * Hide an error box: remove the visible class and, once its closing
+     * transition ends (at once without one), set `hidden`.
+     *
+     * @param {HTMLElement} box
+     * @param {string} visibleClass
+     */
+    hideBox(box, visibleClass) {
+        const wasVisible = box.classList.contains(visibleClass);
+        box.classList.remove(visibleClass);
+        const seconds = parseFloat(getComputedStyle(box).transitionDuration) || 0;
+        if (!wasVisible || seconds === 0) {
+            box.hidden = true;
+            return;
+        }
+        box.addEventListener('transitionend', () => {
+            if (!box.classList.contains(visibleClass)) {
+                box.hidden = true;
+            }
+        }, { once: true });
+    },
     /**
      * Process the full form validation response.
      *
@@ -68,7 +106,11 @@ const validation = {
         if (msgEl) {
             msgEl.textContent = error || '';
         }
-        box.classList.toggle('nata-form-error--visible', !!error);
+        if (error) {
+            validation.showBox(box, 'nata-form-error--visible');
+        } else {
+            validation.hideBox(box, 'nata-form-error--visible');
+        }
     },
 
     /**
@@ -153,7 +195,7 @@ const validation = {
                 if (msgEl) {
                     msgEl.textContent = errors[0];
                 }
-                errorContainer.classList.add('nata-field-error--visible');
+                validation.showBox(errorContainer, 'nata-field-error--visible');
 
                 // Mark parent .form-group (tab/wizard indicators)
                 const formGroup = errorContainer.closest('.form-group') || errorContainer.closest('.input-group');
@@ -196,7 +238,7 @@ const validation = {
                 if (msgEl) {
                     msgEl.textContent = '';
                 }
-                errorContainer.classList.remove('nata-field-error--visible');
+                validation.hideBox(errorContainer, 'nata-field-error--visible');
 
                 const formGroup = errorContainer.closest('.form-group');
                 if (formGroup) {
@@ -215,7 +257,7 @@ const validation = {
                 el.textContent = '';
             });
             form.querySelectorAll('.nata-field-error--visible').forEach(el => {
-                el.classList.remove('nata-field-error--visible');
+                validation.hideBox(el, 'nata-field-error--visible');
             });
             form.querySelectorAll('.nata-field--invalid').forEach(el => {
                 el.classList.remove('nata-field--invalid');

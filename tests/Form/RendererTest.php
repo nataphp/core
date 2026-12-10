@@ -9,6 +9,7 @@ namespace Nata\Test\Form;
 
 use FormException;
 use Nata\Core\Configure;
+use Nata\Core\Plugin;
 use Nata\Form\Form;
 use Nata\Form\OptionRegistry;
 use Nata\Form\Renderer;
@@ -54,6 +55,78 @@ class RendererTest extends TestCase {
         return $this->_form([$element])->elements()->get($element['name'])->control($options);
     }
 
+/**
+ * An empty error box is `hidden`, so it takes no room even without the core
+ * CSS; a box with an error is not.
+ */
+    public function testAnEmptyErrorBoxIsHidden(): void {
+        foreach (['nata', 'daisyui'] as $theme) {
+            Configure::write('Form.theme', $theme);
+            Renderer::reset();
+            foreach (['field', 'horizontal'] as $layout) {
+                $form = $this->_form([['type' => 'text', 'name' => 'title', 'label' => 'Title']]);
+                $element = $form->elements()->get('title');
+                $this->assertMatchesRegularExpression('/<div id="test-title-error" class="[^"]*" hidden>/', $element->render(['layout' => $layout]), "$theme $layout");
+
+                $element->error('Too short.');
+                $html = $element->render(['layout' => $layout]);
+                $this->assertMatchesRegularExpression('/<div id="test-title-error" class="[^"]*nata-field-error--visible[^"]*">/', $html, "$theme $layout");
+                $this->assertStringContainsString('Too short.', $html);
+            }
+        }
+    }
+
+/**
+ * The label of a field with an error gets the theme's `invalidLabel`
+ * classes, not a class written in the template: 'nata' has text-red-500, and
+ * a theme that extends it can drop it.
+ */
+    public function testTheInvalidLabelClassComesFromTheTheme(): void {
+        Configure::write('Form.theme', 'nata');
+        Configure::write('Form.themes.plain', ['extends' => 'nata', 'classes' => ['label' => '', 'invalidLabel' => '']]);
+        Renderer::reset();
+
+        $form = $this->_form([['type' => 'text', 'name' => 'title', 'label' => 'Title']]);
+        $element = $form->elements()->get('title');
+        $element->error('Too short.');
+
+        $this->assertMatchesRegularExpression('/<label for="test-title" class="[^"]*text-red-500[^"]*"/', $element->render());
+        $plain = $element->render(['theme' => 'plain']);
+        $this->assertStringNotContainsString('text-red-500', $plain);
+        $this->assertStringNotContainsString('class=" ', $plain);
+        $this->assertSame('', Theme::get('daisyui')->class('invalidLabel'), 'daisyui marks the field, not the label');
+    }
+
+/**
+ * A theme of a plugin ('plugin' in its configuration) finds its templates in
+ * the plugin's templates/Form/<theme>/, after the app's.
+ */
+    public function testAThemeFindsTheTemplatesOfItsPlugin(): void {
+        $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nata-theme-plugin-' . uniqid();
+        $folder = $root . DIRECTORY_SEPARATOR . 'templates' . DIRECTORY_SEPARATOR . 'Form' . DIRECTORY_SEPARATOR . 'site';
+        mkdir($folder, 0777, true);
+        file_put_contents($folder . DIRECTORY_SEPARATOR . 'field.tpl', '<p class="site-field">{$field.label}</p>');
+        Plugin::load('ThemePluginTest', ['path' => $root]);
+        try {
+            Configure::write('Form.themes.site', ['extends' => 'nata', 'plugin' => 'ThemePluginTest']);
+            Renderer::reset();
+            $this->assertSame($folder . DIRECTORY_SEPARATOR . 'field.tpl', Theme::get('site')->template('field'));
+            $this->assertStringContainsString('<p class="site-field">Title</p>', $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title'], ['theme' => 'site']));
+
+            // Without 'plugin' the theme uses the templates of the one it extends
+            Configure::write('Form.themes.site', ['extends' => 'nata']);
+            Renderer::reset();
+            $this->assertStringNotContainsString('site-field', $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title'], ['theme' => 'site']));
+        } finally {
+            Plugin::unload('ThemePluginTest');
+            unlink($folder . DIRECTORY_SEPARATOR . 'field.tpl');
+            rmdir($folder);
+            rmdir(dirname($folder));
+            rmdir(dirname($folder, 2));
+            rmdir($root);
+        }
+    }
+
     public function testFieldHasLabelControlDescriptionAndErrorHooks(): void {
         $html = $this->_field(['type' => 'text', 'name' => 'title', 'label' => 'Title', 'required' => true, 'description' => 'Short']);
 
@@ -61,7 +134,7 @@ class RendererTest extends TestCase {
         $this->assertStringContainsString('<label for="test-title"', $html);
         $this->assertStringContainsString('aria-hidden="true">*</span>', $html);
         $this->assertStringContainsString('<p id="test-title-description"', $html);
-        $this->assertStringContainsString('<div id="test-title-error" class="nata-field-error">', $html);
+        $this->assertStringContainsString('<div id="test-title-error" class="nata-field-error" hidden>', $html);
         $this->assertStringContainsString('<span data-nata-form-error-message>', $html);
         $this->assertStringContainsString('aria-describedby="test-title-description test-title-error"', $html);
     }

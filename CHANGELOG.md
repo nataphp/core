@@ -14,10 +14,27 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   `beforeRender()` did nothing in a template that draws it field by field.
   Each fires once per render: `render()` inside an opening fires nothing.
 
+- An empty error box takes no room: the field's (`#<id>-error`) and the
+  form's own (`{Form->open}`) have the `hidden` attribute while empty, so a
+  theme without the core CSS needs nothing to hide them. `nata.form.js`
+  removes it when it shows a message and sets it again when the message goes
+  (after the closing transition). A template of your own gets the same with
+  `{if !$field.invalid} hidden{/if}` on its error box.
+- The red label of an invalid field in `nata` is a theme class key,
+  `invalidLabel` (`text-red-500`), no longer written in `field.tpl` and
+  `horizontal.tpl`: a theme that extends `nata` can change or drop it.
+- The bot trap's box has the class `nata-hp` (hidden in `nata.form.css`) and
+  the theme's `botTrap` classes, besides its inline style: a page whose
+  Content-Security-Policy blocks inline styles showed the trap.
+
 ### Added
 
 - `Form::prepareRender()` and `Form::finishRender()`, which fire them (as
   the element's methods of the same name).
+- A theme can belong to a plugin: `'plugin' => 'Site'` in
+  `Form.themes.<name>` looks for its templates in the plugin's
+  `templates/Form/<name>/` too, after the app's (which can replace them).
+- Theme class keys `invalidLabel` and `botTrap`.
 
 ## 3.6.0 (2026-12-10)
 

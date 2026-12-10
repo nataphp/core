@@ -12,6 +12,7 @@ use Nata\Form\Form;
 use Nata\Form\FormRegistry;
 use Nata\Form\Honeypot;
 use Nata\Form\ProofOfWork;
+use Nata\Form\Renderer;
 use Nata\Http\Request;
 use Nata\View\Helper\Form as FormHelper;
 use Nata\View\View;
@@ -207,7 +208,7 @@ class FormBotProtectionTest extends TestCase {
         $html = $this->_shown($this->_form($this->_request()));
         [$name] = $this->_trap($html);
         $this->assertContains($name, Form::BOT_TRAP_NAMES);
-        $this->assertStringContainsString('<div aria-hidden="true"', $html);
+        $this->assertStringContainsString('<div class="nata-hp" aria-hidden="true"', $html);
         $this->assertStringContainsString('id="form-', $html);
 
         $form = $this->_submit(['name' => 'Ana']);
@@ -315,6 +316,25 @@ class FormBotProtectionTest extends TestCase {
                 $this->assertStringContainsString('botProtection(!$this->Auth->user())', $exception->getMessage(), $case);
             }
         }
+    }
+
+/**
+ * The trap's box is hidden by the class nata-hp (nata.form.css) and by the
+ * theme's `botTrap` classes, for a page whose Content-Security-Policy blocks
+ * the inline style.
+ *
+ * @return void
+ */
+    public function testTheTrapBoxHasTheThemeClass(): void {
+        $this->_protect();
+        Configure::write('Form.themes.site', ['extends' => 'nata', 'classes' => ['botTrap' => 'trap']]);
+        Renderer::reset();
+        $helper = new FormHelper(new View());
+        $form = $this->_form($this->_request());
+        $html = $helper->open(['form' => $form, 'theme' => 'site']) . $helper->close();
+
+        $this->assertStringContainsString('<div class="nata-hp trap" aria-hidden="true" style="position:absolute;', $html);
+        Configure::delete('Form.themes.site');
     }
 
 /**

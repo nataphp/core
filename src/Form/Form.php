@@ -1279,7 +1279,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
             return '';
         }
         $this->_botTrapRendered = true;
-        $html = $this->_honeypot($options)->html((string)$options['label'], 'form-' . $this->id() . '-hp');
+        $html = $this->_honeypot($options)->html((string)$options['label'], 'form-' . $this->id() . '-hp', Renderer::theme()->class('botTrap'));
         $pow = $this->_proofOfWork($options);
         if ($pow) {
             $html .= '<input type="hidden" name="' . h((string)$options['challengeField']) . '" value="' . h($pow->challenge()) . '"'

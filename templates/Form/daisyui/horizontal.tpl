@@ -29,7 +29,7 @@
         {if $field.description !== ''}
             <p id="{$field.descriptionId}" class="{$field.descriptionClass}">{$field.description}</p>
         {/if}
-        <div id="{$field.errorId}" class="{$field.errorClass}">
+        <div id="{$field.errorId}" class="{$field.errorClass}"{if !$field.invalid} hidden{/if}>
             <span data-nata-form-error-message>{$field.error}</span>
         </div>
     </div>

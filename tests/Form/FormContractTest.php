@@ -311,12 +311,12 @@ class FormContractTest extends TestCase {
 
             $html = $helper->open(['form' => $form]);
             $helper->close();
-            $this->assertMatchesRegularExpression('/<div id="form-[^"]+-error" class="nata-form-error" role="alert" data-nata-form-error><span data-nata-form-error-message><\/span><\/div>/', $html, 'An empty, hidden box for the scripts');
+            $this->assertMatchesRegularExpression('/<div id="form-[^"]+-error" class="nata-form-error" role="alert" data-nata-form-error hidden><span data-nata-form-error-message><\/span><\/div>/', $html, 'An empty, hidden box for the scripts');
 
             $form->error('Could not <save>.');
             $html = $helper->open(['form' => $form]);
             $helper->close();
-            $this->assertStringContainsString('nata-form-error nata-form-error--visible', $html);
+            $this->assertStringContainsString('nata-form-error nata-form-error--visible" role="alert" data-nata-form-error>', $html);
             $this->assertStringContainsString('Could not &lt;save&gt;.', $html);
         });
     }

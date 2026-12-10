@@ -49,6 +49,7 @@ Configure::write('Form.theme', 'junta');                // the app's default the
 
 Configure::write('Form.themes.junta', [
     'extends' => 'nata',          // templates and classes not given here come from 'nata'
+    // 'plugin' => 'Site',        // a plugin's theme: its templates in plugins/Site/templates/Form/junta/
     'classes' => [
         'field'       => 'field-group',
         'label'       => 'field-label',
@@ -91,6 +92,8 @@ change only some keys: `Configure::write('Form.themes.daisyui.classes.input', 'i
 | `invalid` | added to the control when it has an error |
 | `button`, `button.submit`, `button.link` | buttons |
 | `formError` | the box of the form's own error (`$form->error()`), at the top of the form |
+| `invalidLabel` | added to the label of a field with an error (`nata`: `text-red-500`; `daisyui`: none) |
+| `botTrap` | added to the bot trap's box (`nata-hp`), to hide it with the theme's CSS on a page whose Content-Security-Policy blocks inline styles |
 
 The classes of the `nata` and `daisyui` themes are in
 `src/Form/Theme.php`: an app that builds its CSS with Tailwind scans it too,
@@ -108,8 +111,10 @@ with `[data-nata-form-error-message]`, `form-lang-container`,
 
 ### Templates of a theme
 
-`templates/Form/<theme>/` (the app's folder first, then the core's, then the
-theme it `extends`). `Renderer::template('row')` gives the path of one for
+`templates/Form/<theme>/` (the app's folder first, then, for a theme with
+`'plugin' => '<Plugin>'`, the plugin's `templates/Form/<theme>/`, then the
+core's, then the theme it `extends`). The app can so replace any template of
+a plugin's theme. `Renderer::template('row')` gives the path of one for
 the theme being rendered, and throws a `FormException` when the theme has none:
 
 | Template | What |
@@ -140,7 +145,7 @@ it as is) and `$element` (escape hatch):
 | `$field.control` | the control's HTML (already has `aria-describedby`, `aria-invalid`, `required`) |
 | `$field.description`, `$field.descriptionId`, `$field.descriptionClass` | |
 | `$field.error`, `$field.errorId`, `$field.errorClass` | `errorClass` already has `nata-field-error[ nata-field-error--visible]` |
-| `$field.invalid` | bool |
+| `$field.invalid` | bool. Give the error box `hidden` when it is false (`{if !$field.invalid} hidden{/if}`): an empty box then takes no room, with or without the core CSS, and the JavaScript removes and sets it as it shows and clears the message |
 | `$field.widget` | the widget's name (`input`, `select`…), for small variations |
 
 ```smarty
@@ -154,7 +159,7 @@ it as is) and `$element` (escape hatch):
     {/if}
     {if $field.description}<p id="{$field.descriptionId}" class="{$field.descriptionClass}">{$field.description}</p>{/if}
     {$field.control}
-    <p id="{$field.errorId}" class="{$field.errorClass}"><span data-nata-form-error-message>{$field.error}</span></p>
+    <p id="{$field.errorId}" class="{$field.errorClass}"{if !$field.invalid} hidden{/if}><span data-nata-form-error-message>{$field.error}</span></p>
 </div>
 ```
 

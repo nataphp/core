@@ -31,12 +31,14 @@ class FakeFormData {
     }
 }
 globalThis.FormData = FakeFormData;
+// No CSS here: no transition, so a box is hidden at once
+globalThis.getComputedStyle = () => ({ transitionDuration: '0s' });
 
 const marked = [];
 globalThis.document = {
     getElementById: id => ({
         id,
-        classList: { add: c => marked.push(['add', id, c]), remove: c => marked.push(['remove', id, c]) },
+        classList: { add: c => marked.push(['add', id, c]), remove: c => marked.push(['remove', id, c]), contains: () => false },
         setAttribute: (name, value) => marked.push(['attr', id, name, value]),
         removeAttribute: name => marked.push(['unattr', id, name]),
         dispatchEvent() {},

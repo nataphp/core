@@ -50,7 +50,7 @@ in the `nata` theme:
   <input id="post-title" name="post[title]" type="text" class="…" required maxlength="80"
          aria-describedby="post-title-counter post-title-error">
   <span id="post-title-counter" class="…" data-nata-counter-for="post-title" data-max="80" data-limit-class="text-red-500">0/80</span>
-  <div id="post-title-error" class="nata-field-error"><span data-nata-form-error-message></span></div>
+  <div id="post-title-error" class="nata-field-error" hidden><span data-nata-form-error-message></span></div>
 </div>
 ```
 
@@ -118,10 +118,12 @@ What `open` writes:
 - `data-nata-form-theme` names the theme used, for your CSS or scripts.
 - Right after the tag comes the box of the form's own error
   (`$form->error()`): `<div id="form-<id>-error" class="nata-form-error"
-  role="alert" data-nata-form-error><span data-nata-form-error-message></span></div>`.
-  It is empty and hidden until there is an error (`nata-form-error--visible`);
-  the script fills it from the JSON after an AJAX submission. Style it with
-  the theme's `formError` class key.
+  role="alert" data-nata-form-error hidden><span data-nata-form-error-message></span></div>`.
+  Empty, it has the `hidden` attribute and takes no room, with or without the
+  core CSS. With an error it has no `hidden` and has `nata-form-error--visible`;
+  the script fills it from the JSON after an AJAX submission, and sets
+  `hidden` again when the error goes. Style it with the theme's `formError`
+  class key.
 - `open` never changes the form: the same form opened again starts clean.
 - Between `open` and `close`, the template's `$form` is the form opened; the
   previous value is put back by `close` (so `{$form->form()}` works inside).
@@ -199,10 +201,11 @@ the same as `{Form->field … layout=false}`, but the control keeps its
 ```
 
 ```html
-<div id="post-email-error" class="nata-field-error"><span data-nata-form-error-message></span></div>
+<div id="post-email-error" class="nata-field-error" hidden><span data-nata-form-error-message></span></div>
 ```
 
-With an error: `class="nata-field-error nata-field-error--visible"` and the
+Empty, the box is `hidden`, so it takes no room. With an error: no
+`hidden`, `class="nata-field-error nata-field-error--visible"` and the
 message in the `<span>`. Always render it in a hand-made field: the
 JavaScript writes the messages of an AJAX submission and of live validation
 into `#<id>-error [data-nata-form-error-message]`.
@@ -534,7 +537,7 @@ and `$element`. For example, a compact field for inline forms:
 <div class="{$field.class|replace:'mb-5':''}">
     {if $field.label !== ''}<{$field.labelTag} {$field.labelAttrs} class="{$field.labelClass} nata-sr-only">{$field.label}</{$field.labelTag}>{/if}
     {$field.control}
-    <div id="{$field.errorId}" class="{$field.errorClass}"><span data-nata-form-error-message>{$field.error}</span></div>
+    <div id="{$field.errorId}" class="{$field.errorClass}"{if !$field.invalid} hidden{/if}><span data-nata-form-error-message>{$field.error}</span></div>
 </div>
 {/strip}
 ```
@@ -577,7 +580,7 @@ rest (ids, texts, classes, state) exactly as `field.tpl` gets it.
     <input id="post-email" name="post[email]" type="email" class="…" required
            aria-describedby="post-email-description post-email-error">
     <p id="post-email-description" class="text-xs">We never share it.</p>
-    <div id="post-email-error" class="nata-field-error"><span data-nata-form-error-message></span></div>
+    <div id="post-email-error" class="nata-field-error" hidden><span data-nata-form-error-message></span></div>
   </div>
 </div>
 ```
@@ -626,7 +629,7 @@ The core ships two themes, both with Tailwind classes:
 | Controls | plain Tailwind (`rounded-lg border-gray-300 …`) | daisyUI components (`input input-bordered`, `select`, `toggle`, `btn`) |
 | Label | `<label class="…">Name<span>*</span></label>` | `<label class="label"><span class="label-text"><span>*</span> Name</span></label>` |
 | Required cue | after the text | before the text |
-| Invalid | control `border-red-500`, label `text-red-500` | control `input-error`/`select-error`/`textarea-error`; label unchanged |
+| Invalid | control `border-red-500`, label `text-red-500` (class key `invalidLabel`) | control `input-error`/`select-error`/`textarea-error`; label unchanged |
 | Field spacing | `mb-5`, head `mb-1.5` | `mb-4` |
 
 Tailwind must see the theme's classes: add
@@ -643,6 +646,7 @@ A theme (yours, or a core one changed key by key) is configured under
 | Key | Value | Effect |
 |---|---|---|
 | `extends` | theme name, `null` | templates and classes not given come from it (an app theme extends `nata` by default) |
+| `plugin` | plugin name | the theme belongs to a plugin: its templates are also looked for in the plugin's `templates/Form/<theme>/`, after the app's |
 | `classes` | class map | the classes of every part ([class keys](../../src/Form/README.md#class-keys)); a dotted key falls back to the shorter one (`input.color` → `input`) |
 | `labelable` | `['<widget>' => false]` | a widget that is not a form control: `span` label and `aria-labelledby` |
 | `constraints` | `['maxlength' => false, …]` | leave out a generated constraint attribute (`required`, `minlength`, `maxlength`, `min`, `max`, `step`, `pattern`) for all the theme's forms |

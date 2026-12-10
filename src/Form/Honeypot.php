@@ -208,20 +208,26 @@ class Honeypot {
 
 /**
  * Markup of the trap field and the token, to print inside the <form>.
- * Hidden with inline CSS (no stylesheet needed), not with `display: none`,
- * which some bots skip. The trap is out of the tab order and its box is
- * `aria-hidden`, so neither the keyboard nor a screen reader reaches it.
+ * Moved off screen, not with `display: none`, which some bots skip: by the
+ * class `nata-hp` (in nata.form.css) and the extra classes given, and by
+ * inline CSS for a page without either. A Content-Security-Policy without
+ * 'unsafe-inline' ignores the inline CSS, so such a page needs the class's
+ * CSS (or its own, through `$class`). The trap is out of the tab order and
+ * its box is `aria-hidden`, so neither the keyboard nor a screen reader
+ * reaches it.
  *
  * @param string $label Label of the trap field, read by nobody but bots.
  * @param string|null $id Id of the trap field (default "hp-<name>"): give one
  *     per form when a page has two.
+ * @param string $class Extra classes of the box that hide it (a theme's).
  * @return string HTML.
  */
-    public function html(string $label = 'Website', ?string $id = null): string {
+    public function html(string $label = 'Website', ?string $id = null, string $class = ''): string {
         $fields = $this->fields();
         $field = htmlspecialchars($fields['field'], ENT_QUOTES, 'UTF-8');
         $id = htmlspecialchars($id ?? 'hp-' . $fields['field'], ENT_QUOTES, 'UTF-8');
-        return '<div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">'
+        $class = trim('nata-hp ' . $class);
+        return '<div class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '" aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">'
             . '<label for="' . $id . '">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</label>'
             . '<input type="text" id="' . $id . '" name="' . $field . '" value="" tabindex="-1" autocomplete="off">'
             . '</div>'

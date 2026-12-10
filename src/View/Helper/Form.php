@@ -145,7 +145,7 @@ class Form extends Helper {
 
 /**
  * The box of the form's own error ($form->error()), at the top of the form.
- * Always there, empty and hidden when there is no error, so the form
+ * Always there, empty and `hidden` when there is no error, so the form
  * scripts can fill it from the JSON response: keep `[data-nata-form-error]`
  * and `[data-nata-form-error-message]`.
  *
@@ -156,7 +156,8 @@ class Form extends Helper {
         $error = (string)$form->error();
         $class = Widget::classes('nata-form-error', $error !== '' ? 'nata-form-error--visible' : '', Renderer::theme()->class('formError'));
 
-        return '<div id="form-' . h($form->id()) . '-error" class="' . h($class) . '" role="alert" data-nata-form-error>'
+        // Hidden while empty: it takes no room, with or without the core CSS
+        return '<div id="form-' . h($form->id()) . '-error" class="' . h($class) . '" role="alert" data-nata-form-error' . ($error === '' ? ' hidden' : '') . '>'
             . '<span data-nata-form-error-message>' . h($error) . '</span></div>';
     }
 
@@ -283,7 +284,7 @@ class Form extends Helper {
         }
         $field = $element->fieldData($this->_options($params, $smarty));
 
-        return '<div id="' . Widget::h($field['errorId']) . '" class="' . Widget::h($field['errorClass']) . '">'
+        return '<div id="' . Widget::h($field['errorId']) . '" class="' . Widget::h($field['errorClass']) . '"' . ($field['invalid'] ? '' : ' hidden') . '>'
             . '<span data-nata-form-error-message>' . $field['error'] . '</span></div>';
     }
 

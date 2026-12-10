@@ -329,6 +329,30 @@ button[type="submit"]:disabled {
 }
 
 /**
+ * An empty error box is `hidden` (the server and nata.form.js set it): it
+ * takes no room, also as an item of a flex or grid parent with a gap. The
+ * boxes' own `display` would otherwise win over the attribute.
+ */
+.nata-field-error[hidden],
+.nata-form-error[hidden] {
+    display: none;
+}
+
+/**
+ * The bot trap's box (Form::botProtection()), moved off screen: not with
+ * `display: none`, which some bots skip. Its inline style does the same for a
+ * page without this CSS, unless a Content-Security-Policy blocks it.
+ */
+.nata-hp {
+    position: absolute;
+    left: -10000px;
+    top: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/**
  * Field error container.
  *
  * Template convention (all themes):

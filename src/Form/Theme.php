@@ -28,6 +28,7 @@ use Nata\Core\Configure;
  * ```
  * Configure::write('Form.themes.junta', [
  *     'extends' => 'nata',
+ *     'plugin' => 'Site',   // its templates also in the plugin's templates/Form/junta/
  *     'classes' => ['input' => 'field', 'select' => 'field field-select'],
  *     'labelable' => ['upload' => false],
  * ]);
@@ -60,6 +61,8 @@ class Theme {
                 'field' => 'w-full mb-5',
                 'head' => 'mb-1.5',
                 'label' => 'block text-sm font-medium text-gray-700',
+                'invalidLabel' => 'text-red-500',
+                'botTrap' => '',
                 'tooltip.button' => 'text-gray-400 hover:text-gray-600',
                 'tooltip.bubble' => '',
                 'required' => 'text-red-500 ml-0.5',
@@ -113,6 +116,8 @@ class Theme {
                 'field' => 'w-full mb-4',
                 'head' => '',
                 'label' => 'label',
+                'invalidLabel' => '',
+                'botTrap' => '',
                 'tooltip.button' => 'text-base-content/60 hover:text-base-content',
                 'tooltip.bubble' => '',
                 'required' => 'text-error',
@@ -235,6 +240,13 @@ class Theme {
  * @var string|bool|null
  */
     protected $_optionalCue;
+
+/**
+ * Plugin whose `templates/Form/<theme>/` has templates of this theme.
+ *
+ * @var string|null
+ */
+    protected $_plugin;
 /**
  * Automatic sentences of the length rules; null: as the parent.
  *
@@ -318,6 +330,7 @@ class Theme {
         $lengthHint = $config['lengthHint'] ?? $core['lengthHint'] ?? null;
         $this->_lengthHint = $lengthHint === null ? null : (bool)$lengthHint;
         $this->_optionalCue = $config['optionalCue'] ?? $core['optionalCue'] ?? null;
+        $this->_plugin = isset($config['plugin']) && $config['plugin'] !== '' ? (string)$config['plugin'] : null;
 
         // A theme of the app extends 'nata' unless it says otherwise; a core
         // theme extends nothing
@@ -540,8 +553,12 @@ class Theme {
     protected function _folders(): array {
         $folders = [];
         $relative = 'Form' . DS . $this->_name . DS;
+        // The app first, so it can replace a plugin's template, then the plugin
         if (defined('ROOT')) {
             $folders[] = App::path('Template') . $relative;
+        }
+        if ($this->_plugin !== null) {
+            $folders[] = App::path('Template', $this->_plugin) . $relative;
         }
         $folders[] = App::core('Template') . $relative;
         return array_values(array_unique($folders));

@@ -216,7 +216,7 @@ The answer's errors are written into the markup every theme keeps (see
 |---|---|---|
 | the control (`#<id>`) | class `is-invalid`, `aria-invalid="true"` | both removed |
 | the wrapper (`.<id>`) | class `nata-field--invalid` | removed |
-| the error box (`#<id>-error`) | class `nata-field-error--visible`; the first message in `[data-nata-form-error-message]` | emptied, class removed |
+| the error box (`#<id>-error`) | `hidden` removed, class `nata-field-error--visible`; the first message in `[data-nata-form-error-message]` | emptied, class removed, `hidden` (after the closing transition) |
 | the closest `.form-group` | class `has-error` | removed |
 | a tab (`[data-toggle="tab"][href="#<pane id>"]`) of the pane holding the field | its `<li>` gets `has-error` | (not removed) |
 | a group row (`#<row id>`) | class `panel-danger` (and not `panel-default`) | the reverse |

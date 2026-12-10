@@ -168,6 +168,24 @@ signed time and, with `replay` or `pow`, the id. With `pow` it also prints
 the work too. The trap is printed once per form shown, whichever of the two
 prints it.
 
+### A Content-Security-Policy
+
+The trap's box is moved off screen in three ways: the class `nata-hp`
+(in `nata.form.css`), the theme's `botTrap` classes, and an inline `style`
+for a page with neither. A policy without `'unsafe-inline'` in `style-src`
+ignores the inline style, and the trap would show: such a page loads
+`nata.form.css`, or gives its theme a class its own CSS hides:
+
+```php
+Configure::write('Form.themes.site', ['extends' => 'nata', 'classes' => ['botTrap' => 'site-trap']]);
+```
+
+```css
+.site-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+```
+
+Do not hide it with `display: none`: some bots skip such fields.
+
 A form with its own `<form>` markup and no `{Form->close}` prints it itself,
 inside the `<form>`:
 

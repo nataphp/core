@@ -550,7 +550,7 @@ class Renderer {
             'labelTag' => $labelTag,
             'labelAttrs' => $labelAttrs,
             'labelId' => $labelId,
-            'labelClass' => Widget::classes($theme->class('label'), $labelObject->class(), $hidden ? 'nata-sr-only' : ''),
+            'labelClass' => Widget::classes($theme->class('label'), $labelObject->class(), $hidden ? 'nata-sr-only' : '', $invalid ? $theme->class('invalidLabel') : ''),
             'labelHidden' => $hidden,
             'placeholder' => $placeholder,
             'required' => $required,

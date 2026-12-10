@@ -8,6 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
+// No CSS here: no transition, so a box is hidden at once
+globalThis.getComputedStyle = () => ({ transitionDuration: '0s' });
 
 const { default: validation } = await import('../../frontend/src/js/form/validation.js');
 
@@ -15,7 +17,11 @@ function formWithBox() {
     const classes = new Set(['nata-form-error']);
     const message = { textContent: '' };
     const box = {
+        hidden: true,
+        offsetHeight: 0,
         classList: {
+            add: c => classes.add(c),
+            remove: c => classes.delete(c),
             toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)),
             contains: c => classes.has(c),
         },
@@ -34,6 +40,7 @@ test('an error from the server is shown in the box', () => {
 
     assert.equal(message.textContent, 'Could not save.');
     assert.ok(box.classList.contains('nata-form-error--visible'));
+    assert.equal(box.hidden, false);
 });
 
 test('no error hides the box and empties it', () => {
@@ -43,6 +50,7 @@ test('no error hides the box and empties it', () => {
 
     assert.equal(message.textContent, '');
     assert.ok(!box.classList.contains('nata-form-error--visible'));
+    assert.equal(box.hidden, true, 'an empty box takes no room');
 });
 
 test('a form without the box (an old template) is left alone', () => {
