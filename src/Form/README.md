@@ -235,6 +235,10 @@ counted per opening. Two forms of the same page with a field of the same name
 both get it (NATAPHP-26), and the same form opened twice gets its hidden
 fields twice.
 
+A form with [bot protection](#7-bot-protection) gets its trap from
+`{Form->close}` (or `{Form->all}`), once per form shown. A form with its own
+`<form>` markup prints `{$form->botTrap()}` inside it.
+
 Every form with method POST, AJAX or not, gets its `_csrfToken` (a form sent
 without JavaScript is a native POST and needs it too); `FormComponent::get($form, ['csrfToken' => false])`
 leaves it out. The token is a read-only hidden field: its value never comes
@@ -517,3 +521,33 @@ A custom control, two ways:
    rest of the fields) → `{Form->fields}`.
 6. Remove contours of NATAPHP-19 and NATAPHP-26 (classes of `open`, CSRF
    field per form).
+
+## 7. Bot protection
+
+A public form can be protected from spam bots without a CAPTCHA, a
+third-party script, a cookie or a session. It is off by default and turned on
+form by form: `botProtection` `true`, `'guests'` (only while no one is signed
+in) or an array of options. How to use it, every option and the things to
+know are in [Bot protection](../../docs/form/bot-protection.md); this is how
+it is built.
+
+| Part | Job |
+|---|---|
+| `Form::botProtection()` | the options in force for this request (the form's, merged over Configure `Form.botProtection`, which holds defaults and turns no form on), or `false` |
+| `Form::botTrap()` | the markup: trap field, signed time, and with `replay` or `pow` the signed id (`_bp`) and `nata.pow.min.js`. Printed once per form shown, by `{Form->close}`, `{Form->all}` or `render()` |
+| `Nata\Form\Honeypot` | the trap field and the signed time (HMAC of `Security.salt`); its name is drawn per form shown from `names`, signed in the token, and never one the form posts (`exclude`) |
+| `Nata\Form\ProofOfWork` | the signed challenge `salt.bits.hmac`: its salt is the id that `replay` spends, and with bits the browser adds a nonce whose SHA-256 starts with that many zero bits |
+| `Nata\Cache\RateLimiter` | `rateLimit`: valid submissions per IP and form |
+| `nata.pow.min.js` (`frontend/src/js/form/pow.js`, also in `nata.form.min.js`) | does the work in a Web Worker and holds a submission until it is done and `minSeconds` have passed |
+
+On submit, `isTrapped()` checks the trap and the time, then the challenge,
+then whether its id was spent, then the rate limit, and remembers the first
+reason (`trapReason()`). `isValid()` asks it first: a caught submission is
+not valid, without an error and without validating any field, so the
+controller answers it with a fake success. When `isValid()` is true, the
+submission's id is written to the cache (`form_bp_<salt>`) and it counts for
+the rate limit: only valid submissions are spent, so a person who fixes an
+error and sends again is not caught.
+
+The trap and the token are top-level request keys, outside the form's name,
+read from the raw request data (`_rawData()`).
