@@ -135,7 +135,7 @@ Nada do que as aplicações fazem hoje muda de significado. Cada item leva um te
     - `flattenData`, a não ser que decidas corrigi-lo (secção 7).
 
     Na 3.3 deixaram de estar obsoletos: foram retirados, com o `flattenData` e o `duplicate` (secção 7). Uma opção retirada ou um `startup()` definido lançam uma `FormException` que diz o que usar.
-12. **Eventos de render.** `Form.beforeRender` e `Form.afterRender` passam a correr também à volta de `{Form->open}…{Form->close}`, ou ficam documentados como exclusivos de `render()` (secção 7).
+12. **Eventos de render.** Decidido na 3.7: correm no `{Form->open}` e no `{Form->close}`, uma vez por render (o `render()` dentro de uma abertura não os repete).
 13. **`render()` com fieldsets** desenha também os elementos do topo e os grupos (bug do `_csrfToken`).
 
 Impacto nas aplicações: nenhum código tem de mudar. Os `toArray()` reescritos e os `showModelError()` passam a poder ser retirados.
@@ -199,7 +199,7 @@ O que os testes mudaram na lista de bugs:
 
 1. **Fases.** Avançar com a 3.2 e depois a 4.0 como proposto, ou juntar tudo numa 4.0?
 2. ~~**`flattenData`**: corrigir ou retirar?~~ Retirado na 3.3: nenhuma aplicação o usava.
-3. **`render()` e os eventos de render**: manter `$form->render()` (usado por `{Form->render form=…}`) e fazer os eventos correr também no `open`/`close`, ou retirar os eventos?
+3. ~~**`render()` e os eventos de render**~~: decidido na 3.7. O `render()` fica e os eventos correm no `open`/`close`, uma vez por render.
 4. ~~**`duplicate()`**: alguém ainda precisa?~~ Retirado na 3.3: copiar um registo é do controller (`$entity->unsetProperty('id'); $entity->isNew(true);`). Usado no appontece (Geography: PublicHolidays e Taxes), que tem de mudar antes de atualizar.
 5. **Ponto 1 da 4.0** (a entidade só muda quando o formulário é válido): é a mudança com mais valor e mais risco. Avançamos com ela?
 6. ~~**`readOnly` num registo novo**~~: decidido na 3.3. Um `readOnly` mostra o valor da entidade e nunca o escreve, nem o seu `value` num registo novo. O `disabled` mantém o comportamento anterior.

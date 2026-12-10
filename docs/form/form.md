@@ -47,7 +47,8 @@ place for helpers that several forms share.
 | `initialize()` | In the constructor, after the configuration is applied. Add the elements here and set form options. |
 | `beforeValidation($event)` | At the start of `isValid()`. |
 | `afterValidation($event, $valid)` | At the end of `isValid()`. `$valid` is the result so far. See [rules across fields](#rules-across-fields-aftervalidation). |
-| `beforeRender($event)`, `afterRender($event)` | Only around `$form->render()`, which is what `{Form->render form=…}` calls. `{Form->open}` … `{Form->close}` does not fire them. |
+| `beforeRender($event)` | Once per render, when `{Form->open}` starts (before anything is printed) or `$form->render()` does: the last moment to change the elements for this render. Since 3.7; before, only `render()` fired it. |
+| `afterRender($event)` | Once per render, when `{Form->close}` or `$form->render()` ends, after the last field. |
 
 Elements listen to the same `Form.beforeValidation` and
 `Form.afterValidation` events. The form is registered first, so its hooks

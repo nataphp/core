@@ -3,6 +3,22 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## Unreleased (3.7.0)
+
+### Changed
+
+- `Form.beforeRender` and `Form.afterRender` (the form's `beforeRender()` and
+  `afterRender()`) fire with `{Form->open}` … `{Form->close}` too: before at
+  the open, before anything is printed, and after at the close. They fired
+  only with `$form->render()` (`{Form->render form=…}`), so a form's
+  `beforeRender()` did nothing in a template that draws it field by field.
+  Each fires once per render: `render()` inside an opening fires nothing.
+
+### Added
+
+- `Form::prepareRender()` and `Form::finishRender()`, which fire them (as
+  the element's methods of the same name).
+
 ## 3.6.0 (2026-12-10)
 
 ### Removed (check your app)

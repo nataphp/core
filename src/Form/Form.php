@@ -121,6 +121,14 @@ class Form extends NataObject implements Listener, JsonSerializable {
     protected $_botReason = false;
 
 /**
+ * Renders in progress (prepareRender() without finishRender()): the render
+ * events fire only for the outermost.
+ *
+ * @var int
+ */
+    protected $_renderDepth = 0;
+
+/**
  * Id of the submission's challenge (ProofOfWork salt) and the rate limit
  * bucket, spent when the submission is valid.
  *
@@ -969,19 +977,47 @@ class Form extends NataObject implements Listener, JsonSerializable {
 
         Renderer::push($options['theme'] ?? null, $options['layout'] ?? null);
         try {
-            $this->dispatchEvent('Form.beforeRender');
+            // Inside {Form->open}…{Form->close} the events already fired there
+            $this->prepareRender();
 
             $html = $this->elements()->render();
             $html .= $this->groups()->render();
             $html .= $this->buttons()->render();
             $html .= $this->botTrap();
 
-            $this->dispatchEvent('Form.afterRender');
+            $this->finishRender();
         } finally {
             Renderer::pop();
         }
 
         return $html;
+    }
+
+/**
+ * Start of a render of this form: `Form.beforeRender` (the form's
+ * beforeRender()), once, for the outermost render. {Form->open} calls it,
+ * before it prints anything, and render() does; a render inside an opening
+ * fires nothing.
+ *
+ * @return void
+ */
+    public function prepareRender(): void {
+        if ($this->_renderDepth++ === 0) {
+            $this->dispatchEvent('Form.beforeRender');
+        }
+    }
+
+/**
+ * End of a render of this form: `Form.afterRender` (the form's
+ * afterRender()), once, for the outermost render. {Form->close} calls it,
+ * after the last field, and render() does.
+ *
+ * @return void
+ */
+    public function finishRender(): void {
+        if ($this->_renderDepth > 0 && --$this->_renderDepth === 0) {
+            $this->dispatchEvent('Form.afterRender');
+        }
     }
 
 /**
@@ -1791,7 +1827,8 @@ class Form extends NataObject implements Listener, JsonSerializable {
     public function afterValidation($event, $valid) {}
 
 /**
- * Before render.
+ * Before render: when {Form->open} (or render()) starts, before anything is
+ * printed. The last moment to change the elements for this render.
  *
  * @param \Nata\Event\Event $event Event instance
  * @return \Nata\Event\Event
@@ -1799,7 +1836,7 @@ class Form extends NataObject implements Listener, JsonSerializable {
     public function beforeRender($event) {}
 
 /**
- * After render.
+ * After render: when {Form->close} (or render()) ends, after the last field.
  *
  * @param \Nata\Event\Event $event Event instance
  * @return \Nata\Event\Event

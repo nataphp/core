@@ -79,6 +79,42 @@ class FormHelperTest extends TestCase {
         $this->assertStringEndsWith('</form>', $html);
     }
 
+/**
+ * Form.beforeRender and Form.afterRender fire once per render, whichever way
+ * the template draws the form: beforeRender at {Form->open}, before anything
+ * is printed (a change to an element shows), and afterRender at {Form->close}.
+ */
+    public function testRenderEventsFireOnceAtOpenAndClose(): void {
+        $paths = [
+            'open/close' => function (FormHelper $helper, Form $form, array &$log) {
+                $html = $helper->open(['form' => $form]);
+                $log[] = 'open';
+                $html .= $helper->fields();
+                $log[] = 'fields';
+                return $html . $helper->close();
+            },
+            'render form=' => fn (FormHelper $helper, Form $form) => $helper->render(['form' => $form]),
+            'render()' => fn (FormHelper $helper, Form $form) => $form->render(),
+        ];
+        foreach ($paths as $path => $draw) {
+            $log = [];
+            $form = $this->_form('post');
+            $form->eventManager()->on('Form.beforeRender', function () use ($form, &$log) {
+                $log[] = 'before';
+                $form->elements()->get('title')->label('Changed before render');
+            });
+            $form->eventManager()->on('Form.afterRender', function () use (&$log) {
+                $log[] = 'after';
+            });
+
+            $html = $draw($this->_helper(), $form, $log);
+
+            $expected = $path === 'open/close' ? ['before', 'open', 'fields', 'after'] : ['before', 'after'];
+            $this->assertSame($expected, $log, $path);
+            $this->assertStringContainsString('Changed before render', $html, $path);
+        }
+    }
+
     public function testFieldsRendersTheRestOnce(): void {
         $helper = $this->_helper();
         $form = $this->_form('post');

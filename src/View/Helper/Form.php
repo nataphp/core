@@ -101,6 +101,13 @@ class Form extends Helper {
         }
 
         Renderer::push($params['theme'] ?? null, $params['layout'] ?? null);
+        // Form.beforeRender, with the theme of this opening, before anything is printed
+        try {
+            $form->prepareRender();
+        } catch (\Throwable $exception) {
+            Renderer::pop();
+            throw $exception;
+        }
 
         $attrs = clone $form->attributes();
         $attrs->set('data-nata-form-theme', Renderer::theme()->name());
@@ -183,6 +190,7 @@ class Form extends Helper {
             $html = $opening['all'] ? '' : $this->_hidden($opening['form'], $opening);
             // The bot trap, when render() ({Form->all}) did not print it
             $html .= $opening['form']->botTrap();
+            $opening['form']->finishRender();
         } finally {
             Renderer::pop();
             if ($smarty) {
