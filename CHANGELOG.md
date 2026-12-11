@@ -3,6 +3,31 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.8.0 (2026-12-11)
+
+### Changed
+
+- `upload`, default theme: the card is the photo itself (150×140), in the
+  MaisMLS style. On hover the photo blurs, the name and size show over it and
+  the actions appear as icon buttons on a frosted strip at the bottom. The
+  strip is hidden with `opacity`, so Tab still reaches the buttons; it shows
+  with `:focus-within` and always on touch screens (`hover: none`). The grid
+  is centred, the cover badge is a pill on the card's top edge.
+- New CSS variables on `.form-file-uploader`: `--upload-fit` (`cover` by
+  default; `contain` shows the whole image, letterboxed, as before 3.8.0,
+  for logos) and `--upload-card-radius`. `--upload-featured` is
+  now `#2563eb`.
+- The action buttons keep their text for screen readers (visually hidden,
+  no longer `display: none`) and have it as their `title`.
+- The icons (edit, cover, remove, the empty state's upload) are inline SVG,
+  so the uploader no longer needs Font Awesome. The avatar theme still uses
+  `fa-xmark`. An application that styled `.file-actions .fa` should target
+  `.file-actions .dz-icon`.
+- «Image must be in the landscape/portrait orientation.» are two whole
+  messages, `Image must be in the <strong>landscape</strong> orientation.` and
+  `Image must be in the <strong>portrait</strong> orientation.`, instead of one
+  built by concatenation: applications must translate them in their `.po`.
+
 ## 3.7.3 (2026-12-11)
 
 ### Fixed
