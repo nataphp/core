@@ -71,6 +71,30 @@ class AssociationFixesTest extends TestCase {
         $this->assertSame(4, $this->replies()->find()->count());
     }
 
+    // count() with a counter on an aggregated query: the counter got the
+    // nata_count wrapper, where the table's alias does not exist (Proximity's
+    // counter failed with "Unknown column 'Sessions.latitude'")
+    public function testCounterOnAggregatedQueryCountsTheQueryItself(): void {
+        $this->_db->executeStatement("INSERT INTO replies (thread_id, body) VALUES (3, 'r4')");
+        TableRegistry::clear();
+        $query = $this->replies()->find()->select(['Replies.thread_id'])
+            ->groupBy('Replies.thread_id')->having('COUNT(*) > 1')
+            ->counter(function ($q) {
+                $q->select('COUNT(*) OVER()')->groupBy('Replies.thread_id')->limit(1);
+                $total = $q->fetchColumn();
+                return $total !== false ? (int)$total : 0;
+            });
+        $this->assertSame(1, $query->count());
+
+        // A counter that gives up still gets the row count, not the first group's size
+        $query = $this->replies()->find()->select(['Replies.thread_id'])
+            ->groupBy('Replies.thread_id')
+            ->counter(function ($q) {
+                return null;
+            });
+        $this->assertSame(3, $query->count());
+    }
+
     // get() with a cache and no key: the key was only the primary key, so a
     // get() with a scope read the row a get() without it had cached
     public function testGetCacheKeyIncludesConditions(): void {

@@ -667,6 +667,20 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
             ->order(null)
             ->limit(null);
 
+        // A counter counts the query itself, with its own FROM and aliases: never
+        // the wrapper below, where the table's alias does not exist (the
+        // Proximity behavior's counter, on a query with HAVING, failed with
+        // "Unknown column 'Sessions.latitude'")
+        if ($counter = $this->_counter) {
+            $counted = clone $query;
+            $count = $counter($counted->autoFields(false)->select('COUNT(' . $field . ')'));
+            unset($counted);
+
+            if (is_numeric($count)) {
+                return $this->_count = $count;
+            }
+        }
+
         if ($this->isAggregated()) {
             // COUNT(*) with GROUP BY is one count per group, and only the first was
             // read (the size of the first group): count the rows of the query instead
@@ -677,14 +691,6 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
             $query
                 ->autoFields(false)
                 ->select('COUNT(' . $field . ')');
-        }
-
-        if ($counter = $this->_counter) {
-            $count = $counter($query);
-
-            if (is_numeric($count)) {
-                return $this->_count = $count;
-            }
         }
 
         $this->_count = (int)$query->fetchColumn();

@@ -3,6 +3,17 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.7.3 (2026-12-11)
+
+### Fixed
+
+- `ORM\Query::count()` with a `counter()` on an aggregated query (`GROUP BY`,
+  `HAVING` or `DISTINCT`): since 1.6.0 the counter got the `nata_count` wrapper
+  query, where the table's alias does not exist, so the Proximity behavior's
+  counter (`find('nearest')` with a radius) failed with «Unknown column
+  'Sessions.latitude'». The counter counts the query itself again; the wrapper
+  is only used when there is no counter, or the counter gives no number.
+
 ## 3.7.2 (2026-12-10)
 
 ### Fixed
