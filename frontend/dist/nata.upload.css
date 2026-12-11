@@ -19,7 +19,34 @@
     --upload-text-muted:    #999;
     --upload-success:       #10b981;
     --upload-error:         #ef4444;
-    --upload-featured:      #2C82C9;
+    --upload-featured:      #2563eb;
+    --upload-card-radius:   14px;
+    /* cover: photos fill the card; contain: whole image, letterboxed (logos) */
+    --upload-fit:           cover;
+}
+
+/* Inline SVG icons (see _icon() in Upload.js): sized by font-size, coloured by currentColor */
+.dropzone-previews .dz-icon,
+.text-background .dz-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+    flex-shrink: 0;
+}
+
+/* Default theme buttons show only the icon: the text stays for screen readers
+ * (and as the button's title for the mouse) */
+.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
 }
 
 /* ---------------------------------------------------------------------------
@@ -39,7 +66,8 @@
     display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
-    gap: 14px;
+    justify-content: center;
+    gap: 12px;
     transition: border-color 0.2s, background 0.2s;
 }
 
@@ -89,10 +117,10 @@
     margin: 0;
 }
 
-.text-background .text-label i.fa {
+.text-background .text-label .dz-icon {
     font-size: 28px;
     display: block;
-    margin-bottom: 8px;
+    margin: 0 auto 8px;
     opacity: 0.4;
 }
 
@@ -112,89 +140,120 @@
 
 /* ---------------------------------------------------------------------------
  * File card (default theme)
+ * The image fills the whole card. On hover it blurs, the name and size show
+ * over it and the actions appear as icon buttons on a frosted strip.
  * --------------------------------------------------------------------------- */
 
 .dztheme-default.dropzone-previews .dz-preview {
     width: 150px;
-    border-radius: var(--upload-radius);
-    background: #fff;
-    border: 1px solid var(--upload-border);
-    box-shadow: var(--upload-shadow);
+    height: 140px;
+    border-radius: var(--upload-card-radius);
+    background: #111;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
     position: relative;
-    overflow: visible;
+    overflow: visible; /* badges sit on the card's edge */
     flex-shrink: 0;
-    transition: box-shadow 0.2s, transform 0.2s;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
     z-index: 1;
 }
 
 .dztheme-default.dropzone-previews .dz-preview:hover {
-    box-shadow: var(--upload-shadow-hover);
-    transform: translateY(-2px);
+    transform: translateY(-3px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
 }
 
-/* Thumbnail */
+/* Thumbnail: fills the card */
 .dztheme-default.dropzone-previews .dz-preview .dz-image {
-    width: 150px;
-    height: 150px;
-    border-radius: var(--upload-radius) var(--upload-radius) 0 0;
+    position: absolute;
+    inset: 0;
+    border-radius: var(--upload-card-radius);
     overflow: hidden;
-    position: relative;
-    background: #f0f0f0;
+    background: #111;
+    z-index: 0;
 }
 
 .dztheme-default.dropzone-previews .dz-preview .dz-image img,
 .dztheme-default.dropzone-previews .dz-preview .dz-image svg {
-    width: calc(100% - 2px);
-    height: calc(100% - 2px);
-    /* The whole image at its own proportions (a square logo stays square, a wide photo is not cropped) */
-    object-fit: contain;
+    width: 100%;
+    height: 100%;
+    object-fit: var(--upload-fit);
     display: block;
     pointer-events: none;
+    transition: filter 0.2s ease, transform 0.2s ease;
 }
 
-/* Details overlay on hover */
+/* Files without a thumbnail (PDF, etc.) get a light card */
+.dztheme-default.dropzone-previews .dz-preview .dz-image:has(svg) {
+    background: #f3f4f6;
+}
+
+.dztheme-default.dropzone-previews .dz-preview .dz-image svg {
+    padding: 28px 36px 44px;
+}
+
+.dztheme-default.dropzone-previews .dz-preview:hover .dz-image img {
+    filter: blur(6px);
+    transform: scale(1.08);
+}
+
+/* Name and size, centred over the blurred image on hover */
 .dztheme-default.dropzone-previews .dz-preview .dz-details {
-    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 8px 38px;
+    border-radius: var(--upload-card-radius);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: center;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+    background: transparent;
+    pointer-events: none;
+    transition: background 0.2s ease;
 }
 
 .dztheme-default.dropzone-previews .dz-preview:hover .dz-details {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 150px;
-    padding: 10px;
-    background: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(6px);
-    border-radius: var(--upload-radius) var(--upload-radius) 0 0;
-    z-index: 2;
-    overflow: hidden;
+    background: rgba(0, 0, 0, 0.35);
 }
 
+.dztheme-default.dropzone-previews .dz-preview .dz-details .dz-size,
 .dztheme-default.dropzone-previews .dz-preview .dz-details .dz-filename {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--upload-text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-width: 100%;
+    opacity: 0;
+    transition: opacity 0.2s ease;
 }
 
 .dztheme-default.dropzone-previews .dz-preview .dz-details .dz-size {
-    font-size: 11px;
-    color: var(--upload-text-muted);
-    margin-top: 2px;
+    font-weight: 700;
 }
 
-/* Progress bar — thin strip at top of card */
+.dztheme-default.dropzone-previews .dz-preview .dz-details .dz-filename {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    word-break: break-all;
+}
+
+.dztheme-default.dropzone-previews .dz-preview:hover .dz-details .dz-size,
+.dztheme-default.dropzone-previews .dz-preview:hover .dz-details .dz-filename {
+    opacity: 1;
+}
+
+/* Progress bar: rounded strip at the top of the card */
 .dztheme-default.dropzone-previews .dz-preview .dz-progress {
     display: none;
     position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 4px;
-    border-radius: var(--upload-radius) var(--upload-radius) 0 0;
-    background: rgba(0, 0, 0, 0.08);
+    top: 8px; left: 8px; right: 8px;
+    height: 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.85);
     z-index: 10;
     overflow: hidden;
 }
@@ -203,59 +262,101 @@
     display: block;
 }
 
+.dztheme-default.dropzone-previews .dz-preview.dz-complete .dz-progress {
+    display: none;
+}
+
 .dztheme-default.dropzone-previews .dz-preview .dz-progress .dz-upload {
+    display: block;
     height: 100%;
-    background: linear-gradient(90deg, var(--upload-accent), #42a5f5);
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--upload-success) 0%, #059669 100%);
     transition: width 0.3s ease-out;
 }
 
-/* Action buttons strip at bottom of card */
+/* Actions: icon buttons on a frosted strip, shown on hover */
 .dztheme-default.dropzone-previews .dz-preview .file-actions {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    z-index: 3;
     display: flex;
-    align-items: stretch;
-    border-top: 1px solid var(--upload-border);
-    border-radius: 0 0 var(--upload-radius) var(--upload-radius);
-    overflow: hidden;
+    gap: 3px;
+    padding: 5px;
+    background: rgba(255, 255, 255, 0.75);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-radius: 0 0 var(--upload-card-radius) var(--upload-card-radius);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+
+.dztheme-default.dropzone-previews .dz-preview:hover .file-actions,
+.dztheme-default.dropzone-previews .dz-preview:focus-within .file-actions {
+    opacity: 1;
+    pointer-events: auto;
 }
 
 .dztheme-default.dropzone-previews .dz-preview .file-actions button {
     flex: 1;
+    position: relative;
+    width: auto;
+    height: 28px;
+    margin: 0;
+    padding: 0;
     border: none;
-    background: #fff;
-    font-size: 11px;
-    font-weight: 500;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
     cursor: pointer;
-    padding: 6px 4px;
-    transition: background 0.15s;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    box-shadow: none;
+    transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.dztheme-default.dropzone-previews .dz-preview .file-actions button .dz-icon {
+    color: #fff;
+    font-size: 12px;
     line-height: 1;
 }
 
-.dztheme-default.dropzone-previews .dz-preview .file-actions button + button {
-    border-left: 1px solid var(--upload-border);
+.dztheme-default.dropzone-previews .dz-preview .file-actions button:hover {
+    filter: brightness(1.3);
+    transform: scale(1.07);
 }
 
-.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-info    { color: var(--upload-accent); }
-.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-primary { color: var(--upload-featured); }
-.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-danger  { color: var(--upload-error); }
+.dztheme-default.dropzone-previews .dz-preview .file-actions button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -3px;
+}
 
-.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-info:hover    { background: var(--upload-accent-light); }
-.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-primary:hover { background: rgba(44, 130, 201, 0.08); }
-.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-danger:hover  { background: rgba(239, 68, 68, 0.08); }
+.dztheme-default.dropzone-previews .dz-preview .file-actions button:active {
+    transform: scale(0.95);
+}
 
-/* Icon-only when 3 buttons are present (150px card not wide enough for labels) */
-.dztheme-default.dropzone-previews .dz-preview .file-actions:has(button:nth-child(3)) .btn-label {
-    display: none;
+.dztheme-default.dropzone-previews .dz-preview .file-actions button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    transform: none;
+    filter: none;
+}
+
+.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-metainfo-file { background: rgba(30, 130, 215, 0.8); }
+.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-featured-file { background: var(--upload-featured); }
+.dztheme-default.dropzone-previews .dz-preview .file-actions .btn-remove-file   { background: rgba(220, 50, 50, 0.8); }
+
+/* Touch screens have no hover: keep the actions visible */
+@media (hover: none) {
+    .dztheme-default.dropzone-previews .dz-preview .file-actions {
+        opacity: 1;
+        pointer-events: auto;
+    }
 }
 
 /* Status marks */
-.dztheme-default.dropzone-previews .dz-preview .dz-success-mark span {
-    filter: brightness(350%);
-}
-
 .dztheme-default.dropzone-previews .dz-preview .dz-success-mark,
 .dztheme-default.dropzone-previews .dz-preview .dz-error-mark,
 .dztheme-default.dropzone-previews .dz-preview .dz-orientation-mark {
@@ -268,41 +369,54 @@
     align-items: center;
     justify-content: center;
     position: absolute;
-    top: -8px;
-    right: -8px;
-    width: 22px;
-    height: 22px;
+    top: -9px;
+    right: -9px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    background: var(--upload-success);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    background-color: var(--upload-success);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 13px 13px;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.5);
     z-index: 10;
     color: #fff;
 }
 
-.dztheme-default.dropzone-previews .dz-preview.dz-error .dz-error-mark {
-    background: var(--upload-error);
-}
-
+/* Dropzone's own SVG marks do not render well at this size: draw our own glyph */
 .dztheme-default.dropzone-previews .dz-preview .dz-success-mark svg,
 .dztheme-default.dropzone-previews .dz-preview .dz-error-mark svg {
-    width: 12px;
-    height: 12px;
+    display: none;
 }
 
-/* Featured badge */
+.dztheme-default.dropzone-previews .dz-preview.dz-success .dz-success-mark {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+}
+
+.dztheme-default.dropzone-previews .dz-preview.dz-error .dz-error-mark {
+    background-color: var(--upload-error);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='18' y1='6' x2='6' y2='18'/%3E%3Cline x1='6' y1='6' x2='18' y2='18'/%3E%3C/svg%3E");
+    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.5);
+}
+
+/* Cover badge */
 .dztheme-default.dropzone-previews .dz-preview.featured span.featured-label {
     position: absolute;
-    top: -10px;
+    top: -11px;
     left: 50%;
     transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     background: var(--upload-featured);
     color: #fff;
     font-size: 11px;
     font-weight: 600;
-    padding: 2px 10px;
+    letter-spacing: 0.02em;
+    padding: 3px 10px;
     border-radius: 20px;
     white-space: nowrap;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.45);
     z-index: 10;
 }
 
@@ -536,18 +650,17 @@ button.dztheme-small.dropzone-add-files:hover {
 .dztheme-default.dropzone-previews .dz-preview .dz-error-message {
     display: none;
     position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 150px;
+    inset: 0;
     background: rgba(239, 68, 68, 0.88);
     color: #fff;
     font-size: 11px;
     font-weight: 500;
     line-height: 1.4;
     text-align: center;
-    padding: 12px 10px;
-    border-radius: var(--upload-radius) var(--upload-radius) 0 0;
+    padding: 12px 10px 40px;
+    border-radius: var(--upload-card-radius);
     overflow: hidden;
-    z-index: 5;
+    z-index: 2;
     align-items: center;
     justify-content: center;
 }

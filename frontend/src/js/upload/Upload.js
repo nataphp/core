@@ -70,6 +70,29 @@ function _tn(singular, plural, count) {
 }
 
 /**
+ * Inline SVG icons, so the uploader does not depend on an icon font.
+ * Each draws with currentColor at 1em, so it follows the button's colour and font size.
+ */
+const ICONS = {
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    star: '<path fill="currentColor" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+    remove: '<path d="M18 6 6 18M6 6l12 12"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>',
+};
+
+/**
+ * Markup of one icon from ICONS, hidden from screen readers (the button's text names it).
+ *
+ * @param {string} name Key of ICONS.
+ * @returns {string}
+ */
+function _icon(name) {
+    return '<svg class="dz-icon dz-icon-' + name + '" viewBox="0 0 24 24" width="1em" height="1em" fill="none"'
+        + ' stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"'
+        + ' aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
+}
+
+/**
  * Convert a byte count into a human-readable size string (e.g. "2.3 MB").
  *
  * @param {number} bytes File size in bytes.
@@ -489,7 +512,7 @@ const themes = {
 
             const label = document.createElement('p');
             label.className = 'text-label';
-            label.innerHTML = '<i class="fa fa-upload"></i><br>' + _t('Upload files!');
+            label.innerHTML = _icon('upload') + '<br>' + _t('Upload files!');
             container.appendChild(label);
 
             const info = document.createElement('p');
@@ -516,7 +539,9 @@ const themes = {
                 info.innerHTML += '&middot;<span>' + _t('Image with maximum width of <strong>%dpx</strong>', config.maxWidth) + '</span>';
             }
             if (config.portrait || config.landscape) {
-                info.innerHTML += '&middot;<span>' + _t('Image must be in the <strong>' + (config.landscape ? 'landscape' : 'portrait') + '</strong> orientation.') + '</span>';
+                info.innerHTML += '&middot;<span>' + (config.landscape
+                    ? _t('Image must be in the <strong>landscape</strong> orientation.')
+                    : _t('Image must be in the <strong>portrait</strong> orientation.')) + '</span>';
             }
 
             container.appendChild(info);
@@ -708,7 +733,8 @@ function _addActionButtons(el, dz, file, config) {
         const metaBtn = document.createElement('button');
         metaBtn.type = 'button';
         metaBtn.className = 'btn btn-info btn-block btn-metainfo-file btn-xs';
-        metaBtn.innerHTML = '<i class="fa fa-edit"></i> <span class="btn-label">' + label + '</span>';
+        metaBtn.innerHTML = _icon('edit') + ' <span class="btn-label">' + label + '</span>';
+        metaBtn.title = label;
         metaBtn.disabled = true;
         container.appendChild(metaBtn);
     }
@@ -717,14 +743,16 @@ function _addActionButtons(el, dz, file, config) {
         const featBtn = document.createElement('button');
         featBtn.type = 'button';
         featBtn.className = 'btn btn-primary btn-block btn-featured-file btn-xs';
-        featBtn.innerHTML = '<i class="fa fa-star"></i> <span class="btn-label">' + _t('Cover') + '</span>';
+        featBtn.innerHTML = _icon('star') + ' <span class="btn-label">' + _t('Cover') + '</span>';
+        featBtn.title = _t('Cover');
         container.appendChild(featBtn);
     }
 
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'btn btn-danger btn-block btn-remove-file btn-xs';
-    removeBtn.innerHTML = '<i class="fa fa-times"></i> <span class="btn-label">' + _t('Remove') + '</span>';
+    removeBtn.innerHTML = _icon('remove') + ' <span class="btn-label">' + _t('Remove') + '</span>';
+    removeBtn.title = _t('Remove');
     removeBtn.addEventListener('click', () => {
         const featInput = preview.querySelector('input[name*="[featured]"]');
         const isFeatured = featInput && featInput.value === '1';
@@ -889,7 +917,7 @@ function _setFeatured(el, preview, config) {
     } else if (!existingLabel) {
         const span = document.createElement('span');
         span.className = 'featured-label';
-        span.innerHTML = '<i class="fa fa-star"></i> ' + _t('Cover');
+        span.innerHTML = _icon('star') + ' ' + _t('Cover');
         preview.appendChild(span);
         preview.classList.add('featured');
     }
