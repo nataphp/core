@@ -3,6 +3,21 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.8.1 (2026-12-12)
+
+### Fixed
+
+- The core's CSS injected by the scripts (`nata.form`, `nata.groups`,
+  `nata.notifier`, `nata.upload`, `nata.editor`) was always requested at the
+  same URL, so after an update a browser or a CDN (Cloudflare) kept the old
+  file. It is now requested with `?v=<hash>`, a hash of
+  `frontend/src/css/form/*.css` set by the build, which changes with any CSS
+  change. The scripts themselves are included by the application: give them a
+  version too (`Asset.version` or the file's date), or a cached old script
+  keeps asking for the old CSS.
+- The uploader injected `nata.upload.css`, not minified; it injects
+  `nata.upload.min.css`.
+
 ## 3.8.0 (2026-12-11)
 
 ### Changed
