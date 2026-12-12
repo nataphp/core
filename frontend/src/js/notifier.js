@@ -11,6 +11,8 @@
  *   nata.notifier({ title: 'Title', body: 'Body', type: 'danger' });
  */
 
+import { versioned } from './assets.js';
+
 const DEFAULTS = {
     container: 'body',
     id: null,
@@ -45,7 +47,7 @@ const SVG_ICONS = {
 // Inject Notifier CSS
 (function () {
     const base = document.documentElement.dataset.baseUrl || '';
-    const href = (base === '/' ? '' : base) + '/nata/nata.notifier.min.css';
+    const href = versioned((base === '/' ? '' : base) + '/nata/nata.notifier.min.css');
     if (!document.querySelector('link[href="' + href + '"]')) {
         const link = document.createElement('link');
         link.rel = 'stylesheet';

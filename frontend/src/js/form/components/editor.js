@@ -9,6 +9,7 @@
  * Group integration: before adding a new row, Quill instances are destroyed and
  * the textarea is restored so cloneNode() copies clean HTML.
  */
+import { versioned } from '../../assets.js';
 import { readToolbarConfig, formatsFor, buildToolbar, registerImageFormat, loadToolbarStyles, insertImage } from './editor-toolbar.js';
 
 function _quillBase() {
@@ -16,7 +17,7 @@ function _quillBase() {
     return b === '/' ? '' : b;
 }
 const QUILL_VENDOR = () => _quillBase() + '/nata/vendor/quill/';
-const EDITOR_CSS = () => _quillBase() + '/nata/nata.editor.min.css';
+const EDITOR_CSS = () => versioned(_quillBase() + '/nata/nata.editor.min.css');
 
 const editor = {
     /**

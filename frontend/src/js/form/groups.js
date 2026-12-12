@@ -16,6 +16,7 @@
  *   nata:form:group:before:increment, nata:form:group:after:increment
  */
 import { DETECTION_CLASS } from './changes.js';
+import { versioned } from '../assets.js';
 
 const groups = {
     /**
@@ -25,7 +26,7 @@ const groups = {
         // Inject groups CSS when groups are present
         if (document.querySelector('[data-group]')) {
             const base = document.documentElement.dataset.baseUrl || '';
-            const href = (base === '/' ? '' : base) + '/nata/nata.groups.min.css';
+            const href = versioned((base === '/' ? '' : base) + '/nata/nata.groups.min.css');
             if (!document.querySelector('link[href="' + href + '"]')) {
                 const link = document.createElement('link');
                 link.rel = 'stylesheet';

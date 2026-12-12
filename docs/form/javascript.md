@@ -66,13 +66,20 @@ dictionary of the [script texts](#translating-the-texts-of-the-scripts).
 | `nata.form.min.css` | `nata.form.min.js` | always (a `<link>` is added unless one with the same `href` exists) |
 | `nata.groups.min.css` | groups | a `[data-group]` is on the page |
 | `nata.notifier.min.css` | `nata.min.js` notifier | an alert is shown |
-| `nata.upload.css` + `vendor/dropzone/` | upload | an uploader is initialised |
+| `nata.upload.min.css` + `vendor/dropzone/` | upload | an uploader is initialised |
 | `nata.editor.min.css` + `vendor/quill/` | editor | a `textarea.form-text-editor` is on the page |
 | `vendor/flatpickr/` (+ `l10n/<lang>.js`) | date picker | an `input.form-datetimepicker` is on the page (not on phones with a native date input) |
 | `vendor/flexdatalist/` | autocomplete | an `input.flexdatalist` is on the page |
 | `/nata/input-mask.min.js` | input mask | an `input.form-input-mask` is on the page; this file is **not** in `dist/`: the app provides it |
 | `/vendor/nata/vendor/rateYo/` | rating | a `.form-rating` and jQuery are on the page |
 | `nata.wizard.css` | nothing | include it yourself (see [Wizard](#wizard)) |
+
+The core's own CSS (`nata.form`, `nata.groups`, `nata.notifier`, `nata.upload`,
+`nata.editor`) is requested with `?v=<hash>`: a hash of `frontend/src/css/form/*.css`
+set by the build, so a browser or a CDN fetches it again whenever it changes. The
+scripts themselves (`nata.min.js`, `nata.form.min.js`, `nata.upload.global.min.js`)
+are included by the application: give them a version too (`?v=` with
+`Configure::read('Asset.version')`, as `Form::botTrap()` does, or the file's date), or a cached old script keeps asking for the old CSS.
 
 ### Content added later
 

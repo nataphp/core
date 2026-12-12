@@ -268,7 +268,7 @@ without the form bundle can use the standalone bundle
 ```
 
 The script loads Dropzone (`/nata/vendor/dropzone/dropzone.min.js` and its
-CSS) and `/nata/nata.upload.css` itself, under `<html data-base-url>`.
+CSS) and `/nata/nata.upload.min.css` itself, under `<html data-base-url>`.
 Nothing to add to the layout.
 
 ### The upload, file by file
@@ -331,7 +331,7 @@ ES module in a build of your own):
 const [upload] = await Upload.init('#f-picture', {
     maxFiles: 3,                        // any key of the table above, camelCase (CONFIG_KEYS)
     dropzone: { thumbnailWidth: 240 },  // passed as is to new Dropzone()
-    cssHref: false,                     // do not inject nata.upload.css (or another URL)
+    cssHref: false,                     // do not inject nata.upload.min.css (or another URL)
 });
 Upload.getInstance('#f-picture');       // the instance of an element, or null
 upload.ready;                           // Promise resolved with the instance

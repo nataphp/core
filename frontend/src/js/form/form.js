@@ -6,6 +6,7 @@
  * Usage (PHP template):
  *   <script src="/nata/nata.form.js"></script>
  */
+import { versioned } from '../assets.js';
 import submit        from './submit.js';
 import validation    from './validation.js';
 import groups        from './groups.js';
@@ -94,7 +95,7 @@ window.nata.form = form;
 // Inject form CSS
 (function () {
     const base = document.documentElement.dataset.baseUrl || '';
-    const href = (base === '/' ? '' : base) + '/nata/nata.form.min.css';
+    const href = versioned((base === '/' ? '' : base) + '/nata/nata.form.min.css');
     if (!document.querySelector('link[href="' + href + '"]')) {
         const link = document.createElement('link');
         link.rel = 'stylesheet';

@@ -11,6 +11,7 @@
 /* global Dropzone */
 
 import { parseDataset } from '../dataset.js';
+import { versioned } from '../assets.js';
 
 // ---------------------------------------------------------------------------
 // SVG file-type icon template — extension placeholder: {{EXT}}
@@ -1316,7 +1317,7 @@ export default class Upload {
      * Emits `nata:upload:before:init` before starting and `nata:upload:after:init` on success.
      *
      * CSS injection behaviour (controlled via `overrides.cssHref`):
-     * - Default: injects `/nata/nata.upload.css` (served from `public/nata/`)
+     * - Default: injects `/nata/nata.upload.min.css?v=…` (served from `public/nata/`)
      * - Override: `{ cssHref: '/path/to/custom.css' }`
      * - Disable: `{ cssHref: false }`
      *
@@ -1337,7 +1338,7 @@ export default class Upload {
             try {
                 const cssHref = (this.overrides && Object.prototype.hasOwnProperty.call(this.overrides, 'cssHref'))
                     ? this.overrides.cssHref
-                    : (_base() + '/nata/nata.upload.css');
+                    : versioned(_base() + '/nata/nata.upload.min.css');
 
                 if (cssHref) {
                     _injectCss(cssHref);
