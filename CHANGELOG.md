@@ -3,6 +3,15 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.8.2 (2026-12-15)
+
+### Fixed
+
+- `nata.form.js` sets up the forms an htmx swap brings (`htmx:afterSettle`)
+  without `nata.min.js` too: an upload field, masks, date pickers and the
+  other components of a form that came back by htmx (e.g. with an error) were
+  left as bare markup. With `nata.min.js` loaded, a swap still sets them up once.
+
 ## 3.8.1 (2026-12-12)
 
 ### Fixed

@@ -111,7 +111,22 @@ if (document.readyState === 'loading') {
     form.init();
 }
 
-// Reinit after any XHR/fetch response or htmx swap
-document.addEventListener('nata:load', () => form.init());
+// Reinit after any XHR/fetch response or htmx swap. htmx:afterSettle is heard
+// here too, for apps that do not load nata.js (which turns it into nata:load).
+// Both come in the same htmx swap: one init, so a component that loads its
+// library asynchronously (datetime, mask, rating) does not pick its fields twice.
+let reinitPending = false;
+const reinit = () => {
+    if (reinitPending) {
+        return;
+    }
+    reinitPending = true;
+    queueMicrotask(() => {
+        reinitPending = false;
+        form.init();
+    });
+};
+document.addEventListener('nata:load', reinit);
+document.addEventListener('htmx:afterSettle', reinit);
 
 export default form;
