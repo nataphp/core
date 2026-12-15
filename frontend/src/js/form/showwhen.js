@@ -89,7 +89,7 @@ function _setup(attrSelector, setClass, ctrlClass, observersKey, boundClass, inv
             observers.push({
                 element: dependentEl,
                 formGroup: formGroup,
-                targetValues: Array.isArray(condition.value) ? condition.value : [String(condition.value)]
+                targetValues: (Array.isArray(condition.value) ? condition.value : [condition.value]).map(_formValue)
             });
             controller[observersKey] = observers;
         }
@@ -118,10 +118,10 @@ function _evaluate(ctrl, observersKey, invertLogic) {
         return;
     }
 
-    const value = ctrl.value;
+    const values = controllerValues(ctrl);
 
     observers.forEach(observer => {
-        const match = observer.targetValues.includes(value);
+        const match = values.some(value => observer.targetValues.includes(value));
         const show = invertLogic ? !match : match;
         if (observer.formGroup) {
             observer.formGroup.classList.toggle('hidden', !show);
@@ -129,4 +129,52 @@ function _evaluate(ctrl, observersKey, invertLogic) {
     });
 }
 
-export { showWhen, hideWhen };
+/**
+ * A condition's value as a field posts it: true/false are '1'/'0' (a yesno).
+ *
+ * @param {*} value
+ * @returns {string}
+ */
+function _formValue(value) {
+    return value === true ? '1' : (value === false ? '0' : String(value));
+}
+
+/**
+ * The values a controller has chosen.
+ *
+ * - a list of radios or checkboxes (the condition's id is the list's
+ *   `[role=group]`/`[role=radiogroup]` element, whose inputs each have their
+ *   own id): the values of the checked inputs, none when nothing is checked;
+ * - one checkbox or radio: its value when checked, else what is posted for it
+ *   (the hidden input's '0' of a single checkbox), or none;
+ * - a multiple select: the selected values;
+ * - any other field: its value.
+ *
+ * @param {HTMLElement} ctrl Element with the condition's id
+ * @returns {string[]}
+ */
+function controllerValues(ctrl) {
+    const type = (ctrl.type || '').toLowerCase();
+
+    if (type === 'checkbox' || type === 'radio') {
+        if (ctrl.checked) {
+            return [String(ctrl.value)];
+        }
+        // A single checkbox or toggle posts its hidden input, just before it
+        const hidden = ctrl.previousElementSibling;
+        return hidden && hidden.type === 'hidden' && hidden.name === ctrl.name ? [String(hidden.value)] : [];
+    }
+
+    if (ctrl.multiple && ctrl.options) {
+        return Array.from(ctrl.options).filter(option => option.selected).map(option => String(option.value));
+    }
+
+    if (ctrl.tagName && !['INPUT', 'SELECT', 'TEXTAREA'].includes(ctrl.tagName.toUpperCase())) {
+        return Array.from(ctrl.querySelectorAll('input[type=radio]:checked, input[type=checkbox]:checked'))
+            .map(input => String(input.value));
+    }
+
+    return [String(ctrl.value ?? '')];
+}
+
+export { showWhen, hideWhen, controllerValues, _formValue as conditionValue };

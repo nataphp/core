@@ -3,6 +3,19 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.8.3 (2026-12-15)
+
+### Fixed
+
+- `showWhen`/`hideWhen` follow a list of radios (also the `segmented`
+  widget), a list of checkboxes and a `yesno`: the condition's id is the
+  list's `[role=group]` element, and its value was read as that element's
+  `.value` (always empty), so the dependent field stayed hidden (or, with
+  `hideWhen`, visible) whatever was picked. They now compare the checked
+  values; one checkbox or toggle is its value when checked and its hidden
+  input's (`0`) when not, a multiple select its selected values, and a
+  condition `true`/`false` is `1`/`0`.
+
 ## 3.8.2 (2026-12-15)
 
 ### Fixed
