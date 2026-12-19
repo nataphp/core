@@ -327,10 +327,10 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * Load associations.
  *
  * @param string|array $associations Associations to load
- * @param closure $builder Query builder
+ * @param callable|\Nata\ORM\Entity|null $builder Query builder, or an entity of the association
  * @return $this
  */
-    public function contain($associations, ?callable $builder = null) {
+    public function contain($associations, callable|Entity|null $builder = null) {
         $this->eagerLoader()->contain($associations, $builder);
         return $this;
     }
@@ -339,10 +339,10 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * Load records that matches this associations.
  *
  * @param string|array $associations Associations to load
- * @param closure $builder Query builder
+ * @param callable|\Nata\ORM\Entity|null $builder Query builder, or an entity of the association
  * @return $this
  */
-    public function matching($associations, ?callable $builder = null) {
+    public function matching($associations, callable|Entity|null $builder = null) {
         $this->eagerLoader()->matching($associations, $builder);
         return $this;
     }
@@ -351,10 +351,10 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * Load records that doesn't match this associations.
  *
  * @param string|array $associations Associations to load
- * @param closure $builder Query builder
+ * @param callable|\Nata\ORM\Entity|null $builder Query builder, or an entity of the association
  * @return $this
  */
-    public function orMatching($associations, ?callable $builder = null) {
+    public function orMatching($associations, callable|Entity|null $builder = null) {
         $this->eagerLoader()->orMatching($associations, $builder);
         return $this;
     }
@@ -363,10 +363,10 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * Load records that matches this associations.
  *
  * @param string|array $associations Associations to load
- * @param closure $builder Query builder
+ * @param callable|\Nata\ORM\Entity|null $builder Query builder, or an entity of the association
  * @return $this
  */
-    public function notMatching($associations, ?callable $builder = null) {
+    public function notMatching($associations, callable|Entity|null $builder = null) {
         $this->eagerLoader()->notMatching($associations, $builder);
         return $this;
     }
@@ -375,11 +375,47 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
  * Load records that doesn't match this associations.
  *
  * @param string|array $associations Associations to load
- * @param closure $builder Query builder
+ * @param callable|\Nata\ORM\Entity|null $builder Query builder, or an entity of the association
  * @return $this
  */
-    public function orNotMatching($associations, ?callable $builder = null) {
+    public function orNotMatching($associations, callable|Entity|null $builder = null) {
         $this->eagerLoader()->orNotMatching($associations, $builder);
+        return $this;
+    }
+
+/**
+ * INNER JOIN a belongsTo or hasOne association, to filter, sort or select
+ * by its columns; rows without an associated record are left out. The
+ * association is loaded from the same query, as contain() would load it.
+ *
+ * ```
+ * $posts->find()
+ *     ->innerJoinWith('Authors', ['Authors.active' => 1])
+ *     ->order(['Authors.name' => 'ASC']);
+ * // $post->author is set
+ * ```
+ *
+ * @param string $association Association name
+ * @param array $conditions Extra conditions of the JOIN, as where() takes them
+ * @return $this
+ * @throws \LogicException With a hasMany, belongsToMany or polymorphic belongsTo
+ */
+    public function innerJoinWith(string $association, array $conditions = []) {
+        $this->eagerLoader()->joinWith($association, $conditions, 'inner');
+        return $this;
+    }
+
+/**
+ * LEFT JOIN a belongsTo or hasOne association: like innerJoinWith(), but
+ * rows without an associated record are kept, with the property null.
+ *
+ * @param string $association Association name
+ * @param array $conditions Extra conditions of the JOIN, as where() takes them
+ * @return $this
+ * @throws \LogicException With a hasMany, belongsToMany or polymorphic belongsTo
+ */
+    public function leftJoinWith(string $association, array $conditions = []) {
+        $this->eagerLoader()->joinWith($association, $conditions, 'left');
         return $this;
     }
 
@@ -762,6 +798,7 @@ class Query extends DatabaseQuery implements JsonSerializable, IteratorAggregate
         }
 
         $eagerLoader = $this->eagerLoader();
+        $eagerLoader->buildJoinQuery($this, $this->_autoFields);
         $eagerLoader->buildContainQuery($this);
         $eagerLoader->buildMatchQuery($this);
     }

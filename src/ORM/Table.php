@@ -444,22 +444,17 @@ class Table extends NataObject implements Listener {
 /**
  * Get/Set primary key(s) used in this table.
  *
+ * The primary key is the one the class declares in $_primaryKey or sets
+ * with primaryKey($key), or `id`. It is never read from the table's schema:
+ * a table whose primary key is not `id` must declare it.
+ *
  * @param string|array $primaryKey Primary key name
  * @return Table|string|array
  * @throws \TableException If trying to set primary key that
  */
     public function primaryKey($primaryKey = null) {
         if ($primaryKey === null) {
-            if ($this->_primaryKey === null) {
-                $index = $this->schema()->primaryKey();
-                if ($index instanceof Index) {
-                    [$key] = $index->getColumns();
-                } else {
-                    $key = 'id';
-                }
-                $this->_primaryKey = $key;
-            }
-            return $this->_primaryKey;
+            return $this->_primaryKey ?? 'id';
         }
 
         $primaryKeys = (array)$primaryKey;
@@ -1675,7 +1670,10 @@ class Table extends NataObject implements Listener {
             return false;
         }
 
-        $entity->set($this->_primaryKey, $this->_lastInsertId());
+        [$primaryKey] = (array)$this->primaryKey();
+        if ($entity->get($primaryKey) === null) {
+            $entity->set($primaryKey, $this->_lastInsertId());
+        }
         $entity->clean();
 
         $this->dispatchEvent('Model.afterInsert', ['entity' => $entity, 'options' => $options]);

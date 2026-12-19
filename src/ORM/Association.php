@@ -676,6 +676,155 @@ class Association extends NataObject {
     }
 
 /**
+ * Check that the association can be joined with innerJoinWith() or
+ * leftJoinWith(): only belongsTo and hasOne, which give one row per source
+ * row, so the JOIN never repeats a source row.
+ *
+ * @return void
+ * @throws \LogicException If it cannot be joined
+ */
+    public function assertJoinable() {
+        throw new LogicException(sprintf(
+            'The association "%s" cannot be joined: only belongsTo and hasOne can, since a JOIN with a hasMany or belongsToMany repeats the "%s" rows. Filter by it with matching(), load it with contain().',
+            $this->_name,
+            $this->source()->alias()
+        ));
+    }
+
+/**
+ * Add the JOIN of this association to a query of the source table.
+ *
+ * @param \Nata\ORM\Query $sourceQuery Source table query
+ * @param string $type `inner` or `left`
+ * @param array $conditions Extra conditions of the JOIN
+ * @param bool $selectFields Whether to select the target's columns
+ * @return void
+ */
+    public function joinQuery(Query $sourceQuery, string $type, array $conditions, bool $selectFields) {
+        $this->assertJoinable();
+    }
+
+/**
+ * Join the target table and select its columns as `Alias__column`, which
+ * mapJoinedResult() turns into the target entity.
+ *
+ * @param \Nata\ORM\Query $sourceQuery Source table query
+ * @param string $type `inner` or `left`
+ * @param array $on Conditions that relate the two tables
+ * @param array $conditions Extra conditions of the JOIN
+ * @param bool $selectFields Whether to select the target's columns
+ * @return void
+ */
+    protected function _joinTarget(Query $sourceQuery, string $type, array $on, array $conditions, bool $selectFields) {
+        $alias = $this->_associationAlias();
+        $target = $this->target();
+
+        $sourceQuery->join($target->table(), $alias, array_merge($on, $conditions), $type);
+
+        if ($selectFields) {
+            // a string under a key would be a bound value: write the column
+            // and its alias as SQL
+            $fields = [];
+            foreach ($target->schema()->columns() as $column) {
+                $fields[] = $sourceQuery->_quoteColumn($alias . '.' . $column) . ' AS ' . $sourceQuery->_quoteColumn($alias . '__' . $column);
+            }
+            $sourceQuery->addSelect($fields);
+        }
+    }
+
+/**
+ * `Alias.column = Other.column`, both quoted.
+ *
+ * @param \Nata\ORM\Query $query Query whose platform quotes the columns
+ * @param string $left Aliased column
+ * @param string $right Aliased column
+ * @return string SQL condition
+ */
+    protected function _equalColumns(Query $query, string $left, string $right) {
+        return $query->_quoteColumn($left) . ' = ' . $query->_quoteColumn($right);
+    }
+
+/**
+ * Move the `Alias__column` values of a joined row into the target entity,
+ * set on the association's property, or null when the LEFT JOIN found no
+ * row.
+ *
+ * @param array|\Nata\ORM\Entity $row Raw source row
+ * @return array|\Nata\ORM\Entity Row with the association property set
+ */
+    public function mapJoinedResult($row) {
+        $prefix = $this->_associationAlias() . '__';
+        $length = strlen($prefix);
+
+        $data = [];
+        foreach ($row as $field => $value) {
+            if (is_string($field) && strncmp($field, $prefix, $length) === 0) {
+                $data[substr($field, $length)] = $value;
+                unset($row[$field]);
+            }
+        }
+
+        $entity = null;
+        $target = $this->target();
+        $primaryKey = (array)$target->primaryKey();
+        if ($data && ($data[reset($primaryKey)] ?? null) !== null) {
+            if ($target->decodeJson()) {
+                $data = $target->decodeJsonColumns($data);
+            }
+            $entity = $target->newEntity($data, ['markClean' => true]);
+        }
+
+        $row[Inflector::singularize($this->propertyName())] = $entity;
+        return $row;
+    }
+
+/**
+ * Primary key of the source table, the column the foreign keys of hasOne,
+ * hasMany and belongsToMany point to.
+ *
+ * @return string Column name
+ * @throws \LogicException If the primary key has more than one column
+ */
+    protected function _sourceKey() {
+        return $this->_singleKey($this->source());
+    }
+
+/**
+ * Primary key of the target table, the column a belongsTo foreign key
+ * points to.
+ *
+ * @return string Column name
+ * @throws \LogicException If the primary key has more than one column
+ */
+    protected function _targetKey() {
+        return $this->_singleKey($this->target());
+    }
+
+/**
+ * Primary key of a table, as Table::primaryKey() gives it, for an
+ * association: one column.
+ *
+ * @param \Nata\ORM\Table $table Table
+ * @return string Column name
+ * @throws \LogicException If the primary key has more than one column
+ */
+    private function _singleKey(Table $table) {
+        $key = $table->primaryKey();
+        if (is_array($key)) {
+            if (count($key) !== 1) {
+                throw new LogicException(sprintf(
+                    'The association "%s" needs a primary key of one column in table "%s", it has %s.',
+                    $this->_name,
+                    $table->table(),
+                    implode(', ', $key)
+                ));
+            }
+            $key = reset($key);
+        }
+        return $key;
+    }
+
+/**
  * Apply association table alias to given field name.
  *
  * @param string $fieldName Field name
@@ -886,6 +1035,31 @@ class Association extends NataObject {
     }
 
 /**
+ * Conditions on the target table for the rows this association owns for a
+ * source entity: its foreign key, the association's conditions and, when
+ * polymorphic, the source model and the association's name.
+ *
+ * Without the name, saving Photos with the replace or compare strategy
+ * deleted the Docs of the same record, kept in the same `files` table.
+ *
+ * @param \Nata\ORM\Entity $sourceEntity Source entity
+ * @return array Conditions, as where() takes them
+ */
+    protected function _ownedConditions(Entity $sourceEntity) {
+        $conditions = array_merge(
+            [$this->foreignKey() => $sourceEntity->get($this->_sourceKey())],
+            $this->conditions() ?? []
+        );
+        if ($this->_polymorphic) {
+            $conditions[$this->foreignModel()] = $sourceEntity->source();
+            if ($this->_foreignAssociationName) {
+                $conditions[$this->_foreignAssociationName] = $this->_name;
+            }
+        }
+        return $conditions;
+    }
+
+/**
  * Apply 'replace' save strategy to linked entities.
  *
  * It will delete all entities associated with $sourceEntity to create new ones.
@@ -896,14 +1070,11 @@ class Association extends NataObject {
  */
     protected function _saveStrategyReplace(Table $modelTable, Entity $sourceEntity): ?bool {
         $saveStrategy = $this->saveStrategy();
-        if ($saveStrategy !== 'replace' || $sourceEntity->id === null) {
+        if ($saveStrategy !== 'replace' || $sourceEntity->get($this->_sourceKey()) === null) {
             return null;
         }
 
-        $conditions = array_merge([$this->foreignKey() => $sourceEntity->id], $this->conditions() ?? []);
-        if ($this->_polymorphic) {
-            $conditions[$this->foreignModel()] = $sourceEntity->source();
-        }
+        $conditions = $this->_ownedConditions($sourceEntity);
 
         $counter = $modelTable->query()->where($conditions)->count();
         if ($counter === 0) {
@@ -925,18 +1096,15 @@ class Association extends NataObject {
  */
     protected function _saveStrategyCompare(Table $modelTable, Entity $sourceEntity, $fieldName, Collection $foreignEntities): ?bool {
         $saveStrategy = $this->saveStrategy();
-        if ($saveStrategy !== 'compare' || $sourceEntity->id === null) {
+        if ($saveStrategy !== 'compare' || $sourceEntity->get($this->_sourceKey()) === null) {
             return null;
         }
 
-        $conditions = array_merge([$this->foreignKey() => $sourceEntity->id], $this->conditions() ?? []);
-        if ($this->_polymorphic) {
-            $conditions[$this->foreignModel()] = $sourceEntity->source();
-        }
+        $conditions = $this->_ownedConditions($sourceEntity);
 
         if (!$foreignEntities->isEmpty()) {
             foreach ($foreignEntities as $foreignEntity) {
-                $conditions[$fieldName . ' NOT IN'][] = (is_numeric($foreignEntity->id) ? $foreignEntity->id : -1);
+                $conditions[$fieldName . ' NOT IN'][] = ($foreignEntity->get($fieldName) ?? -1);
             }
         }
 
@@ -1318,7 +1486,7 @@ class Association extends NataObject {
  * @return \Nata\ORM\Entity|array Row with the association property set.
  */
     protected function _mapBatchedManyResult($row, array $batch) {
-        $sourceId = $this->_extractPropertyValue($row, 'id');
+        $sourceId = $this->_extractPropertyValue($row, $this->_sourceKey());
 
         $children = [];
         if (!empty($sourceId) && isset($batch['map'][$sourceId])) {

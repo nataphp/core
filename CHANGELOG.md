@@ -3,6 +3,60 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.9.0 (2026-12-19)
+
+### Breaking
+
+- `Table::primaryKey()` is the key the class declares in `$_primaryKey` (or
+  sets with `primaryKey($key)`), or `id`. It is no longer read from the
+  table's schema: a table whose primary key is not `id` must declare it,
+  e.g. `protected $_primaryKey = 'code';`. Everything uses it the same way
+  now: `get()`, `save()`, `delete()`, the associations (`contain`, its batch,
+  `matching`, associated saves), Tree, Proximity and database sessions;
+  before, the associations used a fixed `id` while `get()` used the schema's
+  key. It also saves the schema's index read on every `find()`.
+- A composite primary key in an association's tables throws a
+  `LogicException` naming the table: associations need a one-column key.
+
+### Added
+
+- `Query::innerJoinWith($association, $conditions = [])` and
+  `leftJoinWith()`: JOIN a belongsTo or hasOne association to filter, sort or
+  select by its columns, e.g. `->innerJoinWith('Authors')->order(['Authors.name' => 'ASC'])`.
+  The association is loaded from the same query (`$post->author`), with no
+  second query. A polymorphic hasOne is joined by model and association name.
+  A hasMany or belongsToMany throws: their JOIN repeats rows; filter with
+  `matching()`, load with `contain()`.
+- `matching()`, `notMatching()`, `orMatching()`, `orNotMatching()` and
+  `contain()` take an entity as second argument, e.g.
+  `->matching('Tags', $tag)`, as the loader already did: the signature said
+  `callable` and threw a `TypeError`.
+
+### Fixed
+
+- `matching(['OR' => ['Posts', 'Comments']])` (and `AND`) failed since 2.0.0
+  with `Model "Authors" is not associated with "OR"`: the nested contain
+  form read `OR` as an association. Groups work again, with builders, dots
+  and option arrays inside them.
+- `notMatching()` of a hasMany, hasOne or belongsToMany found nothing when
+  any target row had a NULL foreign key (`NOT IN (…, NULL)` is never true).
+- `notMatching()` of a belongsTo left out the rows whose foreign key is NULL;
+  a row without an associated record is now one that does not match.
+- A polymorphic hasOne loaded with `contain()` (per row and in batch) or
+  filtered with `matching()` ignored `foreignAssociationName`: with `Logo`
+  and `Cover` on the same `files` table, `contain(['Logo', 'Cover'])` could
+  give the same file to both.
+- Saving a polymorphic hasMany with `dependent` and the `compare` or
+  `replace` strategy deleted the rows of the other associations of the same
+  record on the same table: saving `Photos` deleted the `Docs`. The strategies
+  now filter by association name and the association's `conditions`.
+- `save()` of a new entity whose primary key is given (a natural key such as
+  `code`) replaced it with `lastInsertId()` (`0`) on the entity.
+- The runtime schema cache was keyed by table name only: two connections with
+  a table of the same name read each other's columns, and `save()` dropped
+  the columns the other table did not have. It is keyed by connection and
+  table.
+
 ## 3.8.3 (2026-12-15)
 
 ### Fixed

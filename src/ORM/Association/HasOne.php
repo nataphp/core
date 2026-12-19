@@ -260,19 +260,18 @@ class HasOne extends Association {
         }
 
         $associationAlias = $this->_associationAlias();
-        $source = $this->source();
         $target = $this->target();
         $foreignKey = $this->foreignKey();
         $targetQuery = $this->query();
 
         $targetQuery
             ->select($this->_associationAliasField($foreignKey))
-            ->from($target->table(), $associationAlias);
+            ->from($target->table(), $associationAlias)
+            // NOT IN () with a NULL in the list is never true
+            ->where([$this->_associationAliasField($foreignKey) . ' !=' => null]);
 
-        if ($this->polymorphic()) {
-            $targetQuery->andWhere([
-                $this->_associationAliasField($this->foreignModel()) => $source->registryAlias()
-            ]);
+        if ($conditions = $this->_polymorphicConditions()) {
+            $targetQuery->andWhere($conditions);
         }
 
         $targetQuery = $this->_queryBuilder('matching', $associations, $targetQuery);
@@ -283,8 +282,39 @@ class HasOne extends Association {
             $clause = ' NOT' . $clause;
         }
         return array(
-            $sourceQuery->aliasField('id', $this->source()->table()) . $clause => $targetQuery
+            $sourceQuery->aliasField($this->_sourceKey(), $this->source()->table()) . $clause => $targetQuery
         );
+    }
+
+/**
+ * A hasOne can always be joined, polymorphic or not.
+ *
+ * @return void
+ */
+    public function assertJoinable() {}
+
+/**
+ * JOIN target ON Target.foreign_key = Source.primary_key, plus the model
+ * and association name of a polymorphic hasOne.
+ *
+ * A hasOne with more than one target row per source row (the schema does
+ * not prevent it) repeats the source row, as contain() would keep only the
+ * first: give it a UNIQUE index on the foreign key.
+ *
+ * @param \Nata\ORM\Query $sourceQuery Source table query
+ * @param string $type `inner` or `left`
+ * @param array $conditions Extra conditions of the JOIN
+ * @param bool $selectFields Whether to select the target's columns
+ * @return void
+ */
+    public function joinQuery(Query $sourceQuery, string $type, array $conditions, bool $selectFields) {
+        $on = [$this->_equalColumns(
+            $sourceQuery,
+            $this->_associationAliasField($this->foreignKey()),
+            $this->source()->aliasField($this->_sourceKey())
+        )];
+        $on = array_merge($on, $this->_polymorphicConditions());
+        $this->_joinTarget($sourceQuery, $type, $on, $conditions, $selectFields);
     }
 
 /**
@@ -295,7 +325,7 @@ class HasOne extends Association {
  * @return \Nata\ORM\Query
  */
     public function buildQuery(Query $sourceQuery, $containment) {
-        $this->_selectAssociationField($sourceQuery, 'id');
+        $this->_selectAssociationField($sourceQuery, $this->_sourceKey());
     }
 
 /**
@@ -309,10 +339,9 @@ class HasOne extends Association {
         extract($containment);
 
         $foreignKey = $this->foreignKey();
-        $source = $this->source();
         $target = $this->target();
 
-        $sourceId = $this->_extractPropertyValue($row, 'id');
+        $sourceId = $this->_extractPropertyValue($row, $this->_sourceKey());
 
         $query = $this->_queryBuilder(
                 'contain',
@@ -323,8 +352,8 @@ class HasOne extends Association {
             ->andWhere(array($this->_associationAliasField($foreignKey) => $sourceId))
             ->single(true);
 
-        if ($this->polymorphic()) {
-            $query->andWhere(array($this->_associationAliasField($this->foreignModel()) => $source->registryAlias()));
+        if ($conditions = $this->_polymorphicConditions()) {
+            $query->andWhere($conditions);
         }
 
         $this->_selectAssociationField($query, '*', $this->_associationAlias());
@@ -346,7 +375,7 @@ class HasOne extends Association {
  */
     public function eagerLoad(array $parentRows, array $containment) {
         $foreignKey = $this->foreignKey();
-        $parentIds = $this->_collectBatchKeys($parentRows, 'id');
+        $parentIds = $this->_collectBatchKeys($parentRows, $this->_sourceKey());
 
         $entitiesByForeignKey = [];
         foreach ($this->_batchKeyChunks($parentIds) as $parentIdChunk) {
@@ -381,7 +410,6 @@ class HasOne extends Association {
  */
     private function _buildBatchChunkQuery(array $parentIdChunk, array $containment) {
         $foreignKey = $this->foreignKey();
-        $source = $this->source();
         $target = $this->target();
 
         $targetQuery = $this->_queryBuilder(
@@ -396,8 +424,8 @@ class HasOne extends Association {
 
         $targetQuery->andWhere([$this->_associationAliasField($foreignKey) => $parentIdChunk]);
 
-        if ($this->polymorphic()) {
-            $targetQuery->andWhere([$this->_associationAliasField($this->foreignModel()) => $source->registryAlias()]);
+        if ($conditions = $this->_polymorphicConditions()) {
+            $targetQuery->andWhere($conditions);
         }
 
         $this->_selectAssociationField($targetQuery, '*', $this->_associationAlias());
@@ -419,7 +447,7 @@ class HasOne extends Association {
  * @return \Nata\ORM\Entity|array Row with the association property set.
  */
     public function mapBatchedResult($row, array $batch, array $containment) {
-        $sourceId = $this->_extractPropertyValue($row, 'id');
+        $sourceId = $this->_extractPropertyValue($row, $this->_sourceKey());
 
         $row[Inflector::singularize($this->propertyName())] = $sourceId !== null
             ? ($batch['map'][$sourceId] ?? null)
@@ -437,10 +465,9 @@ class HasOne extends Association {
  */
     public function of($entity, ?Closure $queryBuilder = null) {
         $foreignKey = $this->foreignKey();
-        $source = $this->source();
         $target = $this->target();
 
-        $sourceId = $this->_extractPropertyValue($entity, 'id');
+        $sourceId = $this->_extractPropertyValue($entity, $this->_sourceKey());
         if (!($sourceId > 0)) {
             return;
         }
@@ -460,18 +487,35 @@ class HasOne extends Association {
             $this->_associationAliasField($foreignKey) => $sourceId
         ]);
 
-        if ($this->polymorphic()) {
-            $query->andWhere([
-                $this->_associationAliasField($this->foreignModel()) => $source->registryAlias()
-            ]);
-            if ($this->_foreignAssociationName) {
-                $query->andWhere([
-                    $this->_associationAliasField($this->_foreignAssociationName) => $this->_name
-                ]);
-            }
+        if ($conditions = $this->_polymorphicConditions()) {
+            $query->andWhere($conditions);
         }
 
         return $query->first();
+    }
+
+/**
+ * Conditions on the target table of a polymorphic association: the source
+ * model and, with foreignAssociationName, the association's name, so that
+ * Logo and Cover of the same table, both in `files`, are told apart.
+ *
+ * Saving set both columns; reading (contain, its batch, matching) filtered
+ * only by the model, and gave the Logo's file to Cover.
+ *
+ * @return array Conditions, [] when the association is not polymorphic
+ */
+    protected function _polymorphicConditions() {
+        if (!$this->polymorphic()) {
+            return [];
+        }
+
+        $conditions = [
+            $this->_associationAliasField($this->foreignModel()) => $this->source()->registryAlias()
+        ];
+        if ($this->_foreignAssociationName) {
+            $conditions[$this->_associationAliasField($this->_foreignAssociationName)] = $this->_name;
+        }
+        return $conditions;
     }
 
 }

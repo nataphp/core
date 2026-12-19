@@ -49,6 +49,14 @@ protected $_table;
     protected $_matchings = [];
 
 /**
+ * Associations joined to the query, by alias: the JOIN type and the extra
+ * conditions of innerJoinWith() and leftJoinWith().
+ *
+ * @var array
+ */
+    protected $_joins = [];
+
+/**
  * Table instance.
  *
  * @var \Nata\ORM\Table
@@ -108,7 +116,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function contain($associations = null, ?callable $builder = null) {
+    public function contain($associations = null, callable|Entity|null $builder = null) {
         return $this->_mergeContain($associations, $builder);
     }
 
@@ -133,7 +141,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function matching($associations = null, ?callable $builder = null) {
+    public function matching($associations = null, callable|Entity|null $builder = null) {
         return $this->_mergeMatching(__FUNCTION__, $associations, $builder, false);
     }
 
@@ -144,7 +152,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function orMatching($associations = null, ?callable $builder = null) {
+    public function orMatching($associations = null, callable|Entity|null $builder = null) {
         return $this->_mergeMatching('matching', $associations, $builder, false, 'or');
     }
 
@@ -155,7 +163,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function notMatching($associations = null, ?callable $builder = null) {
+    public function notMatching($associations = null, callable|Entity|null $builder = null) {
         return $this->_mergeMatching(__FUNCTION__, $associations, $builder, true);
     }
 
@@ -166,7 +174,7 @@ protected $_table;
  * @param closure $builder Callable
  * @return \Nata\ORM\EagerLoader|array
  */
-    public function orNotMatching($associations = null, ?callable $builder = null) {
+    public function orNotMatching($associations = null, callable|Entity|null $builder = null) {
         return $this->_mergeMatching('notMatching', $associations, $builder, true, 'or');
     }
 
@@ -247,6 +255,8 @@ protected $_table;
  * In the array of an association, a list entry ('DishPortions') or a key
  * that starts with a capital letter ('DishPortions' => [...]) is an
  * association; the other keys (builder, entity, target...) are its options.
+ * At the top level, 'OR' and 'AND' are groups for matching(), whose
+ * contents are flattened on their own.
  *
  * @param array $associations Associations, as given to contain()
  * @param string $prefix Path of the parent association, with the dot
@@ -266,6 +276,13 @@ protected $_table;
 
             if (!is_array($value)) {
                 $flat[$prefix . $alias] = $value;
+                continue;
+            }
+
+            // matching(['OR' => ['Posts', 'Comments']]): a group of
+            // associations joined by OR/AND, not an association named "OR"
+            if ($prefix === '' && in_array(strtoupper($alias), ['OR', 'AND'], true)) {
+                $flat[$alias] = $this->_flatten($value);
                 continue;
             }
 
@@ -394,6 +411,11 @@ protected $_table;
  */
     public function prepareResult($row) {
         $associations = $this->_table->associations();
+
+        foreach (array_keys($this->_joins) as $alias) {
+            $row = $associations->get($alias)->mapJoinedResult($row);
+        }
+
         $containments = $this->_getNormalized('containments');
         foreach ($containments as $alias => $containment) {
             $association = $associations->get($alias);
@@ -458,6 +480,47 @@ protected $_table;
 
         }
 
+    }
+
+/**
+ * Join a belongsTo or hasOne association to the query, to filter, sort or
+ * select by its columns, and load it from the same query.
+ *
+ * @param string $alias Association name
+ * @param array $conditions Extra conditions of the JOIN, as where() takes them
+ * @param string $type `inner` or `left`
+ * @return void
+ * @throws \MissingAssociationException If there is no such association
+ * @throws \LogicException If the association cannot be joined
+ */
+    public function joinWith(string $alias, array $conditions = [], string $type = 'inner') {
+        $association = $this->_table->associations()->get($alias);
+        $association->assertJoinable();
+        $this->_joins[$alias] = ['type' => $type, 'conditions' => $conditions];
+    }
+
+/**
+ * Associations joined with innerJoinWith() and leftJoinWith().
+ *
+ * @return array JOIN type and conditions, by association name
+ */
+    public function joins() {
+        return $this->_joins;
+    }
+
+/**
+ * Add the JOINs of the joined associations, and their columns when the
+ * query selects the table's own columns by itself.
+ *
+ * @param \Nata\ORM\Query $query Query builder instance
+ * @param bool $selectFields Whether to select the joined tables' columns
+ * @return void
+ */
+    public function buildJoinQuery(Query $query, bool $selectFields) {
+        $associations = $this->_table->associations();
+        foreach ($this->_joins as $alias => $join) {
+            $associations->get($alias)->joinQuery($query, $join['type'], $join['conditions'], $selectFields);
+        }
     }
 
 /**

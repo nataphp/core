@@ -767,7 +767,7 @@ class BelongsToMany extends Association {
         if (!$junctionTable = $this->junction()) {
             if ($comparison === 'matching') {
                 $sourceQuery->andWhere([
-                    $this->source()->aliasField('id') => '-1'
+                    $this->source()->aliasField($this->_sourceKey()) => '-1'
                 ]);
             }
             return $sourceQuery;
@@ -782,7 +782,9 @@ class BelongsToMany extends Association {
 
         $junctionTableQuery = $junctionTable
             ->query()
-            ->select($junctionTable->aliasField($foreignKey));
+            ->select($junctionTable->aliasField($foreignKey))
+            // NOT IN () with a NULL in the list is never true
+            ->where([$junctionTable->aliasField($foreignKey) . ' !=' => null]);
 
         // Entity
         if ($associations['entity']) {
@@ -796,7 +798,7 @@ class BelongsToMany extends Association {
         // Add subquery only if query builder is being used or nested associations are referenced
         if ($associations['builder'] || $associations['associations']) {
             $targetQuery = $target->query()
-                ->select($this->_associationAliasField('id'))
+                ->select($this->_associationAliasField($this->_targetKey()))
                 ->from($target->table(), $this->_associationAlias());
 
             $targetQuery = $this->_queryBuilder('matching', $associations, $targetQuery)
@@ -814,7 +816,7 @@ class BelongsToMany extends Association {
         }
 
         return [
-            $sourceQuery->aliasField('id', $this->source()->table()) . $clause => $junctionTableQuery
+            $sourceQuery->aliasField($this->_sourceKey(), $this->source()->table()) . $clause => $junctionTableQuery
         ];
     }
 
@@ -826,7 +828,7 @@ class BelongsToMany extends Association {
  * @return \Nata\ORM\Query
  */
     public function buildQuery(Query $sourceQuery, $containment) {
-        $this->_selectAssociationField($sourceQuery, 'id');
+        $this->_selectAssociationField($sourceQuery, $this->_sourceKey());
     }
 
 /**
@@ -854,7 +856,7 @@ class BelongsToMany extends Association {
             ->select($this->_associationAliasField('*'))
             ->from($target->table(), $this->_associationAlias());
 
-        $sourceId = $this->_extractPropertyValue($entity, 'id');
+        $sourceId = $this->_extractPropertyValue($entity, $this->_sourceKey());
         if (empty($sourceId)) {
             return $this->_setTargetQuery($entity, new ResultSet($query, []));
         }
@@ -864,7 +866,7 @@ class BelongsToMany extends Association {
                 'table' => $junctionTable->table(),
                 'alias' => $junctionTable->alias(),
                 'conditions' => $junctionTable->aliasField($foreignKey) . ' = ' . $sourceId
-            ])->andWhere($this->_associationAliasField('id') . ' = ' . $junctionTable->aliasField($targetForeignKey));
+            ])->andWhere($this->_associationAliasField($this->_targetKey()) . ' = ' . $junctionTable->aliasField($targetForeignKey));
 
         if ($this->polymorphicTarget()) {
             $query->andWhere([$junctionTable->aliasField($this->targetForeignModel()) => $target->registryAlias()]);
@@ -910,7 +912,7 @@ class BelongsToMany extends Association {
             return null;
         }
 
-        $parentIds = $this->_collectBatchKeys($parentRows, 'id');
+        $parentIds = $this->_collectBatchKeys($parentRows, $this->_sourceKey());
 
         $childrenBySourceId = [];
         foreach ($this->_batchKeyChunks($parentIds) as $parentIdChunk) {
@@ -1049,7 +1051,7 @@ class BelongsToMany extends Association {
             ->select($this->_associationAliasField('*'))
             ->from($target->table(), $this->_associationAlias());
 
-        $sourceId = $this->_extractPropertyValue($entity, 'id');
+        $sourceId = $this->_extractPropertyValue($entity, $this->_sourceKey());
         if (empty($sourceId)) {
             return new ResultSet($query, []);
         }
@@ -1058,7 +1060,7 @@ class BelongsToMany extends Association {
             'table' => $junctionTable->table(),
             'alias' => $junctionTable->alias(),
             'conditions' => $junctionTable->aliasField($foreignKey) . ' = ' . $sourceId
-        ])->andWhere($this->_associationAliasField('id') . ' = ' . $junctionTable->aliasField($targetForeignKey));
+        ])->andWhere($this->_associationAliasField($this->_targetKey()) . ' = ' . $junctionTable->aliasField($targetForeignKey));
 
         if ($this->_through) {
             $this->_attachJoinData($query, $junctionTable);
@@ -1098,7 +1100,7 @@ class BelongsToMany extends Association {
                 ]);
         }
 
-        $sourceId = $this->_extractPropertyValue($entity, 'id');
+        $sourceId = $this->_extractPropertyValue($entity, $this->_sourceKey());
         if (empty($sourceId)) {
             return new ResultSet($query, []);
         }
@@ -1149,7 +1151,7 @@ class BelongsToMany extends Association {
         }, $primaryKeys);
 
         return $query->andWhere([
-            $target->aliasField('id') => $primaryKeys
+            $target->aliasField($this->_targetKey()) => $primaryKeys
         ])->all()->toArray();
     }
 
@@ -1173,7 +1175,7 @@ class BelongsToMany extends Association {
         }
 
         $entities = $query->andWhere([
-            $target->aliasField('id') => $targetIds
+            $target->aliasField($this->_targetKey()) => $targetIds
         ])->all()->toArray();
 
         foreach ($entities as $entity) {

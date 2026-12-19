@@ -197,19 +197,17 @@ class HasMany extends Association {
 
         // Update/Clear instead of deleting the record
         $update = [$this->foreignKey() => null];
-        $conditions = [$this->foreignKey() => $sourceEntity->id];
+        $conditions = $this->_ownedConditions($sourceEntity);
         if ($this->polymorphic()) {
             $update[$this->foreignModel()] = null;
-            $conditions[$this->foreignModel()] = $sourceEntity->source();
             if ($this->_foreignAssociationName) {
                 $update[$this->_foreignAssociationName] = null;
-                $conditions[$this->_foreignAssociationName] = $this->_name;
             }
         }
 
         if (!$foreignEntities->isEmpty()) {
             foreach ($foreignEntities as $foreignEntity) {
-                $conditions[$fieldName . ' NOT IN'][] = (is_numeric($foreignEntity->id) ? $foreignEntity->id : -1);
+                $conditions[$fieldName . ' NOT IN'][] = ($foreignEntity->get($fieldName) ?? -1);
             }
         }
 
@@ -268,7 +266,9 @@ class HasMany extends Association {
 
         $targetQuery = $target->query()
             ->select($this->_associationAliasField($foreignKey))
-            ->from($target->table(), $this->_associationAlias());
+            ->from($target->table(), $this->_associationAlias())
+            // NOT IN () with a NULL in the list is never true
+            ->where([$this->_associationAliasField($foreignKey) . ' !=' => null]);
 
         if ($this->polymorphic()) {
             $targetQuery->andWhere([
@@ -291,7 +291,7 @@ class HasMany extends Association {
         }
 
         return [
-            $sourceQuery->aliasField('id', $source->table()) . $clause => $targetQuery
+            $sourceQuery->aliasField($this->_sourceKey(), $source->table()) . $clause => $targetQuery
         ];
     }
 
@@ -303,7 +303,7 @@ class HasMany extends Association {
  * @return \Nata\ORM\Query
  */
     public function buildQuery(Query $sourceQuery, $containment) {
-        $this->_selectAssociationField($sourceQuery, 'id');
+        $this->_selectAssociationField($sourceQuery, $this->_sourceKey());
     }
 
 /**
@@ -322,7 +322,7 @@ class HasMany extends Association {
             ->select($this->_associationAliasField('*'))
             ->from($target->table(), $this->_associationAlias());
 
-        $sourceId = $this->_extractPropertyValue($entity, 'id');
+        $sourceId = $this->_extractPropertyValue($entity, $this->_sourceKey());
         if (empty($sourceId)) {
             return $this->_setTargetQuery($entity, new ResultSet($query, []));
         }
@@ -359,7 +359,7 @@ class HasMany extends Association {
         }
 
         $foreignKey = $this->foreignKey();
-        $parentIds = $this->_collectBatchKeys($parentRows, 'id');
+        $parentIds = $this->_collectBatchKeys($parentRows, $this->_sourceKey());
 
         $childrenByForeignKey = [];
         foreach ($this->_batchKeyChunks($parentIds) as $parentIdChunk) {
@@ -449,7 +449,7 @@ class HasMany extends Association {
             ->select($this->_associationAliasField('*'))
             ->from($target->table(), $this->_associationAlias());
 
-        $sourceId = $this->_extractPropertyValue($entity, 'id');
+        $sourceId = $this->_extractPropertyValue($entity, $this->_sourceKey());
         if (empty($sourceId)) {
             return new ResultSet($query, []);
         }

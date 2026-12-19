@@ -27,6 +27,7 @@ use Nata\ORM\Exception\InvalidEntityException;
 use Nata\ORM\Table;
 use Closure;
 use InvalidArgumentException;
+use LogicException;
 use UnexpectedValueException;
 
 class BelongsTo extends Association {
@@ -243,7 +244,7 @@ class BelongsTo extends Association {
         $targetQuery = $this->query();
 
         $targetQuery
-            ->select($this->_associationAliasField('id'))
+            ->select($this->_associationAliasField($this->_targetKey()))
             ->from($target->table(), $associationAlias);
 
         $targetQuery = $this->_queryBuilder('matching', $associations, $targetQuery);
@@ -256,6 +257,14 @@ class BelongsTo extends Association {
 
         $conditions = ['AND' => []];
         $conditions['AND'][] = [$sourceQuery->aliasField($foreignKey, $this->source()->table()) . $clause => $targetQuery];
+        if ($comparison === 'notMatching' && !$this->polymorphic()) {
+            // a row without a foreign key has no associated record either;
+            // NULL NOT IN () is not true, so it has to be asked for
+            $conditions = ['OR' => [
+                [$sourceQuery->aliasField($foreignKey, $this->source()->table()) . $clause => $targetQuery],
+                [$sourceQuery->aliasField($foreignKey, $this->source()->table()) => null],
+            ]];
+        }
         if ($this->polymorphic()) {
             if ($entity && $entity->id) {
                 $conditions = ['AND' => []];
@@ -265,6 +274,41 @@ class BelongsTo extends Association {
         }
 
         return $conditions;
+    }
+
+/**
+ * A belongsTo can be joined, unless it is polymorphic: its target table
+ * changes from row to row.
+ *
+ * @return void
+ * @throws \LogicException If it is polymorphic
+ */
+    public function assertJoinable() {
+        if ($this->polymorphic()) {
+            throw new LogicException(sprintf(
+                'The association "%s" is a polymorphic belongsTo and cannot be joined: its table depends on each row. Load it with contain().',
+                $this->_name
+            ));
+        }
+    }
+
+/**
+ * JOIN target ON Target.primary_key = Source.foreign_key.
+ *
+ * @param \Nata\ORM\Query $sourceQuery Source table query
+ * @param string $type `inner` or `left`
+ * @param array $conditions Extra conditions of the JOIN
+ * @param bool $selectFields Whether to select the target's columns
+ * @return void
+ */
+    public function joinQuery(Query $sourceQuery, string $type, array $conditions, bool $selectFields) {
+        $this->assertJoinable();
+        $on = [$this->_equalColumns(
+            $sourceQuery,
+            $this->_associationAliasField($this->_targetKey()),
+            $this->source()->aliasField($this->foreignKey())
+        )];
+        $this->_joinTarget($sourceQuery, $type, $on, $conditions, $selectFields);
     }
 
 /**

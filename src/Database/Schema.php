@@ -479,14 +479,27 @@ class Schema {
         }
 
         if ($value === null) {
-            return static::$_runtimeCache[$this->_tableName][$key] ?? null;
+            return static::$_runtimeCache[$this->_cacheKey()][$key] ?? null;
         }
 
         if ($merge) {
-            $value = array_merge(static::$_runtimeCache[$this->_tableName][$key] ?? [], $value);
+            $value = array_merge(static::$_runtimeCache[$this->_cacheKey()][$key] ?? [], $value);
         }
 
-        return static::$_runtimeCache[$this->_tableName][$key] = $value;
+        return static::$_runtimeCache[$this->_cacheKey()][$key] = $value;
+    }
+
+/**
+ * Key of this table in the runtime cache: the connection and the table.
+ *
+ * By the table alone, two connections with a table of the same name (a
+ * second database, or the test databases of a suite) read each other's
+ * columns, and saving dropped the columns the other table did not have.
+ *
+ * @return string
+ */
+    private function _cacheKey(): string {
+        return $this->_connection->getConfigName() . '.' . $this->_tableName;
     }
 
 /**
@@ -495,7 +508,7 @@ class Schema {
  * @return $this
  */
     public function reset() {
-        static::$_runtimeCache[$this->_tableName] = [];
+        static::$_runtimeCache[$this->_cacheKey()] = [];
         return $this;
     }
 
