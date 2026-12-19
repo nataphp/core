@@ -34,7 +34,7 @@ trait KnownIssues {
         'FORM-9' => 'timezone: the server timezone is always preselected, even for an empty value',
         'FORM-11' => 'datetime: a date part with "/" is refused even in its own dateFormat (trailing space in the format, Validation::date)',
         'FORM-12' => 'time: no parse; the model gets the text as typed, and "9:05" is refused',
-        'FORM-13' => 'color/range: the browser cannot leave these inputs empty, so an empty value comes back as #000000 or the middle of the range',
+        'FORM-13' => 'range: the browser cannot leave this input empty, so an empty value comes back as the middle of the range',
         'FORM-14' => 'input with maxLength cuts the value it shows, so an over-long model value is saved cut',
         'FORM-15' => '__toString() of an option element with an empty value throws a TypeError',
         'FORM-16' => 'optgroups on checkbox or radio: OptionGroup::id() does not exist',

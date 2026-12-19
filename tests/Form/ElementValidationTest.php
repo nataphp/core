@@ -158,6 +158,7 @@ class ElementValidationTest extends TestCase {
             // Color
             'color long' => [['type' => 'color'], '#a1B2c3', true],
             'color short' => [['type' => 'color'], '#fff', true],
+            'color without #' => [['type' => 'color'], 'A1b2C3', true],
             'color name' => [['type' => 'color'], 'red', false],
             'color bad hex' => [['type' => 'color'], '#ggg', false],
             'color array' => [['type' => 'color'], ['#fff'], false],

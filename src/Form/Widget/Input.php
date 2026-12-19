@@ -40,7 +40,6 @@ class Input extends Widget {
         'date' => 'date',
         'datetime' => 'datetime-local',
         'datetimelocal' => 'datetime-local',
-        'color' => 'color',
         'range' => 'range',
         'search' => 'search',
         'phone' => 'tel',

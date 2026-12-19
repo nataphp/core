@@ -460,6 +460,7 @@ element's page.
 | rating | `.form-rating` | RateYo, needs jQuery | [rating](elements/rating.md) |
 | upload | `.form-file-uploader` | Dropzone (lazy) | [upload](elements/upload.md) |
 | visual options | `input[data-image]`, `input[data-color]` (radio/checkbox) | none | [radio](elements/radio.md), [checkbox](elements/checkbox.md) |
+| colour picker | `input[data-nata-color]` | none | [color](elements/color.md) |
 
 Behaviour worth knowing at page level:
 
@@ -519,6 +520,7 @@ yourself are in bold).
 | `data-*` (all) | `input.form-input-mask` | InputMask options | `mask.js` |
 | `data-*` (all) | `.form-rating` | RateYo options (`data-read-only`) | `rating.js` |
 | `data-image`, `data-color` | radio/checkbox | builds visual panels | `visualoptions.js` |
+| `data-nata-color`, `data-swatches` | `input` | colour picker, its swatches (JSON list) | `colorpicker.js` |
 | `data-*` (all), `data-upload-token`, `data-clickable`, `data-param-name` | `.form-file-uploader` | uploader options ([elements/upload.md](elements/upload.md)) | `Upload.js` |
 
 The scripts also write some: `data-submit-bound`, `data-changes-bound`,

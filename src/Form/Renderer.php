@@ -48,6 +48,7 @@ class Renderer {
  */
     protected static $_widgets = [
         'input' => \Nata\Form\Widget\Input::class,
+        'color' => \Nata\Form\Widget\Color::class,
         'range' => \Nata\Form\Widget\Range::class,
         'search' => \Nata\Form\Widget\Search::class,
         'phone' => \Nata\Form\Widget\Phone::class,
@@ -75,7 +76,7 @@ class Renderer {
  */
     protected static $_inputTypes = [
         'text', 'email', 'number', 'decimal', 'fiscal_id', 'postal', 'url', 'month', 'week',
-        'time', 'date', 'datetime', 'datetimelocal', 'color', 'name', 'autocomplete', 'input',
+        'time', 'date', 'datetime', 'datetimelocal', 'name', 'autocomplete', 'input',
     ];
 
 /**

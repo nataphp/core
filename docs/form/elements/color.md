@@ -1,8 +1,15 @@
 # Color (`'element' => 'color'`)
 
 Class `Nata\Form\Element\Color`, extends [`Input`](input.md). A colour
-picker: `<input type="color">`, the browser's own swatch and picker. It posts
-a hexadecimal colour (`#ff0000`) and the model gets that string.
+field: a text input with the hexadecimal colour and a square of it on the
+left, which `nata.form.js` turns into the core's picker. It posts `#rrggbb`
+(or nothing) and the model gets that string.
+
+The picker is the same in every browser: a saturation/brightness square, a
+hue strip, the new colour over the current one (a click on the current one
+goes back to it), H/S/B, R/G/B and hexadecimal fields, the screen eyedropper
+where the browser has one (Chrome, Edge), the element's swatches, and
+**None** / **Cancel** / **OK**.
 
 ## Example
 
@@ -13,6 +20,7 @@ public function initialize() {
         'element' => 'color',
         'label' => __('Brand colour'),
         'value' => '#2563eb',
+        'swatches' => ['#2563eb', '#16a34a', '#dc2626', '#0f172a'],
     ]);
 }
 ```
@@ -23,58 +31,82 @@ public function initialize() {
 
 ## Options
 
-The options of [Input](input.md#options); Color adds none. Addons
-(`prepend`, `append`…) work, but the length rules, `placeholder` and
-`multiple` make no sense on a colour input.
+The options of [Input](input.md#options), and:
+
+| Option | Type | Default | |
+|---|---|---|---|
+| `swatches` | `string[]` | `[]` | Colours offered under the picker (`#rgb` or `#rrggbb`, any case; kept as `#rrggbb`). Anything else throws an `InvalidArgumentException`. |
+
+The browser's own picker instead of the core's: `'attrs' => ['type' =>
+'color']` (it keeps the limits below, under **Browser picker**).
 
 ## Validation
 
-- `^#(?:[0-9a-fA-F]{3}){1,2}$`: `#` and 3 or 6 hexadecimal digits, any case.
+- `^#(?:[0-9a-fA-F]{3}){1,2}$` after the parse: 3 or 6 hexadecimal digits.
   Error: **"It must be a valid hexadecimal color code (ex: #000000)."**
 - No alpha (`#rrggbbaa`), no `rgb()`, no colour names.
-- No constraint attribute besides `required` (`type="color"` is not a text
-  type, so no `minlength`/`maxlength`/`pattern`, and no counter).
+- `required` works: the field can be empty.
 
 ## Value
 
-- Posted → model: as the browser sends it, which is always `#rrggbb` in
-  lowercase. No parse or format of its own.
-- Model → field: as stored. The browser needs `#rrggbb`: a stored `#f00`
-  or `#FF0000` passes the server's rule, but the browser shows `#f00` as
-  black (an invalid value for it).
-- Empty: a colour input always has a value; with no value the browser shows
-  black and **posts `#000000`**. So `required` never fails from the browser,
-  and "no colour" cannot be chosen.
+- Posted → model: `F00`, `#f00`, `#FF0000` and ` #ff0000 ` are all saved as
+  `#ff0000` (`Color::normalize()`). Anything else is kept as posted and
+  refused by the validation.
+- Model → field: normalized the same way, so a stored `#F00` shows as
+  `#ff0000`.
+- Empty: posts `''`. The picker's **None** empties the field; it is not
+  shown when the field is required.
 
 ## Rendering
 
-Widget `input`, `type="color"`, theme class `input.color` (in `nata`
-`h-10 w-20 cursor-pointer rounded-lg border … p-1`; in `daisyui` `input
-input-bordered w-20 p-1`).
+Widget `color` (`Nata\Form\Widget\Color`), `type="text"`, theme class
+`input.color` (in `nata` the input's classes with `w-36 font-mono`; in
+`daisyui` `input input-bordered w-36 font-mono`).
 
 ```html
-<div class="form-group f-brand_color w-full mb-5">
-  <div class="nata-field-head mb-1.5"><label for="f-brand_color" class="…">Brand colour</label></div>
-  <input id="f-brand_color" name="f[brand_color]" type="color" value="#2563eb" class="h-10 w-20 …" aria-describedby="f-brand_color-error">
-  <div id="f-brand_color-error" class="nata-field-error"><span data-nata-form-error-message></span></div>
-</div>
+<input id="f-brand_color" name="f[brand_color]" type="text" value="#2563eb" class="w-36 … font-mono …"
+  data-nata-color autocomplete="off" spellcheck="false" maxlength="7"
+  data-swatches="[&quot;#2563eb&quot;,&quot;#16a34a&quot;]">
 ```
 
 ## Client side
 
-No script of its own; the picker is the browser's.
+`components/colorpicker.js` in `nata.form.js` (`nata.form.components.colorPicker`):
+
+- A click on the field, or ArrowDown, opens the picker; the field can still be
+  typed in, and the picker follows.
+- Every move writes the field and fires `input`. **OK**, Enter or a click
+  outside keep the colour; **Cancel** or Escape put the first one back.
+  Closing with a new value fires `change` (live validation, change tracking
+  and `showWhen` see it).
+- Keyboard: arrows move in the square and the hue strip (Shift: 10 at a
+  time), and step the number fields.
+- The picker is one element for the page, in the top layer (Popover API), so
+  modals and `overflow: hidden` do not cut it; inside a `<dialog>` it opens
+  in the dialog.
+- `<input type="color" data-nata-color>` is turned into the text field,
+  keeping its value.
+- Colours of the picker: CSS variables `--nata-colorpicker-bg`, `-fg`,
+  `-muted`, `-border`, `-accent` on `.nata-colorpicker` (e.g. for a dark
+  theme).
+- `colorPicker.open(input)` and `colorPicker.close(keep)` open and close it
+  from a script.
+
+Texts (translatable with `generate_i18n_js`): Color picker, Saturation and
+brightness, Saturation, Brightness, Hue, New, Current, Hexadecimal, Pick a
+color from the screen, None, Cancel, OK.
+
+## Browser picker
+
+With `'attrs' => ['type' => 'color']` the field is `<input type="color">`:
+
+- the browser's picker, which differs a lot between browsers (Firefox on
+  Windows opens the old Windows dialog);
+- it cannot be empty: with no value it shows black and **posts `#000000`**,
+  so `required` never fails;
+- it needs `#rrggbb`: the format above takes care of a stored `#f00`.
 
 ## Tips
 
-- **Store 6-digit lowercase** (`#2563eb`): give the default that way and, for
-  older data, normalise it in `format`, e.g.
-  `'format' => fn ($v) => is_string($v) && preg_match('/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i', $v, $m) ? strtolower("#$m[1]$m[1]$m[2]$m[2]$m[3]$m[3]") : (is_string($v) ? strtolower($v) : $v)`.
-- **An optional colour**: pair it with a checkbox ("Use a custom colour") and
-  show the picker with `showWhen`, or treat `#000000` as "none" in a `parse`
-  if black is never a real choice: `fn ($v) => $v === '#000000' ? '' : $v`.
-  Return `''`, not `null`: a parse that returns `null` is ignored and the
-  posted value is kept.
-- **Hex typed by hand**: a [text](text.md) with
-  `'match' => '/^#[0-9a-fA-F]{6}$/'` (sent to the browser as
-  `pattern="#[0-9a-fA-F]{6}"`).
-- Choosing among a few fixed colours: a [radio](radio.md) of the colours.
+- Choosing among a few fixed colours only: a [radio](radio.md) of the
+  colours.

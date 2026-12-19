@@ -480,7 +480,7 @@ parent and its purpose. The family decides the widget: every child of
 | [`baseTime`](elements/baseTime.md) | `BaseTime` | `Input` | Base class of the date and time types; not used on its own. |
 | [`checkbox`](elements/checkbox.md) | `Checkbox` | `Element` | One checkbox, or a list of them (`multiple`). |
 | [`chosen`](elements/chosen.md) | `Chosen` | `Select` | Select enhanced with Chosen.js. |
-| [`color`](elements/color.md) | `Color` | `Input` | Colour picker; a hex colour (`#fff`, `#a1b2c3`). |
+| [`color`](elements/color.md) | `Color` | `Input` | Colour field with the core's picker; a hex colour, saved as `#rrggbb`. |
 | [`country`](elements/country.md) | `Country` | `Select` | Select of countries. |
 | [`date`](elements/date.md) | `Date` | `BaseTime` | A date, in the locale's format, with the date picker. |
 | [`datetime`](elements/datetime.md) | `Datetime` | `BaseTime` | A date and time (`datetime-local`). |

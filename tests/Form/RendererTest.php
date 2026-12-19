@@ -8,6 +8,7 @@
 namespace Nata\Test\Form;
 
 use FormException;
+use InvalidArgumentException;
 use Nata\Core\Configure;
 use Nata\Core\Plugin;
 use Nata\Form\Form;
@@ -265,6 +266,29 @@ class RendererTest extends TestCase {
 
         $this->assertStringContainsString('type="text"', $html);
         $this->assertStringContainsString('inputmode="numeric"', $html);
+    }
+
+    public function testColorIsATextInputForThePicker(): void {
+        $html = $this->_control(['type' => 'color', 'name' => 'brand', 'value' => '#F00', 'swatches' => ['#2563EB', '16a34a']]);
+
+        $this->assertStringContainsString('type="text"', $html);
+        $this->assertStringContainsString('value="#ff0000"', $html);
+        $this->assertStringContainsString('data-nata-color', $html);
+        $this->assertStringContainsString('maxlength="7"', $html);
+        $this->assertStringContainsString('data-swatches="[&quot;#2563eb&quot;,&quot;#16a34a&quot;]"', $html);
+        $this->assertStringContainsString('font-mono', $html);
+    }
+
+    public function testColorCanBeTheBrowsersPicker(): void {
+        $html = $this->_control(['type' => 'color', 'name' => 'brand', 'value' => '#2563eb', 'attrs' => ['type' => 'color']]);
+
+        $this->assertStringContainsString('type="color"', $html);
+        $this->assertStringNotContainsString('data-nata-color', $html);
+    }
+
+    public function testColorSwatchesMustBeHexadecimal(): void {
+        $this->expectException(InvalidArgumentException::class);
+        $this->_control(['type' => 'color', 'name' => 'brand', 'swatches' => ['red']]);
     }
 
     public function testAnotherWidget(): void {

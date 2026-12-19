@@ -3,6 +3,37 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.10.0 (2026-12-19)
+
+### Breaking
+
+- The `color` element is a text input (`type="text"`, `data-nata-color`)
+  with the core's colour picker, instead of `<input type="color">`. It can
+  be empty now (it posted `#000000`), so `required` works, and a value typed
+  as `F00` or `#ABC` is saved as `#ff0000` / `#aabbcc`; a stored value is
+  shown the same way. Its theme class `input.color` is the input's with
+  `w-36 font-mono` (it was a 5rem colour swatch): an app that set its own
+  `input.color` for the swatch should change it. The browser's picker, with
+  its old limits, is still there with `'attrs' => ['type' => 'color']`.
+
+### Added
+
+- Colour picker (`components/colorpicker.js` in `nata.form.js`): a
+  saturation/brightness square, a hue strip, new and current colour, H/S/B,
+  R/G/B and hexadecimal fields, the screen eyedropper where the browser has
+  one, swatches, None / Cancel / OK, keyboard control. The same in every
+  browser, in the top layer (above modals). Styles in `nata.form.css`, with
+  CSS variables for its colours. See
+  [docs/form/elements/color.md](docs/form/elements/color.md).
+- `color` option `swatches`: colours offered under the picker.
+- `Color::normalize($value)`: a hexadecimal colour as `#rrggbb` in
+  lowercase, or null.
+- Widget `color` (`Nata\Form\Widget\Color`).
+
+### Fixed
+
+- An empty `color` field came back as `#000000` (FORM-13).
+
 ## 3.9.0 (2026-12-19)
 
 ### Breaking

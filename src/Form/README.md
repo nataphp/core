@@ -474,7 +474,8 @@ numeric keyboard lacks) and `phone` is `type="tel"`.
 Core widgets (`Nata\Form\Widget\*`):
 
 `input` (every text-like type), `textarea`, `select` (optgroups, multiple),
-`checkboxes`, `radios`, `toggle`, `hidden`, `static`, `phone` (prefix select +
+`checkboxes`, `radios`, `toggle`, `hidden`, `static`, `color` (text input for
+the colour picker), `phone` (prefix select +
 input), `password` (show-password button), `upload`, `editor`,
 `autocomplete`, `location`, `rating`, `button`.
 

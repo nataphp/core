@@ -160,7 +160,6 @@ class RoundTripTest extends TestCase {
  */
     public static function empties(): array {
         $issues = [
-            'color' => 'FORM-13',
             'range' => 'FORM-13',
             'timezone' => 'FORM-9',
         ];
@@ -235,6 +234,18 @@ class RoundTripTest extends TestCase {
             return 'instant ' . date('Y-m-d H:i:s', strtotime($value));
         }
         return $value;
+    }
+
+/**
+ * A colour typed by hand (`F00`, `#ABC`) is saved as #rrggbb in lowercase.
+ */
+    public function testATypedColorIsSavedAsSixLowercaseDigits(): void {
+        foreach (['F00' => '#ff0000', '#ABC' => '#aabbcc', ' #2563EB ' => '#2563eb'] as $typed => $saved) {
+            $entity = $this->_entity(null);
+            $form = $this->_form(['element' => 'color', 'name' => 'x'], $entity, ['x' => $typed]);
+            $this->assertTrue($form->isValid(), (string)$form->elements()->get('x')->error());
+            $this->assertSame($saved, $entity->get('x'));
+        }
     }
 
 /**

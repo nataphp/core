@@ -26,6 +26,7 @@ import rating        from './components/rating.js';
 import mask          from './components/mask.js';
 import location      from './components/location.js';
 import visualOptions from './components/visualoptions.js';
+import colorPicker   from './components/colorpicker.js';
 
 const components = {
     datetime,
@@ -36,10 +37,11 @@ const components = {
     mask,
     location,
     visualOptions,
+    colorPicker,
 
     /**
      * Initialize all form UI components (datetime pickers, autocomplete, file upload,
-     * rich-text editor, rating, input masks, location maps, and visual options).
+     * rich-text editor, rating, input masks, location maps, visual options and colour pickers).
      * Can be called again after dynamic content insertion (e.g. new group rows).
      */
     init() {
@@ -51,6 +53,7 @@ const components = {
         mask.init();
         location.init();
         visualOptions.init();
+        colorPicker.init();
     }
 };
 
