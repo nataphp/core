@@ -44,7 +44,7 @@ application's `public/nata/`.
 | Folder | |
 | --- | --- |
 | `Http`, `Routing`, `Controller` | Requests and responses, middleware, the router ([routing guide](src/Routing/README.md)), controllers and components |
-| `Database`, `ORM` | Connections and the query builder (on Doctrine DBAL), tables, entities, associations and behaviors |
+| `Database`, `ORM` | Connections and the query builder (on Doctrine DBAL), tables, entities, associations and behaviors ([queries guide](docs/orm/queries.md)) |
 | `Form` | Form building, elements and validation |
 | `View` | Smarty views, helpers and templates |
 | `Auth` | Authentication and authorization, password hashing |
@@ -53,6 +53,11 @@ application's `public/nata/`.
 | `FilesystemManager` | File storage on local disk or S3-compatible stores |
 | `Console`, `Command`, `Cron`, `Service` | Console commands, scheduled jobs, long-running services |
 | `I18n`, `Utility`, `Collection`, `Event`, `Async` | Translation and dates, helpers (Hash, Inflector, Validation, Security...), collections ([guide](src/Collection/README.md)), events, fibers |
+
+[CLAUDE.md](CLAUDE.md) is a quick reference of what the framework does and how
+it behaves where it is not obvious, written for coding agents. An
+application loads it from its own `CLAUDE.md` with
+`@vendor/nataphp/core/CLAUDE.md`.
 
 ## Tests
 

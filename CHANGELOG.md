@@ -31,6 +31,12 @@ This file starts at 1.1.5; earlier versions are described by their commits.
   `contain()` take an entity as second argument, e.g.
   `->matching('Tags', $tag)`, as the loader already did: the signature said
   `callable` and threw a `TypeError`.
+- `CLAUDE.md`: what the framework does and how it behaves where it is not
+  obvious, for coding agents. An application loads it from its own
+  `CLAUDE.md` with `@vendor/nataphp/core/CLAUDE.md`.
+- `docs/orm/queries.md`: conditions, finders, `contain()`, `matching()` and
+  its groups, `innerJoinWith()`, primary keys, polymorphic associations, and
+  the differences from CakePHP.
 
 ### Fixed
 
