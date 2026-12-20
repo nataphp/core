@@ -58,13 +58,12 @@ class Enum extends Behavior {
  *   ```php
  *   $lists = [
  *       'priority' => [
- *           'strategy' => 'lookup',
+ *           'strategy' => 'const', // or 'config', 'database'; none with 'values'
  *           'prefix' => 'PRIORITY',
  *           'field' => 'priority',
+ *           // The error of a value not in the list (an entity never takes one)
  *           'errorMessage' => 'Invalid priority',
- *           // Create application rule to ensure only valid enum value can be saved.
- *           'applicationRules' => true,
- *           // Allow saving field without any enum value.
+ *           // Accept an empty value ('' from a form with nothing chosen, or null)
  *           'allowEmpty' => false
  *       ],
  *   ];
@@ -91,9 +90,10 @@ class Enum extends Behavior {
  * - `strategy`: Strategy name.
  * - `prefix`: Prefix in use (defaults to alias name).
  * - `field`: Field name (defaults to alias name).
- * - `errorMessage`: Error message.
- * - `applicationRules`: Create application rule to ensure only valid enum value can be saved.
- * - `allowEmpty`: Allow saving field without any enum value.
+ * - `errorMessage`: Error of an entity given a value not in the list; the
+ *      value is always checked, and an entity with an error is not saved.
+ * - `allowEmpty`: Accept an empty value ('' or null).
+ * - `applicationRules`: Ignored (the value is always checked).
  * - `values`: Normally, the strategy is the responsably for obtaining the list of values
  *      but, as an alternative, you can pass the values passed directly, bypassing the strategy.
  *
@@ -285,7 +285,22 @@ class Enum extends Behavior {
             $values = array_values($values);
         }
 
-        return new EnumSet($alias, $values);
+        return new EnumSet($alias, $values, [
+            'allowEmpty' => $config['allowEmpty'],
+            'errorMessage' => $config['errorMessage'],
+        ]);
+    }
+
+/**
+ * The text of a value of a list.
+ *
+ * @param string $alias List name.
+ * @param mixed $value Value.
+ * @return string|null The text, or null for a value not in the list.
+ */
+    public function getEnumText(string $alias, $value): ?string {
+        $item = $this->enum($alias)->get($value);
+        return $item ? $item->getText() : null;
     }
 
 /**

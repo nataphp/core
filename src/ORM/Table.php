@@ -1801,7 +1801,11 @@ class Table extends NataObject implements Listener {
             $entity = $this->newEntity($entity);
         }
 
-        $this->dispatchEvent('Model.beforeDelete', ['entity' => $entity, 'options' => $options]);
+        // A listener that returns false (or stops the event) cancels the delete, as in save()
+        $event = $this->dispatchEvent('Model.beforeDelete', ['entity' => $entity, 'options' => $options]);
+        if ($event && $event->isStopped()) {
+            return false;
+        }
 
         [$primaryKey] = (array)$this->primaryKey();
         $primaryKeyValue = $entity->get($primaryKey);
@@ -1817,9 +1821,14 @@ class Table extends NataObject implements Listener {
             ->limit(1)
             ->execute();
 
+        // Nothing was deleted (the row was already gone): no afterDelete
+        if ($rowCount === 0) {
+            return false;
+        }
+
         $this->dispatchEvent('Model.afterDelete', ['entity' => $entity, 'options' => $options]);
 
-        return $rowCount > 0;
+        return true;
     }
 
 /**

@@ -64,7 +64,7 @@ class AssociationFixesTest extends TestCase {
         $query = $this->replies()->find()->select(['Replies.thread_id'])->groupBy('Replies.thread_id');
         $this->assertSame(3, $query->count()); // v1.4.0: 2
 
-        $having = $this->replies()->find()->select(['Replies.thread_id', 'total' => 'COUNT(*)'])
+        $having = $this->replies()->find()->select(['Replies.thread_id', 'COUNT(*) AS total'])
             ->groupBy('Replies.thread_id')->having('COUNT(*) > 1');
         $this->assertSame(1, $having->count());
 

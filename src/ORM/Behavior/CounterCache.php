@@ -112,6 +112,13 @@ class CounterCache extends Behavior {
  */
     protected $_ignoreDirty = [];
 
+/**
+ * The foreign keys of each entity being saved before the save, by entity and association.
+ *
+ * @var array<int, array<string, array>>
+ */
+    protected $_originalKeys = [];
+
 
 /**
  * beforeSave callback.
@@ -131,6 +138,11 @@ class CounterCache extends Behavior {
         $associations = $this->_table->associations();
         foreach ($this->_config as $assoc => $settings) {
             $assoc = $associations->get($assoc);
+
+            // The foreign key before this save: save() cleans the entity before
+            // afterSave(), and a row moved to another parent left the old one's count
+            $this->_originalKeys[spl_object_id($entity)][$assoc->getName()] = $entity->extractOriginal((array)$assoc->foreignKey(), true);
+
             foreach ($settings as $field => $config) {
                 if (is_int($field)) {
                     continue;
@@ -168,6 +180,7 @@ class CounterCache extends Behavior {
 
         $this->_processAssociations($event, $entity);
         $this->_ignoreDirty = [];
+        unset($this->_originalKeys[spl_object_id($entity)]);
     }
 
 /**
@@ -231,7 +244,8 @@ class CounterCache extends Behavior {
         $primaryKeys = (array)$assoc->bindingKey();
         $updateConditions = array_combine($primaryKeys, $countConditions);
 
-        $countOriginalConditions = $entity->extractOriginal($foreignKeys, true);
+        $countOriginalConditions = $this->_originalKeys[spl_object_id($entity)][$assoc->getName()]
+            ?? $entity->extractOriginal($foreignKeys, true);
         if ($countOriginalConditions !== []) {
             $updateOriginalConditions = array_combine($primaryKeys, $countOriginalConditions);
         }

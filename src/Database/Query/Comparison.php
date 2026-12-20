@@ -144,6 +144,13 @@ class Comparison {
         if ($this->_sql === null) {
             $this->_sql = '';
 
+            // A function on the left ($exp->gt($func->count(), 2)): its values come first
+            $fieldParams = [];
+            if ($this->_field instanceof FunctionExpression) {
+                $fieldParams = $this->_field->getParams();
+                $this->_field = $this->_field->getSql();
+            }
+
             $value = $this->_prepareValue($this->_value);
 
             if ($this->_type === 'unary') {
@@ -158,6 +165,9 @@ class Comparison {
                 $this->_sql = sprintf('%s %s %s', $this->_field, $this->_operator, $value);
             }
 
+            if ($fieldParams) {
+                $this->_params = array_merge($fieldParams, $this->_params);
+            }
         }
 
         return $this->_sql;
@@ -258,6 +268,10 @@ class Comparison {
             $sql = $value->sql();
             $this->_mergeParams($value->params());
             $value = '(' . $sql . ')';
+        // Function
+        } elseif ($value instanceof FunctionExpression) {
+            $this->_mergeParams($value->getParams());
+            $value = $value->getSql();
         // Case expression
         } elseif ($value instanceof CaseExpression || $value instanceof QueryExpression) {
             $this->_mergeParams($value->getParams());

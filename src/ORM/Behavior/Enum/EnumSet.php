@@ -47,16 +47,33 @@ class EnumSet extends IteratorIterator implements JsonSerializable {
  */
     protected $_index = 0;
 
+/**
+ * Whether an empty value (null or '') is accepted.
+ *
+ * @var bool
+ */
+    protected $_allowEmpty = false;
+
+/**
+ * Message of the error for a value not in the list, or null for the default.
+ *
+ * @var string|null
+ */
+    protected $_errorMessage = null;
+
 
 /**
  * Constructor.
  *
  * @param string $alias List alias
  * @param array $values Enum list values
+ * @param array $options `allowEmpty` (bool) and `errorMessage` (string|null) of the list.
  * @return void
  */
-    public function __construct(string $alias, array $values) {
+    public function __construct(string $alias, array $values, array $options = []) {
         $this->_alias = $alias;
+        $this->_allowEmpty = !empty($options['allowEmpty']);
+        $this->_errorMessage = $options['errorMessage'] ?? null;
         foreach ($values as $value => $text) {
             $values[$value] = $text instanceof EnumItem ?
                 $text : new EnumItem($value, $text);
@@ -122,6 +139,24 @@ class EnumSet extends IteratorIterator implements JsonSerializable {
     public function except(array $values) {
         $index = array_flip($values);
         return new EnumSet($this->_alias, array_diff_key($this->_values, $index));
+    }
+
+/**
+ * Whether an empty value (null or '') is accepted.
+ *
+ * @return bool
+ */
+    public function allowEmpty(): bool {
+        return $this->_allowEmpty;
+    }
+
+/**
+ * Message of the error for a value not in the list, or null for the default.
+ *
+ * @return string|null
+ */
+    public function errorMessage(): ?string {
+        return $this->_errorMessage;
     }
 
 /**

@@ -16,10 +16,13 @@
 
 namespace Nata\Database;
 
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Nata\Database\Query\Comparison;
 use Nata\Database\Query\QueryExpression;
+use Nata\Database\Query\FunctionExpression;
 use Nata\Database\Query\QueryFunction;
 use BadMethodCallException;
 use Closure;
@@ -189,10 +192,10 @@ class Query {
 /**
  * Get function instance.
  *
- * @return \Nata\Database\QueryFunction
+ * @return \Nata\Database\Query\QueryFunction
  */
     public function func() {
-        return new QueryFunction($this->getConnection());
+        return QueryFunction::create($this->getConnection());
     }
 
 /**
@@ -605,17 +608,33 @@ class Query {
                 $select = $sql;
             } elseif ($select instanceof QueryExpression) {
                 $select = $select->getSql();
-            } elseif ($select instanceof QueryFunction) {
-                $select = (string) $select;
+            } elseif ($select instanceof FunctionExpression) {
+                $this->getParameterManager()->add($select->getParams(), 'select');
+                $select = $select->getSql();
             } elseif ($select instanceof Closure) {
                 $select = $select($this);
+            } elseif (!is_int($key) && is_string($select)) {
+                // A string under a key is a column, never SQL: 'SUM(price)' was bound as a
+                // value and selected the text "SUM(price)", and reading it as SQL would let
+                // whatever reaches the value (a request field) into the query
+                if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/', $select)) {
+                    throw new InvalidArgumentException(sprintf(
+                        'select(): "%s" under the alias "%s" is not a column name. Write an expression with its alias as one string, select([\'%s AS %s\']), or as a closure, select([\'%s\' => fn() => \'%s\'])',
+                        $select, $key, $select, $key, $key, $select
+                    ));
+                }
+                $select = $this->_quoteColumn($select);
             } elseif (!is_int($key)) {
+                // a number, a boolean or null: a value
                 $this->getParameterManager()->add($select, 'select');
                 $select = '?';
             }
-
             if (!is_int($key)) {
-               $select .= ' AS ' . $key;
+                // The alias is written into the SQL: only a name
+                if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string)$key)) {
+                    throw new InvalidArgumentException(sprintf('select(): the alias "%s" is not a valid name (letters, digits and _)', $key));
+                }
+                $select .= ' AS ' . $this->_quoteColumn((string)$key);
             }
 
             $selects[$key] = $select;
@@ -1153,13 +1172,23 @@ class Query {
         }
 
         if (!empty($fields)) {
-            if (!is_array($fields)) {
+            // order($func->sum('total'), 'DESC'), or [$expr, 'Orders.id' => 'ASC']
+            if ($fields instanceof FunctionExpression) {
+                $fields = [$fields];
+            } elseif (!is_array($fields)) {
                 $fields = [$fields => $sort];
             }
 
             foreach ($fields as $field => $direction) {
                 $order = null;
-                if (is_int($field)) {
+                if (is_int($field) && $direction instanceof FunctionExpression) {
+                    $sort = strtoupper($sort);
+                    if (!in_array($sort, ['ASC', 'DESC'], true)) {
+                        throw new InvalidArgumentException(sprintf('order(): "%s" is not ASC or DESC', $sort));
+                    }
+                    $this->getParameterManager()->add($direction->getParams(), 'orderBy');
+                    $order = $direction->getSql() . ' ' . $sort;
+                } elseif (is_int($field)) {
                     $order = $direction;
                 } elseif (is_array($direction)) {
                     $field = $this->_orderByField($field, $direction);
@@ -1200,13 +1229,14 @@ class Query {
             ));
         }
 
+        // FIELD() of MySQL, written for every database: the position of the value
+        // in the list, 0 for a value not in it
         $values = array_values((array)$values);
-        $placeholders = implode(
-            ',',
-            array_fill(0, count($values), '?')
-        );
-
-        $sql = sprintf('FIELD(%s,%s)', $this->_quoteColumn($field), $placeholders);
+        $sql = 'CASE ' . $this->_quoteColumn($field);
+        foreach (array_keys($values) as $position) {
+            $sql .= ' WHEN ? THEN ' . ($position + 1);
+        }
+        $sql .= ' ELSE 0 END';
 
         $this->getParameterManager()->add($values, 'orderBy');
 
@@ -1277,7 +1307,8 @@ class Query {
         $this->_type = 2;
         $tableSpec = $table;
         if ($table !== null && $alias !== null && $alias !== '') {
-            $tableSpec = $table . ' ' . $alias;
+            // With AS: SQLite accepts an alias in UPDATE only after AS, MySQL and PostgreSQL either way
+            $tableSpec = $table . ' AS ' . $alias;
         }
         $this->_loadBuilder()->update((string)$tableSpec);
         return $this;
@@ -1510,15 +1541,42 @@ class Query {
 
         if ($this->is('select')) {
             $params = $parameters->getPrepared();
+            $types = $this->_parameterTypes($params);
             $stmt = $this->_connection->getDoctrineConnection()->prepare($sql);
             foreach ($params as $param => $value) {
-                $stmt->bindValue($param, $value);
+                $stmt->bindValue($param, $value, $types[$param] ?? ParameterType::STRING);
             }
             return $stmt->executeQuery()->fetchAllAssociative();
         }
 
         $params = $parameters->getPrepared(true);
-        return $this->_connection->executeQuery($sql, $params)->rowCount();
+        return $this->_connection->executeQuery($sql, $params, $this->_parameterTypes($params))->rowCount();
+    }
+
+/**
+ * The types the values are bound with.
+ *
+ * Every value is bound as text, except in SQLite, where an integer or a
+ * boolean is bound as an integer: SQLite does not convert a text compared
+ * with an expression that has no column type, so `COUNT(*) > '1'` was never
+ * true. MySQL converts the text to the type of the other side; binding an
+ * integer there would compare a text column as numbers instead ('01' = 1, and
+ * no index).
+ *
+ * @param array $params Values.
+ * @return array<int|string, \Doctrine\DBAL\ParameterType> Types by parameter key.
+ */
+    protected function _parameterTypes(array $params): array {
+        if (!($this->_connection->getDoctrineConnection()->getDatabasePlatform() instanceof SQLitePlatform)) {
+            return [];
+        }
+        $types = [];
+        foreach ($params as $key => $value) {
+            if (is_int($value) || is_bool($value)) {
+                $types[$key] = ParameterType::INTEGER;
+            }
+        }
+        return $types;
     }
 
 /**

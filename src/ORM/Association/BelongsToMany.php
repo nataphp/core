@@ -796,10 +796,14 @@ class BelongsToMany extends Association {
         }
 
         // Add subquery only if query builder is being used or nested associations are referenced
-        if ($associations['builder'] || $associations['associations']) {
+        // ... or when the association has its own conditions, as contain() applies them
+        if ($associations['builder'] || $associations['associations'] || $this->conditions()) {
             $targetQuery = $target->query()
                 ->select($this->_associationAliasField($this->_targetKey()))
                 ->from($target->table(), $this->_associationAlias());
+            if ($conditions = $this->conditions()) {
+                $targetQuery->andWhere($conditions);
+            }
 
             $targetQuery = $this->_queryBuilder('matching', $associations, $targetQuery)
                 ->eagerLoader()

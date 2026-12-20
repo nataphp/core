@@ -46,11 +46,23 @@ propose a change to the core instead of a workaround in the app.
   and permission scopes: group alternatives in `['OR' => […]]` instead.
 - `['field' => null]` is `IS NULL`; an empty `IN` list matches nothing. Never
   pass null to mean "no filter": leave the condition out.
+  `['field IS' => $value]` is `IS NULL` or `=`, whichever the value needs.
+- Operators (any case): `= != <> < <= > >= LIKE NOT LIKE IN NOT IN BETWEEN
+  NOT BETWEEN IS IS NOT`; anything else after the field throws (since 3.11).
+  Groups: `OR`, `AND`, `NOT`; a closure gets a `QueryExpression`.
+- In `select()`, a string under a key is a **column** (`['author' => 'Authors.name']`);
+  anything else there throws. Write expressions with `$query->func()`
+  (`['total' => $func->sum('Orders.total')]`, arguments are columns, text
+  values go through `$func->value()`), never by putting values into SQL
+  strings. See [docs/orm/queries.md](docs/orm/queries.md).
 - To filter by an association use `matching()`: it is an `IN (subquery)`, so
   rows never repeat and `count()` is right. To sort or select by a belongsTo
   or hasOne, use `innerJoinWith()`/`leftJoinWith()`, which also load it.
   `contain()` only loads (one batched query per association) and cannot sort
-  the main rows. See [docs/orm/queries.md](docs/orm/queries.md).
+  the main rows. An association's `conditions` apply in all three (in
+  `matching()` and joins since 3.11). See [docs/orm/queries.md](docs/orm/queries.md).
+- The junction row of a belongsToMany is in `_joinData` only with the
+  association option `through`.
 - A contained hasMany is a `ResultSet` (iterable, `Countable`), never an
   array: iterate it or call `->toArray()`; do not cast it with `(array)`.
 - The primary key is the one the Table declares in `$_primaryKey`, or `id`;
@@ -69,7 +81,8 @@ propose a change to the core instead of a workaround in the app.
     `null` still matches any unique index and logs a deprecation; declare it
     on every table (typically `false` in the app's base table, `true` on a
     Translate `*_i18n` table);
-  - a `beforeSave` that returns `false` cancels the save (since 2.0.0);
+  - a `beforeSave` that returns `false` cancels the save (since 2.0.0), a
+    `beforeDelete` that returns `false` the delete (since 3.11);
   - give a JSON column an array: a string is encoded a second time.
 - A unique index gives no friendly error (a DBAL exception): check before
   saving, and lock the parent row (`SELECT … FOR UPDATE`) when requests race.
@@ -78,7 +91,10 @@ propose a change to the core instead of a workaround in the app.
 - There is no `patchEntity()`: `set()` the fields, or `fill($data)` with the
   entity's `$_fillable` for untrusted input. In `afterSave()` the entity is
   clean: use `cleaned('field')` or `hasChanged('field')`, or compare in
-  `beforeSave()`.
+  `beforeSave()`. `hasChanged()` is a value replaced by another: on an
+  insert it is false; `cleaned()` and `wasNew()` tell what was inserted.
+- `Enum`: an entity refuses a value not in the list (an error, and the save
+  fails); `allowEmpty` lets `''` through; `$entity->field_text` is the text.
 - Saving a hasMany with `dependent` and the default `compare` strategy
   deletes the associated rows that were not submitted; without `dependent`
   their foreign key is set to NULL. A submitted child `id` is adopted, i.e.
@@ -90,7 +106,9 @@ propose a change to the core instead of a workaround in the app.
   it.
 - Translate: when `_locale` is not set it takes `I18n::locale()` ('en' in the
   CLI): set it in `beforeSave()`. A null translation is not saved: delete the
-  `_i18n` row yourself.
+  `_i18n` row yourself. Reads follow the `I18n::locale()` of each query
+  (since 3.11), falling back to its language, `defaultLocale`, the source
+  locale.
 - Transactions: `$table->connection()->transactional(fn() => …)`; inner ones
   nest as savepoints.
 

@@ -719,7 +719,8 @@ class Association extends NataObject {
         $alias = $this->_associationAlias();
         $target = $this->target();
 
-        $sourceQuery->join($target->table(), $alias, array_merge($on, $conditions), $type);
+        // The association's own conditions belong to the join, as contain() applies them
+        $sourceQuery->join($target->table(), $alias, array_merge($on, (array)$this->conditions(), $conditions), $type);
 
         if ($selectFields) {
             // a string under a key would be a bound value: write the column

@@ -243,6 +243,11 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
         $this->_className = get_class($this);
         $this->_enumSets = $options['enum'];
 
+        // A list of names (['title', 'body']) is the same as a map of names to true
+        if ($this->_fillable && array_is_list($this->_fillable)) {
+            $this->_fillable = array_fill_keys($this->_fillable, true);
+        }
+
         if (!empty($options['source'])) {
             $this->source($options['source']);
         }
@@ -420,8 +425,10 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
         if ($value !== null && $this->_enumSets && isset($this->_enumSets[$p])) {
             $txtProp = $p . '_text';
             $enum = $this->_enumSets[$p];
-            if (!$enum->isValid($value)) {
-                $this->errors($p, sprintf(
+            if ($value === '' && $enum->allowEmpty()) {
+                // nothing chosen: no value and no text
+            } elseif (!$enum->isValid($value)) {
+                $this->errors($p, $enum->errorMessage() ?? sprintf(
                     'Value "%s" is invalid. Valid values: "%s".',
                     $value,
                     implode('", "', array_keys($enum->get()))
@@ -429,9 +436,11 @@ class Entity extends NataObject implements JsonSerializable, ArrayAccess {
                 return false;
             }
 
-            $this->_properties[$txtProp] = $enum->get($value)->text;
-            $this->_propertiesList[$txtProp] = 1;
-            $this->_virtual[] = $txtProp;
+            if ($item = $enum->get($value)) {
+                $this->_properties[$txtProp] = $item->text;
+                $this->_propertiesList[$txtProp] = 1;
+                $this->_virtual[] = $txtProp;
+            }
         }
 
         $originalExists = isset($this->_originalList[$p]);

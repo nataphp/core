@@ -18,6 +18,7 @@ namespace Nata\Database\Query;
 
 use Nata\Database\Query;
 use Nata\Database\Query\Comparison;
+use InvalidArgumentException;
 use UnexpectedValueException;
 use Closure;
 use Nata\Utility\Text;
@@ -73,12 +74,19 @@ class QueryExpression {
 /**
  * Constructor.
  *
- * @param Comparison|QueryExpression|CaseExpression|string|array $conditions Conditions
- * @param \Nata\Database\Connection $connection DB connection.
+ * A closure receives a new expression (and the query) and returns it, as in
+ * `$query->where(fn($exp) => $exp->gt('price', 10))`.
+ *
+ * @param Closure|Comparison|QueryExpression|CaseExpression|string|array $conditions Conditions
+ * @param string $conjunction AND or OR.
+ * @param \Nata\Database\Query|null $query Query the expression belongs to.
  */
-    public function __construct(Comparison|QueryExpression|CaseExpression|string|array $conditions = [], string $conjunction = 'AND', ?Query $query = null) {
+    public function __construct(Closure|Comparison|QueryExpression|CaseExpression|string|array $conditions = [], string $conjunction = 'AND', ?Query $query = null) {
         $this->_conjunction = strtoupper($conjunction);
         $this->_query = $query;
+        if ($conditions instanceof Closure) {
+            $conditions = [$conditions];
+        }
         if ($conditions) {
             $this->add($conditions);
         }
@@ -454,6 +462,13 @@ class QueryExpression {
             } elseif (in_array($index, ['OR', 'AND'])) {
                 $expr = new QueryExpression($arg, $index, $this->_query);
                 $append .= $this->_wrapSqlExpression($expr);
+            } elseif ($index === 'NOT') {
+                // NOT negates its conditions, joined by AND: ['NOT' => ['a' => 1, 'b' => 2]] is NOT (a AND b)
+                $expr = new QueryExpression($arg, 'AND', $this->_query);
+                if ($exprSql = $expr->getSql()) {
+                    $append .= 'NOT (' . $exprSql . ')';
+                    $this->_mergeParams($expr->getParams());
+                }
             } else {
                 $comparison = $this->_getComparison($index, $arg);
                 $append .= $comparison->getSql();
@@ -543,6 +558,7 @@ class QueryExpression {
         $fieldOperator = trim($fieldOperator);
 
         [$field, $operator] = Text::explode(' ', $fieldOperator, false, 2, '');
+        $operator = strtoupper(preg_replace('/\s+/', ' ', trim($operator)));
         $field = $this->_column($field);
 
         // IN
@@ -578,11 +594,21 @@ class QueryExpression {
                 return new Comparison(null, $value, Comparison::EXISTS, 'unary', Comparison::PREFIX);
             case Comparison::NEXISTS:
                 return new Comparison(null, $value, Comparison::NEXISTS, 'unary', Comparison::PREFIX);
-            default:
+            case '':
+            case Comparison::EQ:
+            // 'parent_id IS' => $value: IS NULL for null (above), = for any other value
+            case 'IS':
                 return new Comparison($field, $value, Comparison::EQ);
+            case 'IS NOT':
+                return new Comparison($field, $value, Comparison::NEQ);
+            default:
+                // An unknown operator was read as "=": 'a + b >' => 3 became a = 3
+                throw new InvalidArgumentException(sprintf(
+                    'Unknown operator "%s" in the condition "%s": write the expression as a string, or use a closure',
+                    $operator,
+                    $fieldOperator
+                ));
         }
-
-        return null;
     }
 
 /**

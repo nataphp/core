@@ -540,7 +540,7 @@ class Tree extends Behavior {
             throw new InvalidArgumentException("The 'for' key is required for find('children')");
         }
 
-        if ($query->clause('order') === null) {
+        if (empty($query->clause('order'))) {
             $query->order([$left => 'ASC']);
         }
 
@@ -694,11 +694,22 @@ class Tree extends Behavior {
     public function getLevel($entity) {
         $config = $this->config();
 
-        $this->_ensureFields($entity);
-
         if ($entity === null) {
             return false;
         }
+
+        if (!($entity instanceof Entity)) {
+            [$primaryKey] = (array)$this->_table->primaryKey();
+            $entity = $this->_table->find()
+                ->select([$config['left'], $config['right']])
+                ->where([$this->_table->aliasField($primaryKey) => $entity])
+                ->first();
+            if ($entity === null) {
+                return false;
+            }
+        }
+
+        $this->_ensureFields($entity);
 
         $query = $this->_table->find('all')->andWhere([
             $config['left'] . ' <' => $entity[$config['left']],

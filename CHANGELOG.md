@@ -3,6 +3,94 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.11.0 (2026-12-20)
+
+### Breaking
+
+- In `select()`, a string under a key is a column name, checked and quoted:
+  `select(['author' => 'Authors.name'])`. Any other string there throws an
+  `InvalidArgumentException`: it was bound as a value, so
+  `'total' => 'SUM(price)'` selected the text "SUM(price)" without an error.
+  The key (the alias) must be a name, and is quoted. Write an expression
+  with `$query->func()`, a closure, or as one string with its alias
+  (`'SUM(price) AS total'`). A number, a boolean or null under a key is
+  still a bound value.
+- `$query->func()` returns a builder whose methods return a new
+  `FunctionExpression`: the old `QueryFunction` kept one expression that
+  each call replaced, wrote its arguments and alias into the SQL as they
+  were given, and took an alias argument (`sum('total', 'alias')`); use the
+  key of `select()` for the alias.
+- A condition whose operator is not one the ORM knows throws an
+  `InvalidArgumentException`; it was read as `=` (`'a + b >' => 3` became
+  `a = 3`). Write such an expression as a raw string or a closure.
+- `'field IS NOT' => $value` with a value other than null is `<>`; it was
+  `=`.
+- `Table::delete()` returns false, and runs no `afterDelete`, when the row
+  was already gone; a `beforeDelete` that returns false (or stops the
+  event) cancels the delete, as `beforeSave` cancels a save.
+- The `conditions` of an association apply in `matching()`,
+  `notMatching()`, `innerJoinWith()` and `leftJoinWith()`, as in
+  `contain()`: a query that relied on them being ignored finds fewer rows.
+- VersionedHistory passes the snapshot to a JSON `snapshot` column as an
+  array: it was encoded twice (NATAPHP-28). An app's own
+  `EntityVersions::beforeSave` that decoded it is no longer needed.
+- Translate reads the current `I18n::locale()` on every query: the first
+  locale of the request was kept for every later query.
+
+### Added
+
+- SQL functions with `$query->func()`: `count`, `sum`, `avg`, `min`, `max`,
+  `coalesce`, `concat`, `lower`, `upper`, `length`, `trim`, `substring`,
+  `locate`, `round`, `abs`, `mod`, `greatest`, `least`, `now`, `dateAdd`,
+  `dateSub`, `dateDiff`, `value` and `call`, usable in `select()`, in
+  conditions, in `having()` and in `order()`. Arguments are columns
+  (checked and quoted) or bound values, never SQL. A builder per server
+  (`QueryFunction\MySql`, `QueryFunction\Sqlite`) is chosen by the platform
+  of the connection, takes from Doctrine's platform what it writes per
+  server, and `QueryFunction::register()` sets an application's own. See
+  [docs/orm/queries.md](docs/orm/queries.md).
+- `order()` takes a `FunctionExpression`: `order($func->sum('total'), 'DESC')`.
+- `['NOT' => […]]` groups in conditions.
+- `where()`, `andWhere()`, `orWhere()` and `having()` take a closure at the
+  top level: `->where(fn($exp) => $exp->gt('price', 10))`.
+- `Enum` lists: `allowEmpty` accepts `''` (a form with nothing chosen),
+  `errorMessage` is the entity's error, and `getText($list, $value)` (it
+  called a method that did not exist).
+- Tests for the ORM: conditions, query building, save and delete with their
+  events, associations, and the Enum, Translate, VersionedHistory,
+  CounterCache and Tree behaviors (`tests/ORM/COVERAGE.md` lists what is
+  covered).
+
+### Fixed
+
+- SQLite: an integer or a boolean is bound as an integer, so a comparison
+  with an aggregate (`HAVING COUNT(*) > ?`) is true when it should be; it was
+  bound as text, which SQLite never finds greater than a number. Other
+  databases still get text (MySQL compares a text column as numbers when
+  given an integer).
+- Operators in lower case (`'name like'`, `'id in'`) were read as `=`.
+- `UPDATE` with the table alias failed on SQLite (`UPDATE notes Notes`): it
+  is written with `AS`.
+- `orderByField()` used MySQL's `FIELD()`; it is a `CASE` that every
+  database runs, with the same order (Translate failed on SQLite).
+- `Entity::$_fillable` as a list of names (`['title', 'body']`), as its
+  documentation shows, made `fill()` take nothing.
+- The junction subquery of a belongsToMany `matching()` left out the
+  association's `conditions` unless a builder was given.
+- VersionedHistory declared a return type of `App\Model\Entity\EntityVersion`,
+  a class of the application: without it every save failed. It reads the
+  primary key the table declares, not `id`, and restores a snapshot that
+  was encoded twice.
+- Translate wrote the field name and the locales into its SQL: they are
+  bound. It used `id` as the primary key, ignored the model column of a
+  polymorphic translation table, and ranked a fallback language
+  (`pt` for `pt-BR`) above the locale asked for.
+- CounterCache did not recount the old parent of a row moved to another
+  one: `save()` cleans the entity before `afterSave()`, and the old foreign
+  key was read from it.
+- Tree: `find('children')` did not sort by the left value when the query
+  had no order, and `getLevel()` with a primary key failed.
+
 ## 3.10.0 (2026-12-19)
 
 ### Breaking

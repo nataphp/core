@@ -247,6 +247,11 @@ class BelongsTo extends Association {
             ->select($this->_associationAliasField($this->_targetKey()))
             ->from($target->table(), $associationAlias);
 
+        // The association's own conditions, as contain() applies them
+        if ($conditions = $this->conditions()) {
+            $targetQuery->andWhere($conditions);
+        }
+
         $targetQuery = $this->_queryBuilder('matching', $associations, $targetQuery);
         $targetQuery = $targetQuery->eagerLoader()->buildMatchQuery($targetQuery);
 

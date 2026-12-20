@@ -270,6 +270,11 @@ class HasMany extends Association {
             // NOT IN () with a NULL in the list is never true
             ->where([$this->_associationAliasField($foreignKey) . ' !=' => null]);
 
+        // The association's own conditions, as contain() applies them
+        if ($conditions = $this->conditions()) {
+            $targetQuery->andWhere($conditions);
+        }
+
         if ($this->polymorphic()) {
             $targetQuery->andWhere([
                 $this->_associationAliasField($this->foreignModel()) => $source->registryAlias()

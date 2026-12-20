@@ -34,7 +34,74 @@ $query = $this->Posts->find()
 - `['field' => null]` is `IS NULL`, `['field !=' => null]` is `IS NOT NULL`;
   an empty `IN` list matches nothing (since 1.4.0). To mean "no filter",
   leave the key out: never pass null.
+- `['field IS' => $value]` is `IS NULL` for null and `=` for any other
+  value, `IS NOT` the same with `IS NOT NULL` and `<>`: one condition for a
+  value that may be null (`'parent_id IS' => $parentId`).
+- The operators: `=`, `!=` or `<>`, `<`, `<=`, `>`, `>=`, `LIKE`,
+  `NOT LIKE`, `IN`, `NOT IN`, `BETWEEN`, `NOT BETWEEN` (with
+  `[$from, $to]`), `IS`, `IS NOT`, in any case (`'name like'`, since 3.11).
+  Any other text after the field throws an `InvalidArgumentException` (it
+  was read as `=`): write such an expression as a raw string.
+- Groups: `['OR' => […]]`, `['AND' => […]]` and `['NOT' => […]]` (since
+  3.11), nested as deep as needed. A list inside a group is one condition
+  with its own conditions joined by AND:
+  `['OR' => [['a' => 1, 'b' => 2], ['c' => 3]]]` is `(a AND b) OR c`. As in
+  SQL, `NOT (category = 'fruit')` is not true for a row whose category is
+  NULL.
+- A closure gets a `QueryExpression` and returns it, at the top or in a
+  group (top level since 3.11):
+  `->where(fn($exp) => $exp->gt('price', 10)->isNull('deleted'))`.
 - A string at a numeric index is raw SQL: `['Posts.closed_at IS NULL', 'Posts.id' => 1]`.
+- In `select()`, a string under a key is a **column**, checked and quoted:
+  `select(['author' => 'Authors.name'])`. Any other string there throws (since
+  3.11; it was bound as a value, so `'total' => 'SUM(price)'` selected the
+  text "SUM(price)"), and the key must be a name. An expression is a
+  function of `$query->func()`, a closure that returns SQL, or one string
+  with its alias: `select(['SUM(Orders.total) AS total'])`. Never put request
+  data in an unkeyed string or a closure: they are SQL.
+
+## SQL functions: `$query->func()`
+
+```php
+$query = $this->Orders->find();
+$func = $query->func();
+$query->select([
+    'Orders.customer_id',
+    'orders' => $func->count(),
+    'spent' => $func->coalesce($func->sum('Orders.total'), 0),
+    'label' => $func->concat('Customers.name', $func->value(' – '), 'Customers.city'),
+])
+    ->innerJoinWith('Customers')
+    ->where(['Orders.created >=' => $func->dateSub($func->now(), 30, 'days')])
+    ->groupBy('Orders.customer_id')
+    ->having(fn($exp) => $exp->gt($func->count(), 2))
+    ->order($func->sum('Orders.total'), 'DESC');
+```
+
+- Each method returns a new, immutable `FunctionExpression`. It goes in
+  `select()` (under its alias), as the value of a condition, on either side
+  of the comparisons of a closure (`$exp->gt($expr, 2)`), and in
+  `order($expr, 'DESC')`.
+- Arguments: a string is a **column** (checked and quoted), a number, a
+  boolean or null is bound, a text value is `$func->value('text')`, and an
+  expression, a `QueryExpression` or a subquery is nested. No argument is
+  ever written into the SQL as it was given.
+- Functions: `count($column = '*', $distinct = false)`, `sum`, `avg`, `min`,
+  `max`, `coalesce(...)`, `concat(...)`, `lower`, `upper`, `length`
+  (characters), `trim($x, 'both'|'leading'|'trailing', $char = null)`,
+  `substring($x, $start, $length = null)`, `locate($x, $substring)`,
+  `round($x, $decimals)`, `abs`, `mod($a, $b)`, `greatest(...)`,
+  `least(...)`, `now()`, `dateAdd($date, $amount, $unit)`,
+  `dateSub($date, $amount, $unit)` (units `seconds` … `years`),
+  `dateDiff($date1, $date2)` (days), `value($v)`, and `call('NAME', [...])`
+  for any other function (the name is checked).
+- Each server writes some of these its own way. The builder is chosen by
+  the platform of the connection (`QueryFunction\MySql`,
+  `QueryFunction\Sqlite`, the base `QueryFunction` for the others), and the
+  base takes from Doctrine's platform what Doctrine already writes per
+  server (`concat`, `length`, `trim`, `substring`, `locate`, `mod`, `now`,
+  the dates). An application adds functions of its server with a subclass:
+  `QueryFunction::register(MySQLPlatform::class, MyFunctions::class)`.
 
 ## Finders
 
@@ -56,7 +123,12 @@ $posts = $this->Posts->find()->contain(['Authors', 'Comments', 'Comments.Authors
   (`['Comments' => ['Authors']]`) is the same (arrays since 2.0.0).
 - A builder narrows or sorts the associated rows:
   `contain('Comments', fn($query) => $query->where(['Comments.approved' => 1]))`.
-  The association option `sort` (or `order`) gives a default order.
+  The association option `sort` (or `order`) gives a default order, and its
+  `conditions` apply in `contain()`, `matching()` and the joins alike
+  (`matching()` and the joins ignored them before 3.11).
+- The row of the junction table of a belongsToMany is in `_joinData` only
+  when the association names its table with `through`
+  (`belongsToMany('Tags', ['through' => 'PostTags'])`).
 - A belongsTo or hasOne is an entity or `null` on the singular property
   (`$post->author`); a hasMany or belongsToMany is a `ResultSet`
   (iterable, `Countable`, `->toArray()`), never a plain array: do not cast it
@@ -211,3 +283,6 @@ $this->hasOne('Cover', [/* the same options */]);
 | Default junction table of `belongsToMany('Tags')` on posts | `posts_tags` (alphabetical) | `post_tags` (singular source + target) |
 | `where()` | adds | adds (replaced before 1.2.0) |
 | `patchEntity()` | yes | no: `set()` the fields, or `fill()` with `$_fillable` |
+| `select(['alias' => 'SQL'])` | an expression | a column only; an expression is `$query->func()`, a closure or `'SQL AS alias'` |
+| `func()` | `FunctionsBuilder`, translated by the driver's compiler | a builder per server, the dialect from Doctrine's platform |
+| `_joinData` of a belongsToMany | always | with `through` only |

@@ -82,13 +82,6 @@ class Translate extends Behavior {
     protected $_propertyName = '__i18n__';
 
 /**
- * Locale list.
- *
- * @var array
- */
-    protected static $_localeList = [];
-
-/**
  * Loaded context variants, memoized per request as [locale][field][context] => content.
  *
  * Keyed by locale because I18n::locale() can change mid request while this behavior
@@ -241,82 +234,67 @@ class Translate extends Behavior {
 /**
  * Create sub query.
  *
+ * The content of the field in the first locale of _getLocalesList() that has
+ * one. Every value is bound: none is written into the SQL.
+ *
  * @param \Nata\ORM\Table $translationTable Translation table instance
  * @param string $field Field name
+ * @param \Nata\ORM\Query $query Query of the translated table
  * @return \Nata\ORM\Query
  */
     private function _buildFieldSubQuery($translationTable, $field, $query) {
-        $foreignKey = $this->foreignKey();
-        $baseLocale = (string)I18n::sourceLocale();
-        $defaultLocale = $this->config('defaultLocale');
-        $locale = $this->locale();
-        $userLocale = (string)I18n::locale();
-        $allowEmptyTranslations = $this->config('allowEmptyTranslations');
+        $locales = $this->_getLocalesList();
         $aliasedContent = $translationTable->aliasField('content');
         $aliasedLocale = $translationTable->aliasField('locale');
+        [$primaryKey] = (array)$this->_table->primaryKey();
 
-        $subQuery = $translationTable->find()
-            ->select($aliasedContent)
-            ->orderByField($aliasedLocale, $this->_getLocalesList())
-            ->limit(1);
-
-        $where = $translationTable->aliasField($foreignKey) . ' = ' . $query->aliasField('id', $this->_table->table());
-        $where .= " AND " . $translationTable->aliasField('field') . " = '{$field}'";
-
+        $conditions = [
+            $translationTable->aliasField($this->foreignKey()) . ' = ' . $query->aliasField($primaryKey, $this->_table->table()),
+            $translationTable->aliasField('field') => $field,
+            $aliasedLocale . ' IN' => $locales,
+            "TRIM(COALESCE(" . $aliasedContent . ", '')) <> ''",
+        ];
+        if ($this->config('polymorphic')) {
+            $conditions[$translationTable->aliasField($this->foreignModelColumn())] = $this->_table->registryAlias();
+        }
         // Never let a context variant win the LIMIT 1 and become the canonical value
         if ($translationTable->hasField('context')) {
-            $where .= " AND " . $translationTable->aliasField('context') . " = '" . static::NEUTRAL_CONTEXT . "'";
+            $conditions[$translationTable->aliasField('context')] = static::NEUTRAL_CONTEXT;
         }
 
-        // Locale conditions
-        $whereLocales = [];
-
-        // Main locale
-        $whereLocales[$locale] = $aliasedLocale . " = '" . $locale . "'";
-        $whereLocales[$defaultLocale] = $aliasedLocale . " = '" . $defaultLocale . "'";
-
-        // Fallback locales
-        if (!$allowEmptyTranslations) {
-            $whereLocales[$userLocale] = $aliasedLocale . " = '" . $defaultLocale . "'";
-            if (str_contains($userLocale, '-')) {
-                [$fallbackLocale] = explode('-', $userLocale);
-                $whereLocales[$fallbackLocale] = $aliasedLocale . " = '" . $fallbackLocale . "'";
-            }
-            $whereLocales[$baseLocale] = $aliasedLocale . " = '" . $baseLocale . "'";
-        }
-
-        $where .= sprintf(' AND (%s)', implode(' OR ', $whereLocales));
-        $where .= " AND TRIM(COALESCE(" . $aliasedContent . ", '')) <> ''";
-
-        $subQuery->where($where);
-
-        return $subQuery;
+        return $translationTable->find()
+            ->select($aliasedContent)
+            ->where($conditions)
+            ->orderByField($aliasedLocale, $locales)
+            ->limit(1);
     }
 
 /**
- * Get list of locales.
+ * The locales a translated field is read in, the first that has a content
+ * winning: the current locale, its language ("pt" for "pt-BR"), the default
+ * locale, then the source locale. With allowEmptyTranslations, only the
+ * current and the default locale.
  *
- * @return array
+ * Computed for every query: the locale can change within a request (a
+ * daemon, a mail in the recipient's language) and a list kept from the first
+ * query read every later one in the first locale.
+ *
+ * @return array<string>
  */
-    private function _getLocalesList() {
-        if (!static::$_localeList) {
-            $allowEmptyTranslations = $this->config('allowEmptyTranslations');
+    private function _getLocalesList(): array {
+        $allowEmptyTranslations = $this->config('allowEmptyTranslations');
+        $locale = (string)$this->locale();
 
-            $locale = $this->locale();
-            static::$_localeList[$locale] = $locale;
-
-            $defaultLocale = $this->config('defaultLocale');
-            static::$_localeList[$defaultLocale] = $defaultLocale;
-
-            $userLocale = (string)I18n::locale();
-            static::$_localeList[$userLocale] = $userLocale;
-
-            if (!$allowEmptyTranslations) {
-                $locale = (string)I18n::sourceLocale();
-                static::$_localeList[$locale] = $locale;
-            }
+        $locales = [$locale];
+        if (!$allowEmptyTranslations && str_contains($locale, '-')) {
+            [$locales[]] = explode('-', $locale);
         }
-        return static::$_localeList;
+        $locales[] = (string)$this->config('defaultLocale');
+        if (!$allowEmptyTranslations) {
+            $locales[] = (string)I18n::sourceLocale();
+        }
+
+        return array_values(array_unique(array_filter($locales, 'strlen')));
     }
 
 /**
@@ -500,15 +478,14 @@ class Translate extends Behavior {
 /**
  * Get/set locale.
  *
+ * Without a locale set here, the current I18n::locale(), read every time.
+ *
  * @param string $locale Locale
  * @return \Nata\ORM\Table|string
  */
     public function locale($locale = null) {
         if ($locale === null) {
-            if ($this->_locale === null) {
-                $this->_locale = I18n::locale();
-            }
-            return $this->_locale;
+            return $this->_locale ?? (string)I18n::locale();
         }
         $this->_locale = $locale;
         return $this->_table;

@@ -19,6 +19,8 @@ use Nata\ORM\Entity;
 use Nata\ORM\ResultSet;
 use Nata\ORM\Table;
 use Nata\ORM\TableRegistry;
+use Doctrine\DBAL\Types\JsonType;
+use LogicException;
 use Nata\Routing\Router;
 use Throwable;
 
@@ -131,7 +133,7 @@ class VersionedHistory extends Behavior {
         if (!empty($vh['skipSnapshot'] ?? null)) {
             return;
         }
-        $entityId = $entity->get('id');
+        $entityId = $this->_entityId($entity);
         if (empty($entityId)) {
             return;
         }
@@ -148,11 +150,11 @@ class VersionedHistory extends Behavior {
 /**
  * Restore an entity to a previous version.
  *
- * @param \Nata\ORM\Entity|int $entityOrId Entity instance or entity ID.
+ * @param \Nata\ORM\Entity|int|string $entityOrId Entity instance or its primary key.
  * @param int $versionId Primary key of the entity_versions row to restore from.
  * @return \Nata\ORM\Entity|false Restored entity on success, false on failure.
  */
-    public function restoreVersion(Entity|int $entityOrId, int $versionId): Entity|false {
+    public function restoreVersion(Entity|int|string $entityOrId, int $versionId): Entity|false {
         $table = $this->_versionsTable();
         $versionEntity = $table->get($versionId);
 
@@ -165,13 +167,17 @@ class VersionedHistory extends Behavior {
             return false;
         }
 
-        $entityId = is_object($entityOrId) ? $entityOrId->get('id') : (int) $entityOrId;
+        $entityId = is_object($entityOrId) ? $this->_entityId($entityOrId) : $entityOrId;
         if ($versionEntity->foreign_id != $entityId) {
             return false;
         }
 
         $entity = is_object($entityOrId) ? $entityOrId : $this->_table->get($entityId);
-        $snapshot = is_array($versionEntity->snapshot) ? $versionEntity->snapshot : json_decode($versionEntity->snapshot, true);
+        // A snapshot stored before 3.10 was encoded twice: a JSON string inside JSON
+        $snapshot = $versionEntity->snapshot;
+        for ($i = 0; $i < 2 && is_string($snapshot); $i++) {
+            $snapshot = json_decode($snapshot, true);
+        }
         if (!is_array($snapshot)) {
             return false;
         }
@@ -200,11 +206,11 @@ class VersionedHistory extends Behavior {
 /**
  * Get version history for an entity.
  *
- * @param int $entityId Primary key of the entity.
+ * @param int|string $entityId Primary key of the entity.
  * @param array $options Optional query options.
  * @return \Nata\ORM\ResultSet
  */
-    public function getVersionHistory(int $entityId, array $options = []): ResultSet {
+    public function getVersionHistory(int|string $entityId, array $options = []): ResultSet {
         $table = $this->_versionsTable();
         $foreignModel = $this->_table->registryAlias();
 
@@ -271,7 +277,7 @@ class VersionedHistory extends Behavior {
         $translationTable = $translateBehavior->translationTable();
         $foreignKey = $translateBehavior->foreignKey();
 
-        $entityId = $entity->get('id');
+        $entityId = $this->_entityId($entity);
         if (empty($entityId)) {
             return [];
         }
@@ -393,7 +399,7 @@ class VersionedHistory extends Behavior {
         $junction = $association->junction();
         $foreignKey = $association->foreignKey();
         $targetForeignKey = $association->targetForeignKey();
-        $entityId = $entity->get('id');
+        $entityId = $this->_entityId($entity);
 
         if (empty($entityId)) {
             return null;
@@ -438,7 +444,7 @@ class VersionedHistory extends Behavior {
     protected function _extractHasManySnapshot(Entity $entity, $association, string $depth): ?array {
         $target = $association->target();
         $foreignKey = $association->foreignKey();
-        $entityId = $entity->get('id');
+        $entityId = $this->_entityId($entity);
 
         if (empty($entityId)) {
             return null;
@@ -456,9 +462,10 @@ class VersionedHistory extends Behavior {
             return $result;
         }
 
+        [$targetKey] = (array)$association->target()->primaryKey();
         $ids = [];
         foreach ($rows as $row) {
-            $ids[] = $row->get('id');
+            $ids[] = $row->get($targetKey);
         }
         return $ids;
     }
@@ -477,7 +484,7 @@ class VersionedHistory extends Behavior {
         $translateBehavior = $this->_table->behaviors()->get('Translate');
         $translationTable = $translateBehavior->translationTable();
         $foreignKey = $translateBehavior->foreignKey();
-        $entityId = $entity->get('id');
+        $entityId = $this->_entityId($entity);
         if (empty($entityId)) {
             return;
         }
@@ -563,7 +570,7 @@ class VersionedHistory extends Behavior {
         $junction = $association->junction();
         $foreignKey = $association->foreignKey();
         $targetForeignKey = $association->targetForeignKey();
-        $entityId = $entity->get('id');
+        $entityId = $this->_entityId($entity);
 
         $junction->deleteAll([$foreignKey => $entityId]);
 
@@ -587,10 +594,10 @@ class VersionedHistory extends Behavior {
  * @param array $options Save options (may contain versionedHistory overrides).
  * @return \App\Model\Entity\EntityVersion|null
  */
-    protected function _persistVersion(Entity $entity, array $snapshot, array $options = []): ?\App\Model\Entity\EntityVersion {
+    protected function _persistVersion(Entity $entity, array $snapshot, array $options = []): ?Entity {
         $table = $this->_versionsTable();
         $foreignModel = $entity->source() ?: $this->_table->registryAlias();
-        $foreignId = (int) $entity->get('id');
+        $foreignId = $this->_entityId($entity);
 
         $maxVersion = $table->find()
             ->select(['version'])
@@ -610,7 +617,8 @@ class VersionedHistory extends Behavior {
             'foreign_model' => $foreignModel,
             'foreign_id' => $foreignId,
             'version' => $version,
-            'snapshot' => json_encode($snapshot),
+            // An array for a JSON column (the column encodes it): a string was encoded twice
+            'snapshot' => $this->_isJsonColumn($table, 'snapshot') ? $snapshot : json_encode($snapshot),
             'url' => $audit['url'],
             'referer' => $audit['referer'],
             'ip_address' => $audit['ip_address'],
@@ -630,13 +638,45 @@ class VersionedHistory extends Behavior {
     }
 
 /**
+ * The primary key value of an entity of this table: the key the table
+ * declares, `id` by default.
+ *
+ * @param \Nata\ORM\Entity $entity Entity of this table.
+ * @return int|string|null
+ * @throws \LogicException If the table has a primary key of more than one column.
+ */
+    protected function _entityId(Entity $entity): int|string|null {
+        $primaryKey = (array)$this->_table->primaryKey();
+        if (count($primaryKey) !== 1) {
+            throw new LogicException(sprintf(
+                'VersionedHistory needs a primary key of one column, and the table "%s" has %d',
+                $this->_table->registryAlias(),
+                count($primaryKey)
+            ));
+        }
+        return $entity->get($primaryKey[0]);
+    }
+
+/**
+ * Whether a column of a table is of the JSON type.
+ *
+ * @param \Nata\ORM\Table $table Table.
+ * @param string $column Column name.
+ * @return bool
+ */
+    protected function _isJsonColumn(Table $table, string $column): bool {
+        $definition = $table->schema()->column($column);
+        return $definition !== null && $definition->getType() instanceof JsonType;
+    }
+
+/**
  * Prune older versions when maxVersionsPerEntity is set.
  *
  * @param string $foreignModel Foreign model.
- * @param int $foreignId Foreign ID.
+ * @param int|string $foreignId Primary key of the entity.
  * @return int
  */
-    protected function _pruneIfNeeded(string $foreignModel, int $foreignId): int {
+    protected function _pruneIfNeeded(string $foreignModel, int|string $foreignId): int {
         $max = (int) $this->config('maxVersionsPerEntity');
         if ($max <= 0) {
             return 0;

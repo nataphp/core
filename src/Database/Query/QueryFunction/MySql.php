@@ -13,14 +13,16 @@
  * @since         NataPHP 1.0.0
  * @license       http://www.opensource.org/licenses/mit-license.php MIT License
  */
-
 namespace Nata\Database\Query\QueryFunction;
 
 use Nata\Database\Query\QueryFunction;
 
 /**
- * ExpressionBuilder class is responsible to dynamically create SQL query parts.
+ * The functions of MySQL and MariaDB.
  *
- * @todo
+ * What Doctrine's MySQL platform already writes (CHAR_LENGTH() for length(),
+ * CONCAT(), LOCATE(), DATE_ADD()…) comes from it through QueryFunction; a
+ * function MySQL writes its own way and Doctrine does not cover goes here.
  */
-class MySql extends QueryFunction {}
+class MySql extends QueryFunction {
+}

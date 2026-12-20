@@ -274,6 +274,11 @@ class HasOne extends Association {
             $targetQuery->andWhere($conditions);
         }
 
+        // The association's own conditions, as contain() applies them
+        if ($conditions = $this->conditions()) {
+            $targetQuery->andWhere($conditions);
+        }
+
         $targetQuery = $this->_queryBuilder('matching', $associations, $targetQuery);
         $targetQuery = $targetQuery->eagerLoader()->buildMatchQuery($targetQuery);
 
