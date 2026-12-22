@@ -44,7 +44,7 @@ class TranslationCacheTest extends TestCase {
         $this->assertFalse($this->_call('_fresh', $cached), 'the file is gone');
 
         $this->assertFalse($this->_call('_fresh', false), 'nothing in the cache');
-        $this->assertSame(['LC_MESSAGES' => []], $this->_call('_fresh', ['LC_MESSAGES' => []]), 'a domain without files');
+        $this->assertFalse($this->_call('_fresh', ['LC_MESSAGES' => []]), 'a domain without files is looked for again: a .po may have been added');
     }
 
 }

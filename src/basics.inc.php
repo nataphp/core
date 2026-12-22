@@ -23,7 +23,7 @@ use Nata\I18n\Multibyte;
 /**
  * NataPHP version.
  */
-    define('VERSION', '3.11.0');
+    define('VERSION', '3.12.0');
 
 /**
  * Basic defines for timing functions.
@@ -290,8 +290,8 @@ function namespaceSplit($class) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__
  */
 function __($singular, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
     $translated = I18n::translate($singular);
     if ($args === null) {
@@ -312,8 +312,8 @@ function __($singular, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__n
  */
 function __n($singular, $plural, $count, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
 
     $translated = I18n::translate($singular, $plural, null, null, I18n::LC_MESSAGES, $count);
@@ -362,8 +362,8 @@ function __x($context, $msg, $args = null) {
  * @return string Translated string
  */
 function __xn($context, $singular, $plural, $count, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
 
     $translated = I18n::translate($singular, $plural, $context, null, I18n::LC_MESSAGES, $count);
@@ -412,8 +412,8 @@ function __d($domain, $msg, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__dn
  */
 function __dn($domain, $singular, $plural, $count, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
 
     $translated = I18n::translate($singular, $plural, null, $domain, I18n::LC_MESSAGES, $count);
@@ -462,8 +462,8 @@ function __dx($domain, $context, $msg, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__dn
  */
 function __dxn($domain, $context, $singular, $plural, $count, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
     $translated = I18n::translate($singular, $plural, $context, $domain, I18n::LC_MESSAGES, $count);
     if ($args === null) {
@@ -536,8 +536,8 @@ function __dc($domain, $msg, $category, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__dcn
  */
 function __dcn($domain, $singular, $plural, $count, $category, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
     $translated = I18n::translate($singular, $plural, null, $domain, $category, $count);
     if ($args === null) {
@@ -557,8 +557,8 @@ function __dcn($domain, $singular, $plural, $count, $category, $args = null) {
  * @return string Translated string
  */
 function __v($singular, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
     $translated = I18n::translate($singular, null, null, null, I18n::LC_MESSAGES, null, null, true);
     if ($args === null) {
@@ -696,8 +696,8 @@ function __vdc($domain, $msg, $category, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__dcn
  */
 function __vdcn($domain, $singular, $plural, $count, $category, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
     $translated = I18n::translate($singular, $plural, null, $domain, $category, $count, null, true);
     if ($args === null) {
@@ -714,8 +714,8 @@ function __vdcn($domain, $singular, $plural, $count, $category, $args = null) {
  * @return string Translated string
  */
 function __r($singular, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
 
     $translated = I18n::reverse($singular);
@@ -735,8 +735,8 @@ function __r($singular, $args = null) {
  * @return string Translated string
  */
 function __rx($context, $singular, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
     $translated = I18n::reverse($singular, $context);
     if ($args === null) {
@@ -755,8 +755,8 @@ function __rx($context, $singular, $args = null) {
  * @return string Translated string
  */
 function __rd($domain, $singular, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
     $translated = I18n::reverse($singular, null, $domain);
     if ($args === null) {
@@ -775,8 +775,8 @@ function __rd($domain, $singular, $args = null) {
  * @return string Translated string
  */
 function __rdx($domain, $context, $singular, $args = null) {
-    if (!$singular) {
-        return;
+    if ($singular === null || $singular === '') {
+        return $singular;
     }
     $translated = I18n::reverse($singular, $context, $domain);
     if ($args === null) {

@@ -23,6 +23,7 @@ use Nata\Http\Runner;
 use Nata\Http\Request;
 use Nata\Http\Response;
 use Nata\Http\Server\MiddlewareInterface;
+use Nata\I18n\I18n;
 
 /**
  * Middleware to parse request URL based on defined routes.
@@ -68,8 +69,10 @@ class Cache implements MiddlewareInterface {
     public function __construct(array $options = []) {
         $options += [
             'enabled' => true,
+            // The language Accept-Language negotiates is part of the key: a page
+            // was served in the language of the first visitor who got it cached.
             'key' => function ($request) {
-                return md5($request->getHost() . $request->here() . $request->header('Accept') . json_encode($request->query()) . json_encode($request->data()));
+                return md5($request->getHost() . $request->here() . $request->header('Accept') . I18n::httpLocale(null, $request) . json_encode($request->query()) . json_encode($request->data()));
             },
             // Only safe methods by default. POST was cached too, with a key without the
             // body: the second POST to a URL got the first one's response (and cookies,

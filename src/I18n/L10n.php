@@ -91,7 +91,7 @@ class L10n {
  *
  * @var array
  */
-    protected $_l10nMap = [
+    protected static $_l10nMap = [
         /* Afrikaans */ 'afr' => 'af',
         /* Albanian */ 'sqi' => 'sq',
         /* Albanian - bibliographic */ 'alb' => 'sq',
@@ -186,7 +186,7 @@ class L10n {
  *
  * @var array
  */
-    protected $_l10nCatalog = [
+    protected static $_l10nCatalog = [
         'af' => ['locale' => 'afr', 'localeFallback' => 'afr', 'charset' => 'utf-8', 'direction' => 'ltr'],
         'ar' => ['locale' => 'ara', 'localeFallback' => 'ara', 'charset' => 'utf-8', 'direction' => 'rtl'],
         'ar-ae' => ['locale' => 'ar_ae', 'localeFallback' => 'ara', 'charset' => 'utf-8', 'direction' => 'rtl'],
@@ -362,20 +362,25 @@ class L10n {
  * @return mixed
  */
     protected function _setLanguage($language) {
+        $language = static::resolve($language) ?? 'en';
         $locale = $this->toLocale($language);
-        $language = $this->toLanguage($language);
         $catalog = $this->catalog($language);
         if (!$catalog || !isset($catalog['locale'])) {
             return $this->_setLanguage('en');
         }
 
+        // Folders searched: the catalog's (por, pt_br), the code (pt, pt-br),
+        // the gettext name (pt_BR), then the fallback (por for pt-br).
+        $gettext = preg_replace_callback('/-([a-z]+)$/', fn($region) => '_' . strtoupper($region[1]), $language);
         $this->locale = $locale;
         $this->language = $catalog['language'];
         $this->localLanguage = $catalog['localLanguage'];
-        $this->languagePath = array_unique([
+        $this->languagePath = array_values(array_unique([
             $catalog['locale'],
+            $language,
+            $gettext,
             $catalog['localeFallback']
-        ]);
+        ]));
         $this->lang = $language;
         $this->code = $catalog['code'];
         if (!$this->locale) {
@@ -386,6 +391,33 @@ class L10n {
     }
 
 /**
+ * The catalog code of a language or locale, or null when it has none.
+ *
+ * Case and separator do not matter, an ISO 639-3 folder name maps to its
+ * code, and a region the catalog does not have falls back to its language:
+ * `pt-PT`, `pt_PT`, `PT`, `por` → `pt`; `pt_BR`, `pt-BR` → `pt-br`.
+ *
+ * @param string|null $code Language, locale or folder name.
+ * @return string|null
+ */
+    public static function resolve(?string $code): ?string {
+        $code = strtolower(str_replace('_', '-', trim((string)$code)));
+        if ($code === '') {
+            return null;
+        }
+        if (isset(static::$_l10nCatalog[$code])) {
+            return $code;
+        }
+        if (isset(static::$_l10nMap[$code]) && isset(static::$_l10nCatalog[static::$_l10nMap[$code]])) {
+            return static::$_l10nMap[$code];
+        }
+        if (str_contains($code, '-')) {
+            return static::resolve(strstr($code, '-', true));
+        }
+        return null;
+    }
+
+/**
  * Attempts to find locale for language.
  *
  * @param string $lang 2 letter language string
@@ -393,8 +425,8 @@ class L10n {
  *    or given language when locale doesn't exist
  */
     public function toLocale($lang) {
-        if (in_array($lang, $this->_l10nMap)) {
-            return array_search($lang, $this->_l10nMap);
+        if (in_array($lang, static::$_l10nMap)) {
+            return array_search($lang, static::$_l10nMap);
         }
         return $lang;
     }
@@ -408,11 +440,8 @@ class L10n {
  */
     public function toLanguage($locale): string {
         $locale = str_replace('_', '-', $locale);
-        if (isset($this->_l10nMap[$locale])) {
-            return $this->_l10nMap[$locale];
-        }
-        if (isset($this->_l10nCatalog[$locale])) {
-            return $locale;
+        if (isset(static::$_l10nMap[$locale])) {
+            return static::$_l10nMap[$locale];
         }
         return $locale;
     }
@@ -446,15 +475,15 @@ class L10n {
             return $result;
         }
         if (is_string($mixed)) {
-            if (strlen($mixed) === 2 && in_array($mixed, $this->_l10nMap)) {
-                return array_search($mixed, $this->_l10nMap);
+            if (strlen($mixed) === 2 && in_array($mixed, static::$_l10nMap)) {
+                return array_search($mixed, static::$_l10nMap);
             }
-            if (isset($this->_l10nMap[$mixed])) {
-                return $this->_l10nMap[$mixed];
+            if (isset(static::$_l10nMap[$mixed])) {
+                return static::$_l10nMap[$mixed];
             }
             return false;
         }
-        return $this->_l10nMap;
+        return static::$_l10nMap;
     }
 
 /**
@@ -480,8 +509,8 @@ class L10n {
             if (isset($catalog[$language])) {
                 return $catalog[$language];
             }
-            if (isset($this->_l10nMap[$language]) && isset($catalog[$this->_l10nMap[$language]])) {
-                return $catalog[$this->_l10nMap[$language]];
+            if (isset(static::$_l10nMap[$language]) && isset($catalog[static::$_l10nMap[$language]])) {
+                return $catalog[static::$_l10nMap[$language]];
             }
             return null;
         }
@@ -498,7 +527,7 @@ class L10n {
             return static::$_localizedCatalog[$locale];
         }
 
-        foreach ($this->_l10nCatalog as $langCode => $langInfo) {
+        foreach (static::$_l10nCatalog as $langCode => $langInfo) {
             $this->_localizeCatalogItem($langInfo, $locale);
             static::$_localizedCatalog[$locale][$langCode] = $langInfo;
         }
@@ -554,7 +583,6 @@ class L10n {
         return [
             'language' => $this->language,
             'localLanguage' => $this->localLanguage,
-            'language' => $this->language,
             'languagePath' => $this->languagePath,
             'lang' => $this->lang,
             'code' => $this->code,

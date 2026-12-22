@@ -1638,6 +1638,7 @@ class Element extends NataObject implements Listener {
             }
             return $this->_languages;
         }
+        $this->_languages = $languages;
         return $this->_languages;
     }
 

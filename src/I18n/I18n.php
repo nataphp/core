@@ -22,6 +22,7 @@ use Nata\Core\Plugin;
 use Nata\Core\Configure;
 use Nata\I18n\L10n;
 use Nata\Cache\Cache;
+use Nata\Http\Request;
 use Nata\Routing\Router;
 use Nata\Utility\Inflector;
 use Nata\Filesystem\Folder;
@@ -31,6 +32,9 @@ use Nata\Utility\Text;
 use MessageFormatter;
 use NataException;
 use Exception;
+use ArgumentCountError;
+use InvalidArgumentException;
+use ValueError;
 
 /**
  * Internationalization.
@@ -96,13 +100,6 @@ class I18n {
  */
     protected $_available;
 
-/**
- * Set to true when I18N::_bindTextDomain() is called for the first time.
- * If a translation file is found it is set to false again
- *
- * @var bool
- */
-    protected $_noLocale = false;
 
 /**
  * Cache enabled.
@@ -210,12 +207,6 @@ class I18n {
  */
     private static $_instance = null;
 
-/**
- * Plural guess cache.
- *
- * @var array
- */
-    private static $_pluralGuessCache = [];
 
 /**
  * Search paths for the locale definition file.
@@ -277,12 +268,12 @@ class I18n {
                             continue;
                         }
 
-                        $lang = new L10n($locale);
-                        if (empty($lang)) {
+                        $code = L10n::resolve($locale);
+                        if ($code === null) {
                             continue;
                         }
 
-                        $_this->_available[(string)$lang] = $lang;
+                        $_this->_available[$code] ??= new L10n($code);
                     }
                 }
             }
@@ -301,7 +292,8 @@ class I18n {
  * @return bool
  */
     public static function isAvailable(string $locale): bool {
-        return isset(static::available()[$locale]);
+        $code = L10n::resolve($locale);
+        return $code !== null && isset(static::available()[$code]);
     }
 
 /**
@@ -311,10 +303,9 @@ class I18n {
  * @return array Data about the catalog language
  */
     public static function catalog($locale = null) {
-        if ($locale === null) {
-            $locale = static::locale();
-        }
-        return static::getInstance()->l10n->catalog($locale);
+        // locale() first: it sets the l10n of a request that has none yet.
+        $current = static::locale();
+        return static::getInstance()->l10n->catalog($locale ?? $current);
     }
 
 /**
@@ -387,6 +378,9 @@ class I18n {
             $locale = static::httpLocale();
         }
 
+        // pt-PT, pt_PT, PT → pt; pt_BR → pt-br; a code the catalog does not
+        // know → the default locale (it became English before).
+        $locale = L10n::resolve($locale) ?? $_this->_defaultLocale;
         $_this->l10n = $_this->_getL10n($locale);
         $_this->_locale = $_this->l10n->code;
 
@@ -397,14 +391,15 @@ class I18n {
  * Attempts to find the locale settings based on the HTTP_ACCEPT_LANGUAGE variable.
  *
  * @param string $fallback Fallback locale
+ * @param \Nata\Http\Request|null $request The request (the current one by default).
  * @return string Locale
  */
-    public static function httpLocale(?string $fallback = null) {
+    public static function httpLocale(?string $fallback = null, ?Request $request = null) {
         if ($fallback === null) {
             $fallback = static::defaultLocale();
         }
 
-        $request = Router::getRequest(true);
+        $request ??= Router::getRequest(true);
         if (!$request) {
             return $fallback;
         }
@@ -419,6 +414,11 @@ class I18n {
             $language = strtolower($language);
             if (isset($available[$language])) {
                 return $available[$language]->code;
+            }
+
+            $code = L10n::resolve($language);
+            if ($code !== null && isset($available[$code])) {
+                return $available[$code]->code;
             }
 
             [$language] = explode('-', $language);
@@ -476,33 +476,22 @@ class I18n {
             throw new Exception('You cannot use "" as a domain.');
         }
 
-        $cacheKey = $domain . '_' . $l10n->lang;
-        if (!isset($_this->_domains[$domain][$l10n->lang]) && $_this->_cacheEnabled === true) {
-            $_this->_domains[$domain][$l10n->lang] = static::_fresh(Cache::read($cacheKey, '__nata_core__'));
+        $messages = $_this->_messages($l10n, $domain, $category);
+
+        // Plurals: the rule of the catalogue's Plural-Forms header, else n != 1.
+        $plurals = 0;
+        if ($count !== null && $plural !== null) {
+            $plurals = static::pluralForms($messages['%plural-forms'] ?? null)->index($count);
         }
 
-        if (!isset($_this->_domains[$domain][$l10n->lang][$category])) {
-            $_this->_bindTextDomain($l10n, $domain, $category);
-            if ($_this->_cacheEnabled === true) {
-                Cache::write($cacheKey, $_this->_domains[$domain][$l10n->lang], '__nata_core__');
-            }
-        }
-
-        // Plurals
-        if ($count === null || $plural === null) {
-            $plurals = 0;
-        } elseif (!empty($_this->_domains[$domain][$l10n->lang][$category]["%plural-c"]) && $_this->_noLocale === false) {
-            $header = $_this->_domains[$domain][$l10n->lang][$category]["%plural-c"];
-            $plurals = $_this->_pluralGuess($header, $count);
-        } elseif ($count != 1) {
-            $plurals = 1;
-        } else {
-            $plurals = 0;
-        }
-
-        $messages = $_this->_domains[$domain][$l10n->lang][$category];
-        if (isset($messages['msgctxt_' . $context][$singular]) || isset($messages['msgctxt_' . $context][$plural])) {
+        if ($context !== null && (isset($messages['msgctxt_' . $context][$singular]) || isset($messages['msgctxt_' . $context][$plural]))) {
             $messages = $messages['msgctxt_' . $context];
+        }
+
+        // A plural form asks for the plural message: a translated singular
+        // alone is not its translation.
+        if ($plurals && !isset($messages[$plural])) {
+            return $plural;
         }
 
         if (isset($messages[$singular])) {
@@ -542,6 +531,64 @@ class I18n {
     }
 
 /**
+ * The messages of a domain in a language, from memory, the cache or the
+ * .mo/.po file.
+ *
+ * @param \Nata\I18n\L10n $l10n Language.
+ * @param string $domain Domain.
+ * @param string $category Category name.
+ * @return array
+ */
+    protected function _messages(L10n $l10n, string $domain, string $category): array {
+        $cacheKey = $domain . '_' . $l10n->lang;
+        if (!isset($this->_domains[$domain][$l10n->lang]) && $this->_cacheEnabled === true) {
+            $cached = static::_fresh(Cache::read($cacheKey, '__nata_core__'));
+            if (is_array($cached)) {
+                $this->_domains[$domain][$l10n->lang] = $cached;
+            }
+        }
+
+        if (!isset($this->_domains[$domain][$l10n->lang][$category])) {
+            $this->_bindTextDomain($l10n, $domain, $category);
+            if ($this->_cacheEnabled === true) {
+                Cache::write($cacheKey, $this->_domains[$domain][$l10n->lang], '__nata_core__');
+            }
+        }
+
+        return $this->_domains[$domain][$l10n->lang][$category];
+    }
+
+/**
+ * The plural rule of a `Plural-Forms` header (the English rule without one).
+ * A header that is not a valid rule gives a warning and the English rule.
+ *
+ * @param string|null $header The header value.
+ * @return \Nata\I18n\PluralForms
+ */
+    public static function pluralForms(?string $header): PluralForms {
+        try {
+            return PluralForms::parse($header);
+        } catch (InvalidArgumentException $exception) {
+            trigger_error($exception->getMessage(), E_USER_WARNING);
+            return PluralForms::parse(null);
+        }
+    }
+
+/**
+ * The plural rule of a domain in a language.
+ *
+ * @param string|null $language Language (the current one by default).
+ * @param string|null $domain Domain (the default one by default).
+ * @return \Nata\I18n\PluralForms
+ */
+    public static function pluralRule(?string $language = null, ?string $domain = null): PluralForms {
+        $_this = static::getInstance();
+        $l10n = $_this->_getL10n($language ?? static::locale());
+        $messages = $_this->_messages($l10n, $domain ?? static::$defaultDomain, $_this->_categories[self::LC_MESSAGES]);
+        return static::pluralForms($messages['%plural-forms'] ?? null);
+    }
+
+/**
  * Used by the translation functions in basics.inc.php.
  * Reverses a translated string to the default language.
  *
@@ -566,10 +613,7 @@ class I18n {
             $category = $_this->_categories[$category];
         }
 
-        $l10n = $_this->l10n;
-        if ($language !== null) {
-            $l10n = $_this->_getL10n($language);
-        }
+        $l10n = $_this->_getL10n($language ?? static::locale());
 
         if ($domain === null) {
             $domain = static::$defaultDomain;
@@ -579,18 +623,8 @@ class I18n {
             throw new Exception('You cannot use "" as a domain.');
         }
 
-        $cacheKey = $domain . '_' . $l10n->lang;
-        if (!isset($_this->_domains[$domain][$l10n->lang]) && $_this->_cacheEnabled === true) {
-            $_this->_domains[$domain][$l10n->lang] = static::_fresh(Cache::read($cacheKey, '__nata_core__'));
-        }
-
-        if (!isset($_this->_domains[$domain][$l10n->lang][$category]['_reversei18n'])) {
-            $_this->_bindTextDomain($l10n, $domain, $category);
-            Cache::write($cacheKey, $_this->_domains[$domain][$l10n->lang], '__nata_core__');
-        }
-
-        $messages = $_this->_domains[$domain][$l10n->lang][$category]['_reversei18n'] ?? [];
-        if (isset($messages['msgctxt_' . $context])) {
+        $messages = $_this->_messages($l10n, $domain, $category)['_reversei18n'] ?? [];
+        if ($context !== null && isset($messages['msgctxt_' . $context])) {
             $messages = $messages['msgctxt_' . $context];
         }
 
@@ -716,11 +750,24 @@ class I18n {
 
         $formatter = static::getInstance()->formatter();
         if ($formatter && strpos($pattern, '{0') !== false) {
-            $formatter->setPattern($pattern);
-            return $formatter->format($args);
+            if ($formatter->setPattern($pattern)) {
+                $formatted = $formatter->format($args);
+                if ($formatted !== false) {
+                    return $formatted;
+                }
+            }
+            trigger_error(sprintf('Cannot format "%s": %s', $pattern, $formatter->getErrorMessage()), E_USER_WARNING);
+            return $pattern;
         }
 
-        return vsprintf($pattern, $args);
+        try {
+            return vsprintf($pattern, $args);
+        } catch (ValueError|ArgumentCountError $exception) {
+            // A translation with a stray % or fewer arguments than it uses:
+            // show the text rather than break the page.
+            trigger_error(sprintf('Cannot format "%s": %s', $pattern, $exception->getMessage()), E_USER_WARNING);
+            return $pattern;
+        }
     }
 
 /**
@@ -748,9 +795,11 @@ class I18n {
     public static function clear() {
         $self = I18n::getInstance();
         $self->_domains = [];
-        $self->_available = [];
+        $self->_available = null;
         $self->_locale = null;
-        self::$_pluralGuessCache = [];
+        $self->l10n = null;
+        $self->_l10n = [];
+        $self->_formatter = [];
         self::$_searchPaths = [];
     }
 
@@ -766,61 +815,6 @@ class I18n {
             return $self->_domains;
         }
         return (isset($self->_domains[$domain]) ? $self->_domains : null);
-    }
-
-/**
- * Attempts to find the plural form of a string.
- *
- * @param string $header Type
- * @param int $n Number
- * @return int plural match
- */
-    protected function _pluralGuess($header, $n) {
-        $cacheKey = $header . '_' . $n;
-        if (isset(self::$_pluralGuessCache[$cacheKey])) {
-            return self::$_pluralGuessCache[$cacheKey];
-        }
-
-        if (!is_string($header) || $header === "nplurals=1;plural=0;" || !isset($header[0])) {
-            return self::$_pluralGuessCache[$cacheKey] = 0;
-        }
-
-        if ($header === "nplurals=2;plural=n!=1;") {
-            return self::$_pluralGuessCache[$cacheKey] = $n != 1 ? 1 : 0;
-        } elseif ($header === "nplurals=2;plural=n>1;") {
-            return self::$_pluralGuessCache[$cacheKey] = $n > 1 ? 1 : 0;
-        }
-
-        if (strpos($header, "plurals=3")) {
-            if (strpos($header, "100!=11")) {
-                if (strpos($header, "10<=4")) {
-                    return self::$_pluralGuessCache[$cacheKey] = $n % 10 == 1 && $n % 100 != 11 ? 0 : ($n % 10 >= 2 && $n % 10 <= 4 && ($n % 100 < 10 || $n % 100 >= 20) ? 1 : 2);
-                } elseif (strpos($header, "100<10")) {
-                    return self::$_pluralGuessCache[$cacheKey] = $n % 10 == 1 && $n % 100 != 11 ? 0 : ($n % 10 >= 2 && ($n % 100 < 10 || $n % 100 >= 20) ? 1 : 2);
-                }
-                return self::$_pluralGuessCache[$cacheKey] = $n % 10 == 1 && $n % 100 != 11 ? 0 : ($n != 0 ? 1 : 2);
-            } elseif (strpos($header, "n==2")) {
-                return self::$_pluralGuessCache[$cacheKey] = $n == 1 ? 0 : ($n == 2 ? 1 : 2);
-            } elseif (strpos($header, "n==0")) {
-                return self::$_pluralGuessCache[$cacheKey] = $n == 1 ? 0 : ($n == 0 || ($n % 100 > 0 && $n % 100 < 20) ? 1 : 2);
-            } elseif (strpos($header, "n>=2")) {
-                return self::$_pluralGuessCache[$cacheKey] = $n == 1 ? 0 : ($n >= 2 && $n <= 4 ? 1 : 2);
-            } elseif (strpos($header, "10>=2")) {
-                return self::$_pluralGuessCache[$cacheKey] = $n == 1 ? 0 : ($n % 10 >= 2 && $n % 10 <= 4 && ($n % 100 < 10 || $n % 100 >= 20) ? 1 : 2);
-            }
-            return self::$_pluralGuessCache[$cacheKey] = $n % 10 == 1 ? 0 : ($n % 10 == 2 ? 1 : 2);
-        } elseif (strpos($header, "plurals=4")) {
-            if (strpos($header, "100==2")) {
-                return self::$_pluralGuessCache[$cacheKey] = $n % 100 == 1 ? 0 : ($n % 100 == 2 ? 1 : ($n % 100 == 3 || $n % 100 == 4 ? 2 : 3));
-            } elseif (strpos($header, "n>=3")) {
-                return self::$_pluralGuessCache[$cacheKey] = $n == 1 ? 0 : ($n == 2 ? 1 : ($n == 0 || ($n >= 3 && $n <= 10) ? 2 : 3));
-            } elseif (strpos($header, "100>=1")) {
-                return self::$_pluralGuessCache[$cacheKey] = $n == 1 ? 0 : ($n == 0 || ($n % 100 >= 1 && $n % 100 <= 10) ? 1 : ($n % 100 >= 11 && $n % 100 <= 20 ? 2 : 3));
-            }
-        } elseif (strpos($header, "plurals=5")) {
-            return self::$_pluralGuessCache[$cacheKey] = $n == 1 ? 0 : ($n == 2 ? 1 : ($n >= 3 && $n <= 6 ? 2 : ($n >= 7 && $n <= 10 ? 3 : 4)));
-        }
-        return self::$_pluralGuessCache[$cacheKey] = 0;
     }
 
 /**
@@ -863,7 +857,6 @@ class I18n {
                     $definitions = static::loadLocaleDefinition($localeDef);
                     if ($definitions !== false) {
                         $this->_domains[$domain][$l10n->lang][$category] = $definitions;
-                        $this->_noLocale = false;
                         return $domain;
                     }
                 }
@@ -876,7 +869,6 @@ class I18n {
                 $translations = $this->_loadTranslations($file);
                 if ($translations !== null) {
                     $this->_domains[$domain][$l10n->lang][$category] = $translations;
-                    $this->_noLocale = false;
                     break 2;
                 }
             }
@@ -885,31 +877,6 @@ class I18n {
         if (empty($this->_domains[$domain][$l10n->lang][$category])) {
             $this->_domains[$domain][$l10n->lang][$category] = [];
             return $domain;
-        }
-
-        if (isset($this->_domains[$domain][$l10n->lang][$category][""])) {
-            $head = $this->_domains[$domain][$l10n->lang][$category][""];
-
-            foreach (explode("\n", $head) as $line) {
-                $header = strtok($line, ':');
-                $line = trim(strtok("\n"));
-                $this->_domains[$domain][$l10n->lang][$category]["%po-header"][strtolower($header)] = $line;
-            }
-
-            if (isset($this->_domains[$domain][$l10n->lang][$category]["%po-header"]["plural-forms"])) {
-                $switch = preg_replace("/(?:[() {}\\[\\]^\\s*\\]]+)/", "", $this->_domains[$domain][$l10n->lang][$category]["%po-header"]["plural-forms"]);
-                $this->_domains[$domain][$l10n->lang][$category]["%plural-c"] = $switch;
-            }
-
-            // Set last revision date
-            if (isset($this->_domains[$domain][$l10n->lang][$category]["%po-header"]["po-revision-date"])) {
-                $this->_domains[$domain][$l10n->lang][$category]["%po-revision-date"] = $this->_domains[$domain][$l10n->lang][$category]["%po-header"]["po-revision-date"];
-                unset($this->_domains[$domain][$l10n->lang][$category]["%po-header"]);
-            }
-
-            if (isset($this->_domains[$domain][$l10n->lang][$category][null])) {
-                unset($this->_domains[$domain][$l10n->lang][$category][null]);
-            }
         }
 
         return $domain;
@@ -985,6 +952,10 @@ class I18n {
             return $cached;
         }
         foreach ($cached as $messages) {
+            // No file was found: look again, a .po/.mo may have been added since.
+            if ($messages === []) {
+                return false;
+            }
             if (!is_array($messages) || !isset($messages['__file__'])) {
                 continue;
             }

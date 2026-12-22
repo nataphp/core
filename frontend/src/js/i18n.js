@@ -329,11 +329,19 @@ export default class NataI18n {
             }
 
             if (Array.isArray(translation)) {
-                let pluralIndex = count === 1 ? 0 : 1;
-                if (pluralIndex >= translation.length) {
+                // The rule of the catalogue's Plural-Forms, else English (n != 1).
+                const rule = i18nData['%plural'];
+                const n = Math.abs(Math.trunc(count));
+                let pluralIndex = typeof rule === 'function' ? rule(n) : (n === 1 ? 0 : 1);
+                if (!(pluralIndex >= 0)) {
+                    pluralIndex = 0;
+                } else if (pluralIndex >= translation.length) {
                     pluralIndex = translation.length - 1;
                 }
                 translation = translation[pluralIndex];
+                if (typeof translation !== 'string' || translation === '') {
+                    return pluralIndex === 0 ? singular : plural;
+                }
             }
         } else {
             // Singular translation

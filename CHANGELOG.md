@@ -3,6 +3,64 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.12.0 (2026-12-22)
+
+### Breaking
+
+- Plurals follow the catalogue's `Plural-Forms` header, in PHP and in the
+  JavaScript dictionaries: the header was never read, so every language
+  used `n != 1` and only two forms. A catalogue whose header says
+  `plural=(n > 1)` now shows the singular for 0; check the header of each
+  language (European Portuguese is `n != 1`).
+- A language code is resolved case- and separator-insensitively, and a
+  region the catalog does not have falls back to its language: `pt-PT`,
+  `pt_PT` and `PT` are `pt`, `pt_BR` is `pt-br`. They all became English.
+  A code with no language at all is the default locale, not English.
+- A `.po` message marked `#, fuzzy`, or with an empty `msgstr`, is not a
+  translation: the source text is shown (as with a `.mo` made by `msgfmt`),
+  and the JavaScript dictionary leaves it out instead of a blank.
+- A plural form asked for when only the singular is translated shows the
+  source plural, not the translated singular (and no warning).
+- `Request::acceptLanguage()` lists the languages highest `q` first, trims
+  them and leaves out `q=0`, `*` and the `q=…` parameters it returned as
+  languages; with no header it returns `[]` (it was `['']`).
+- `I18n::_pluralGuess()` is removed (`Nata\I18n\PluralForms` replaces it).
+
+### Added
+
+- `Nata\I18n\PluralForms`: a gettext plural rule, parsed (never run),
+  `I18n::pluralRule($language, $domain)` and `I18n::pluralForms($header)`.
+- `L10n::resolve($code)`: the catalog code of a language, locale or folder.
+- Language folders named by code (`pt/`, `pt-br/`) or gettext name
+  (`pt_BR/`) are read, after the ISO 639-3 one (`por/`, `pt_br/`).
+- [docs/i18n.md](docs/i18n.md), the guide to translations.
+
+### Fixed
+
+- `__x('ctx', …)` without a translation in that context falls back to the
+  message without context with a `.po` too (it did only with a `.mo`).
+- `msgstr[10]` and beyond, a header value with `: ` in it, and a message
+  `"0"` (`__('0')` returned null) are read.
+- The `Cache` middleware keys pages by the language Accept-Language
+  negotiates: a page was served in the language of the first visitor.
+- `I18n::clear()` left `available()` empty for good; it also forgets the
+  languages and formatters.
+- A domain that had no file is looked for again (a new `.po` showed only
+  after 10 days of cache), and the first request after a catalogue changed
+  raised a "false to array" deprecation.
+- `I18n::reverse()` looked for files on every call for a language without
+  any, wrote the cache when it was disabled, and failed before the locale
+  was set; `I18n::catalog($code)` failed before it too.
+- `I18n::format()` gives a warning and the text, instead of a `ValueError`,
+  for a message with a stray `%` or fewer arguments than it uses, and when
+  ICU cannot format it.
+- `available()` lists a folder that is not a language (`backup/`) no more
+  (it was English).
+- `generate_i18n_js` turned the translation cache off for the rest of the
+  process.
+- `Form\Element::languages($languages)` ignored its argument; the
+  `language` element failed before the locale was set.
+
 ## 3.11.0 (2026-12-20)
 
 ### Breaking

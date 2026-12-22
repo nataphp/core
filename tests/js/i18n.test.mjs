@@ -131,3 +131,27 @@ test('the list is read once for every language and call', async () => {
     assert.equal(requested.filter((url) => url.endsWith('languages.json')).length, 1);
     assert.equal(requested.filter((url) => url === '/i18n/pt.js').length, 1);
 });
+
+test('plurals follow the rule of the dictionary (Plural-Forms), English without one', () => {
+    page('pt-BR', {}, ['pt-BR']);
+    globalThis.i18n = { 'pt-BR': { default: { LC_MESSAGES: { '%d item': '%d item', '%d items': ['%d item', '%d itens'] } } } };
+    globalThis.i18n['pt-BR']['%plural'] = function (n) { return Number(( n > 1 )); };
+    const i18n = new NataI18n();
+
+    assert.equal(i18n.translate('%d item', '%d items', null, null, null, 0), '%d item', 'n > 1: zero is singular');
+    assert.equal(i18n.translate('%d item', '%d items', null, null, null, 2), '%d itens');
+
+    delete globalThis.i18n['pt-BR']['%plural'];
+    assert.equal(i18n.translate('%d item', '%d items', null, null, null, 0), '%d itens', 'n != 1 by default');
+});
+
+test('three plural forms, and an empty form shows the source text', () => {
+    page('pl', {}, ['pl']);
+    globalThis.i18n = { pl: { default: { LC_MESSAGES: { 'file': 'plik', 'files': ['plik', 'pliki', ''] } } } };
+    globalThis.i18n.pl['%plural'] = function (n) { return Number((n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)); };
+    const i18n = new NataI18n();
+
+    assert.equal(i18n.translate('file', 'files', null, null, null, 1), 'plik');
+    assert.equal(i18n.translate('file', 'files', null, null, null, 3), 'pliki');
+    assert.equal(i18n.translate('file', 'files', null, null, null, 5), 'files');
+});

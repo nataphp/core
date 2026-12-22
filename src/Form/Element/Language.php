@@ -40,9 +40,10 @@ class Language extends Select {
  * @return array Language options
  */
     protected function _catalog() {
+        // locale() first: it sets the l10n of a request that has none yet.
+        $locale = I18n::locale();
         $l10n = I18n::getInstance()->l10n;
         $catalog = $l10n->catalog();
-        $locale = I18n::locale();
         $userLang = $l10n->catalog($locale);
         $options = array();
         foreach ($catalog as $code => $language) {

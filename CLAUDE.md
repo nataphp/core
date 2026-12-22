@@ -23,6 +23,7 @@ propose a change to the core instead of a workaround in the app.
 | Area | What there is | Read |
 |---|---|---|
 | ORM queries | `where()` semantics, finders, `contain()`, `matching()`/`notMatching()`/`orMatching()` with OR/AND groups, `innerJoinWith()`/`leftJoinWith()`, polymorphic associations, primary keys | [docs/orm/queries.md](docs/orm/queries.md) |
+| Translations | language codes, catalogue folders, plurals (`Plural-Forms`), contexts, fuzzy, `Accept-Language`, JavaScript dictionaries | [docs/i18n.md](docs/i18n.md) |
 | Copying records | `Entity::duplicate()`, with associations | [docs/orm/duplicate.md](docs/orm/duplicate.md) |
 | Behaviors | Tree (`find('tree'/'path'/'children'/'treeList')`), Translate, VersionedHistory (`restoreVersion()`, `getVersionHistory()`), CounterCache, Enum (`enum('field')` → `EnumSet`), Proximity (`find('nearest'/'withinBounds')`), Search | `src/ORM/Behavior/` |
 | Forms | form classes, elements, `{Form->…}` helper, themes (`daisyui`), groups of rows, `showWhen`, AJAX, uploads, `botProtection()` | [docs/form/README.md](docs/form/README.md), [src/Form/README.md](src/Form/README.md) |
@@ -210,6 +211,11 @@ points that most often go wrong:
   never `:name`. Source strings are in English.
 - `I18n::locale()` is 'en' in the CLI. JavaScript translations:
   `php bin/nata.php generate_i18n_js --locale pt`.
+- Language codes are case- and separator-insensitive, and an unknown region
+  is its language (`pt-PT`, `pt_PT` → `pt`; `pt_BR` → `pt-br`, since 3.12).
+- Plurals follow each catalogue's `Plural-Forms` header (since 3.12; without
+  it `n != 1`): write it in every `.po`. Fuzzy and empty `msgstr` are not
+  translations. See [docs/i18n.md](docs/i18n.md).
 
 ## Console, cron, configuration
 

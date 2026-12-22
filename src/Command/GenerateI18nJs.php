@@ -138,7 +138,26 @@ class GenerateI18nJs extends Command {
     protected function _generateLocaleFile(string $locale, bool $force, Io $io) {
         // Set locale temporarily to get domains for this locale
         $originalLocale = I18n::locale();
+        $cacheEnabled = I18n::cacheEnabled();
         I18n::cacheEnabled(false);
+        try {
+            return $this->_writeLocaleFile($locale, $force, $io, $originalLocale);
+        } finally {
+            I18n::cacheEnabled($cacheEnabled);
+            I18n::locale($originalLocale);
+        }
+    }
+
+/**
+ * Write the dictionary of a locale (the I18n locale and cache are restored by the caller).
+ *
+ * @param string $locale Locale code
+ * @param bool $force Force regeneration
+ * @param Io $io Console Input/output
+ * @param string $originalLocale Locale before the run
+ * @return bool|string True on success, 'skipped' if skipped, false on error
+ */
+    protected function _writeLocaleFile(string $locale, bool $force, Io $io, string $originalLocale) {
         I18n::locale($locale);
         I18n::translate('test', 'tests', null, 'default', I18n::LC_MESSAGES, 1, $locale);
 
@@ -202,7 +221,11 @@ class GenerateI18nJs extends Command {
 
         // Generate file contents
         // Namespace by language code to allow multiple languages to coexist
-        $contents = "if(typeof i18n==='undefined')i18n={};i18n['" . $locale . "']=" . json_encode($domains) . ";";
+        // The plural rule of the catalogue's Plural-Forms header, as a function:
+        // its expression has only n, integers and C operators (PluralForms checks it).
+        $rule = I18n::pluralRule($locale);
+        $contents = "if(typeof i18n==='undefined')i18n={};i18n['" . $locale . "']=" . json_encode($domains) . ";"
+            . "i18n['" . $locale . "']['%plural']=function(n){return Number(" . $rule->expression . ");};";
 
         // Write file
         if (file_put_contents($path, $contents) === false) {
@@ -263,15 +286,36 @@ class GenerateI18nJs extends Command {
             if (!is_array($messages)) {
                 continue;
             }
-            unset($messages['__lmf__'], $messages['__file__'], $messages['_reversei18n']);
+            unset($messages['__lmf__'], $messages['__file__'], $messages['_reversei18n'], $messages['%plural-forms']);
             if (isset($messages['msgctxt_']) && is_array($messages['msgctxt_'])) {
                 $messages = $messages['msgctxt_'] + $messages;
                 unset($messages['msgctxt_']);
             }
-            $categories[$name] = $messages;
+            $categories[$name] = $this->_withoutEmpty($messages);
         }
 
         return $categories;
+    }
+
+/**
+ * Messages without the empty translations: an untranslated message is left
+ * out, so that i18n.js shows the source text and not a blank.
+ *
+ * @param array $messages Messages (contexts nested)
+ * @return array
+ */
+    protected function _withoutEmpty(array $messages): array {
+        foreach ($messages as $id => $translation) {
+            if (is_string($id) && str_starts_with($id, 'msgctxt_') && is_array($translation)) {
+                $messages[$id] = $this->_withoutEmpty($translation);
+                continue;
+            }
+            $forms = array_filter((array)$translation, fn($form) => (string)$form !== '');
+            if (!$forms) {
+                unset($messages[$id]);
+            }
+        }
+        return $messages;
     }
 
 /**

@@ -415,9 +415,8 @@ class PoFile {
                 }
             } elseif (substr($line, 0, 14) === 'msgid_plural "') {
                 $item['ids']['plural'] = $this->_removeSafeQuotes(substr($line, 14, -1));
-            } elseif (substr($line, 0, 7) === 'msgstr[') {
-                $size = strpos($line, ']');
-                $item['translated'][(int)substr($line, 7, 1)] = $this->_removeSafeQuotes(substr($line, $size + 3, -1));
+            } elseif (preg_match('/^msgstr\[(\d+)\] "(.*)"$/', $line, $form)) {
+                $item['translated'][(int)$form[1]] = $this->_removeSafeQuotes($form[2]);
             }
 
         }
@@ -428,6 +427,9 @@ class PoFile {
         $this->_addItem($item);
         $this->_addMessage($item);
         $this->_addHeader($header);
+        if (isset($this->_header['Plural-Forms'])) {
+            $this->_messages['%plural-forms'] = trim(preg_replace('/\\\\n$/', '', $this->_header['Plural-Forms']));
+        }
 
         $this->_parsed = true;
         $this->_changed = false;
@@ -465,7 +467,7 @@ class PoFile {
  * @return void
  */
     protected function _addItem(array $item) {
-        if (!$item['ids'] || empty($item['ids']['singular']) || $this->exists($item['ids']['singular'])) {
+        if (!$item['ids'] || (string)($item['ids']['singular'] ?? '') === '' || $this->exists($item['ids']['singular'])) {
             return;
         }
         $this->_addItemId($item);
@@ -494,18 +496,28 @@ class PoFile {
             return;
         }
 
-        if (empty($item['ids']['singular']) && empty($item['ids']['plural'])) {
+        if ((string)($item['ids']['singular'] ?? '') === '' && (string)($item['ids']['plural'] ?? '') === '') {
+            return;
+        }
+
+        // Like gettext: a fuzzy or empty translation is not a translation, the
+        // source text is shown (and the JavaScript dictionary gets no blank).
+        if ($item['format'] && str_contains($item['format'], 'fuzzy')) {
+            return;
+        }
+        $forms = array_filter((array)$item['translated'], fn($form) => (string)$form !== '');
+        if (!$forms) {
             return;
         }
 
         $singular = stripcslashes($item['ids']['singular']);
         $translation = $item['translated'];
         if (is_array($translation)) {
-            $translation = $translation[0];
+            $translation = $translation[0] ?? '';
         }
 
-        $context = $item['context'] ?? null;
-        $context = 'msgctxt_' . $context;
+        // Without msgctxt a message is at the top level, as in a .mo file.
+        $context = isset($item['context']) ? 'msgctxt_' . $item['context'] : null;
         if ($context && !isset($this->_messages[$context])) {
             $this->_messages[$context] = [];
         }
@@ -564,7 +576,8 @@ class PoFile {
                 continue;
             }
 
-            [$name, $value] = array_map('trim', explode(": ", $line));
+            // A value can have ": " too (plural=(n==1 ? 0 : 1)).
+            [$name, $value] = array_map('trim', explode(': ', $line, 2)) + [1 => ''];
             $this->_header[$name] = $value;
 
             if (substr($line, -2, 2) !== '\n') {

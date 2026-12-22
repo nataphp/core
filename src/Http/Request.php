@@ -1105,23 +1105,37 @@ class Request implements ArrayAccess {
  * {{{ Request->acceptLanguage('es-es'); }}}
  *
  * @param string $language The language to test.
- * @return array|bool If a $language is provided, a boolean. Otherwise the array of accepted languages.
+ * @return array|bool If a $language is provided, a boolean. Otherwise the accepted languages, lower case
+ *    with "-", highest q first, without q=0 and "*".
  */
     public function acceptLanguage($language = null) {
-        $accepts = preg_split('/[;,]/', (string)$this->header('Accept-Language'));
-
-        foreach ($accepts as &$accept) {
-            $accept = strtolower($accept);
-            if (strpos($accept, '_') !== false) {
-                $accept = str_replace('_', '-', $accept);
+        $weights = [];
+        foreach (explode(',', (string)$this->header('Accept-Language')) as $range) {
+            $parts = explode(';', $range);
+            $tag = strtolower(str_replace('_', '-', trim(array_shift($parts))));
+            if ($tag === '' || $tag === '*' || !preg_match('/^[a-z0-9-]+$/', $tag)) {
+                continue;
+            }
+            $quality = 1.0;
+            foreach ($parts as $parameter) {
+                if (preg_match('/^\s*q\s*=\s*([0-9.]+)\s*$/i', $parameter, $match)) {
+                    $quality = (float)$match[1];
+                }
+            }
+            if ($quality > 0 && !isset($weights[$tag])) {
+                $weights[$tag] = $quality;
             }
         }
+        // Highest quality first; equal ones keep the order of the header.
+        $accepts = array_keys($weights);
+        $order = array_flip($accepts);
+        usort($accepts, fn($a, $b) => [$weights[$b], $order[$a]] <=> [$weights[$a], $order[$b]]);
 
         if ($language === null) {
             return $accepts;
         }
 
-        return in_array($language, $accepts);
+        return in_array(strtolower(str_replace('_', '-', $language)), $accepts, true);
     }
 
 /**

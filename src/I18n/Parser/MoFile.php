@@ -143,6 +143,16 @@ class MoFile {
             $length = $this->_readLong($stream, $isBigEndian);
             $offset = $this->_readLong($stream, $isBigEndian);
             if ($length < 1) {
+                // The empty msgid is the header.
+                fseek($stream, $offsetTranslated + $i * 8);
+                $headerLength = $this->_readLong($stream, $isBigEndian);
+                $headerOffset = $this->_readLong($stream, $isBigEndian);
+                if ($headerLength > 0) {
+                    fseek($stream, $headerOffset);
+                    if (preg_match('/^Plural-Forms:\s*(.+)$/mi', fread($stream, $headerLength), $pluralForms)) {
+                        $this->_messages['%plural-forms'] = trim($pluralForms[1]);
+                    }
+                }
                 continue;
             }
 
@@ -214,7 +224,7 @@ class MoFile {
         $result = unpack($isBigEndian ? 'N1' : 'V1', fread($stream, 4));
         $result = current($result);
 
-        return (int)substr($result, -8);
+        return (int)$result;
     }
 
 }

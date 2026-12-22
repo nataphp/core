@@ -41,7 +41,7 @@ class RequestWithoutAcceptLanguageTest extends TestCase {
         }
 
         $this->assertSame([], $errors);
-        $this->assertSame([''], $accepts);
+        $this->assertSame([], $accepts);
         $this->assertFalse($acceptsPt);
     }
 
