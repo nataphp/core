@@ -3,6 +3,15 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.12.1 (2026-12-22)
+
+### Fixed
+
+- `__()`, `__n()`, `__x()`, `__d()` and the other translation functions take
+  their arguments one by one too, as documented:
+  `__('%s and %s', 'Rita', 'Rui')` passed only the first one and failed.
+  A list (`__('%s and %s', ['Rita', 'Rui'])`) works as before.
+
 ## 3.12.0 (2026-12-22)
 
 ### Breaking

@@ -23,7 +23,7 @@ use Nata\I18n\Multibyte;
 /**
  * NataPHP version.
  */
-    define('VERSION', '3.12.0');
+    define('VERSION', '3.12.1');
 
 /**
  * Basic defines for timing functions.
@@ -290,6 +290,10 @@ function namespaceSplit($class) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__
  */
 function __($singular, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 2) {
+        $args = array_slice(func_get_args(), 1);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -312,6 +316,10 @@ function __($singular, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__n
  */
 function __n($singular, $plural, $count, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 4) {
+        $args = array_slice(func_get_args(), 3);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -335,6 +343,10 @@ function __n($singular, $plural, $count, $args = null) {
  * @return string Translated string
  */
 function __x($context, $msg, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 3) {
+        $args = array_slice(func_get_args(), 2);
+    }
     if (!$msg) {
         return;
     }
@@ -362,6 +374,10 @@ function __x($context, $msg, $args = null) {
  * @return string Translated string
  */
 function __xn($context, $singular, $plural, $count, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 5) {
+        $args = array_slice(func_get_args(), 4);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -385,6 +401,10 @@ function __xn($context, $singular, $plural, $count, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__d
  */
 function __d($domain, $msg, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 3) {
+        $args = array_slice(func_get_args(), 2);
+    }
     if (!$msg) {
         return;
     }
@@ -412,6 +432,10 @@ function __d($domain, $msg, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__dn
  */
 function __dn($domain, $singular, $plural, $count, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 5) {
+        $args = array_slice(func_get_args(), 4);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -437,6 +461,10 @@ function __dn($domain, $singular, $plural, $count, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__x
  */
 function __dx($domain, $context, $msg, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 4) {
+        $args = array_slice(func_get_args(), 3);
+    }
     if (!$msg) {
         return;
     }
@@ -462,6 +490,10 @@ function __dx($domain, $context, $msg, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__dn
  */
 function __dxn($domain, $context, $singular, $plural, $count, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 6) {
+        $args = array_slice(func_get_args(), 5);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -497,6 +529,10 @@ function __dxn($domain, $context, $singular, $plural, $count, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__dc
  */
 function __dc($domain, $msg, $category, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 4) {
+        $args = array_slice(func_get_args(), 3);
+    }
     if (!$msg) {
         return;
     }
@@ -536,6 +572,10 @@ function __dc($domain, $msg, $category, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__dcn
  */
 function __dcn($domain, $singular, $plural, $count, $category, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 6) {
+        $args = array_slice(func_get_args(), 5);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -557,6 +597,10 @@ function __dcn($domain, $singular, $plural, $count, $category, $args = null) {
  * @return string Translated string
  */
 function __v($singular, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 2) {
+        $args = array_slice(func_get_args(), 1);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -577,6 +621,10 @@ function __v($singular, $args = null) {
  * @return string Translated string
  */
 function __vx($context, $msg, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 3) {
+        $args = array_slice(func_get_args(), 2);
+    }
     if (!$msg) {
         return;
     }
@@ -599,6 +647,10 @@ function __vx($context, $msg, $args = null) {
  * @return string Translated string
  */
 function __vd($domain, $msg, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 3) {
+        $args = array_slice(func_get_args(), 2);
+    }
     if (!$msg) {
         return;
     }
@@ -623,6 +675,10 @@ function __vd($domain, $msg, $args = null) {
  * @return string Translated string
  */
 function __vdx($domain, $context, $msg, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 4) {
+        $args = array_slice(func_get_args(), 3);
+    }
     if (!$msg) {
         return;
     }
@@ -657,6 +713,10 @@ function __vdx($domain, $context, $msg, $args = null) {
  * @return string Translated string
  */
 function __vdc($domain, $msg, $category, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 4) {
+        $args = array_slice(func_get_args(), 3);
+    }
     if (!$msg) {
         return;
     }
@@ -696,6 +756,10 @@ function __vdc($domain, $msg, $category, $args = null) {
  * @link http://book.cakephp.org/2.0/en/core-libraries/global-constants-and-functions.html#__dcn
  */
 function __vdcn($domain, $singular, $plural, $count, $category, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 6) {
+        $args = array_slice(func_get_args(), 5);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -714,6 +778,10 @@ function __vdcn($domain, $singular, $plural, $count, $category, $args = null) {
  * @return string Translated string
  */
 function __r($singular, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 2) {
+        $args = array_slice(func_get_args(), 1);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -735,6 +803,10 @@ function __r($singular, $args = null) {
  * @return string Translated string
  */
 function __rx($context, $singular, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 3) {
+        $args = array_slice(func_get_args(), 2);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -755,6 +827,10 @@ function __rx($context, $singular, $args = null) {
  * @return string Translated string
  */
 function __rd($domain, $singular, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 3) {
+        $args = array_slice(func_get_args(), 2);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }
@@ -775,6 +851,10 @@ function __rd($domain, $singular, $args = null) {
  * @return string Translated string
  */
 function __rdx($domain, $context, $singular, $args = null) {
+    // Loose arguments, as documented: __('%s and %s', $a, $b).
+    if (func_num_args() > 4) {
+        $args = array_slice(func_get_args(), 3);
+    }
     if ($singular === null || $singular === '') {
         return $singular;
     }

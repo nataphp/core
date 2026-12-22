@@ -208,7 +208,8 @@ points that most often go wrong:
   `'end of month'`, `'this week'`…) read it; `'today'` and `'tomorrow'` use the
   real date.
 - `__()` uses `vsprintf` unless the message contains `{0`: write `%s` or `{0}`,
-  never `:name`. Source strings are in English.
+  never `:name`. Arguments go one by one (`__('%s and %s', $a, $b)`, since
+  3.12.1) or as a list. Source strings are in English.
 - `I18n::locale()` is 'en' in the CLI. JavaScript translations:
   `php bin/nata.php generate_i18n_js --locale pt`.
 - Language codes are case- and separator-insensitive, and an unknown region
