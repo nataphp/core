@@ -5,18 +5,14 @@
 
 namespace Nata\Test\I18n;
 
-use Nata\Command\GenerateI18nJs;
+use Nata\I18n\JavascriptDictionary;
 use Nata\I18n\PluralForms;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 
 class GenerateI18nJsMessagesTest extends TestCase {
 
     public function testUntranslatedMessagesAndInternalKeysAreLeftOut(): void {
-        $command = (new ReflectionClass(GenerateI18nJs::class))->newInstanceWithoutConstructor();
-        $method = new \ReflectionMethod($command, '_toJsCategories');
-
-        $categories = $method->invoke($command, ['LC_MESSAGES' => [
+        $categories = JavascriptDictionary::categories(['LC_MESSAGES' => [
             'Yes' => 'Sim',
             'Empty' => '',
             'file' => 'ficheiro',
@@ -26,6 +22,7 @@ class GenerateI18nJsMessagesTest extends TestCase {
             '%plural-forms' => 'nplurals=2; plural=(n != 1);',
             '__file__' => '/x/default.po',
             '__lmf__' => 1,
+            '__files__' => ['/x/default.po' => 1],
             '_reversei18n' => ['Sim' => 'Yes'],
         ]]);
 

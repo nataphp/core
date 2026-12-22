@@ -109,4 +109,37 @@ class TranslateBehaviorTest extends OrmTestCase {
         I18n::locale('en');
         $this->assertSame("New Year's Day", $this->holidays()->get(2)->name);
     }
+
+    public function testFilteringAndSortingByTheTranslation(): void {
+        $holidays = $this->holidays();
+        I18n::locale('en');
+
+        $query = $holidays->find();
+        $query->where(fn($exp) => $exp->eq($holidays->translated('name', $query), 'Christmas'));
+        $this->assertSame([1], $this->column($query, 'id'));
+
+        $query = $holidays->find();
+        $query->where(fn($exp) => $exp->like($holidays->translated('name', $query), '%No%'));
+        $this->assertSame([2], $this->column($query, 'id'), 'Ano Novo, the fallback to the default locale');
+
+        I18n::locale('fr');
+        $query = $holidays->find();
+        $query->where(fn($exp) => $exp->eq($holidays->translated('name', $query), 'Noël'));
+        $this->assertSame([1], $this->column($query, 'id'));
+    }
+
+    public function testTheTranslationTableIsSetUpOnce(): void {
+        $holidays = $this->holidays();
+        $this->assertSame($holidays->translationTable(), $holidays->translationTable());
+    }
+
+    public function testLocaleKeysInAnySpelling(): void {
+        I18n::locale('pt');
+        $holiday = $this->holidays()->save(['day' => '06-10', 'name' => ['PT' => 'Dia de Portugal', 'en_GB' => 'Portugal Day']]);
+
+        I18n::locale('en-gb');
+        $this->assertSame('Portugal Day', $this->holidays()->get($holiday->id)->name);
+        I18n::locale('pt');
+        $this->assertSame('Dia de Portugal', $this->holidays()->get($holiday->id)->name);
+    }
 }

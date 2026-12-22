@@ -18,6 +18,7 @@ namespace Nata\Database\Query;
 
 use Nata\Database\Query;
 use Nata\Database\Query\Comparison;
+use Nata\Database\Query\FunctionExpression;
 use InvalidArgumentException;
 use UnexpectedValueException;
 use Closure;
@@ -256,64 +257,64 @@ class QueryExpression {
 /**
  * Creates an IS NULL expression with the given arguments.
  *
- * @param string $x The field in string format to be restricted by IS NULL.
+ * @param string|\Nata\Database\Query\FunctionExpression $x The field (or an expression) to be restricted by IS NULL.
  * @return $this
  */
-    public function isNull(string $x) {
+    public function isNull(string|FunctionExpression $x) {
         return $this->add(new Comparison($this->_column($x), null, 'IS NULL', 'unary', Comparison::POSTFIX));
     }
 
 /**
  * Creates an IS NOT NULL expression with the given arguments.
  *
- * @param string $x The field in string format to be restricted by IS NOT NULL.
+ * @param string|\Nata\Database\Query\FunctionExpression $x The field (or an expression) to be restricted by IS NOT NULL.
  * @return $this
  */
-    public function isNotNull(string $x) {
+    public function isNotNull(string|FunctionExpression $x) {
         return $this->add(new Comparison($this->_column($x), null, 'IS NOT NULL', 'unary', Comparison::POSTFIX));
     }
 
 /**
  * Creates a LIKE() comparison expression with the given arguments.
  *
- * @param string $x Field in string format to be inspected by LIKE() comparison.
+ * @param string|\Nata\Database\Query\FunctionExpression $x Field (or an expression) to be inspected by LIKE() comparison.
  * @param mixed $y Argument to be used in LIKE() comparison.
  * @return $this
  */
-    public function like(string $x, mixed $y) {
+    public function like(string|FunctionExpression $x, mixed $y) {
         return $this->add(new Comparison($this->_column($x), $y, 'LIKE'));
     }
 
 /**
  * Creates a NOT LIKE() comparison expression with the given arguments.
  *
- * @param string $x Field in string format to be inspected by NOT LIKE() comparison.
+ * @param string|\Nata\Database\Query\FunctionExpression $x Field (or an expression) to be inspected by NOT LIKE() comparison.
  * @param mixed $y Argument to be used in NOT LIKE() comparison.
  * @return $this
  */
-    public function notLike(string $x, mixed $y) {
+    public function notLike(string|FunctionExpression $x, mixed $y) {
         return $this->add(new Comparison($this->_column($x), $y, 'NOT LIKE'));
     }
 
 /**
  * Creates a IN () comparison expression with the given arguments.
  *
- * @param string $x The field in string format to be inspected by IN() comparison.
+ * @param string|\Nata\Database\Query\FunctionExpression $x The field (or an expression) to be inspected by IN() comparison.
  * @param string|array $y The placeholder or the array of values to be used by IN() comparison.
  * @return $this
  */
-    public function in(string $x, string|array $y) {
+    public function in(string|FunctionExpression $x, string|array $y) {
         return $this->add(new Comparison($this->_column($x), $y, 'IN'));
     }
 
 /**
  * Creates a NOT IN () comparison expression with the given arguments.
  *
- * @param string $x The field in string format to be inspected by NOT IN() comparison.
+ * @param string|\Nata\Database\Query\FunctionExpression $x The field (or an expression) to be inspected by NOT IN() comparison.
  * @param string|array $y The placeholder or the array of values to be used by NOT IN() comparison.
  * @return $this
  */
-    public function notIn(string $x, string|array $y) {
+    public function notIn(string|FunctionExpression $x, string|array $y) {
         return $this->add(new Comparison($this->_column($x), $y, 'NOT IN'));
     }
 

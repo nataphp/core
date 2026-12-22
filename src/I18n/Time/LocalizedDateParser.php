@@ -91,6 +91,8 @@ class LocalizedDateParser {
 		if ($locale === null) {
 			$locale = I18n::locale();
 		}
+		// The ICU locale: for intl "pt" is Brazil, NataPHP's "pt" is Portugal.
+		$locale = I18n::intlLocale((string)$locale);
 		$input = self::_preNormalize($input, (string)$locale);
 
 		// Resolve timezone

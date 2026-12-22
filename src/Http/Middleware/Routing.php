@@ -22,6 +22,7 @@ use Nata\Http\Request;
 use Nata\Http\Response;
 use Nata\Http\Server\MiddlewareInterface;
 use Nata\I18n\I18n;
+use Nata\I18n\L10n;
 use Nata\Routing\Exception\MissingRouteException;
 use Nata\Routing\Router;
 
@@ -94,7 +95,7 @@ class Routing implements MiddlewareInterface {
 
         $request->addParams($params);
 
-        if (isset($params['language']) && I18n::isAvailable($params['language'])) {
+        if (isset($params['language']) && in_array(L10n::resolve((string)$params['language']), I18n::locales(), true)) {
             I18n::locale($params['language']);
         }
     }

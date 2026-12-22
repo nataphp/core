@@ -22,6 +22,7 @@ use Nata\Console\Io;
 use Nata\Console\OptionParser;
 use Nata\Core\App;
 use Nata\I18n\I18n;
+use Nata\I18n\JavascriptDictionary;
 
 /**
  * Command to generate JavaScript dictionary files for all available locales,
@@ -187,6 +188,7 @@ class GenerateI18nJs extends Command {
             $modified = filemtime($path);
         }
         $domains = [];
+        $_domainsOfLocale = [];
         $domainModified = '';
         foreach ($_domains as $domain => $locales) {
             if (!isset($locales[$locale])) {
@@ -197,7 +199,8 @@ class GenerateI18nJs extends Command {
             if (isset($category['LC_MESSAGES']['__lmf__'])) {
                 $domainModified = $category['LC_MESSAGES']['__lmf__'];
             }
-            $domains[$domain] = $this->_toJsCategories($category);
+            $domains[$domain] = JavascriptDictionary::categories($category);
+            $_domainsOfLocale[$domain] = $category;
 
             if ($domainModified > $modified) {
                 $io->out('');
@@ -221,11 +224,7 @@ class GenerateI18nJs extends Command {
 
         // Generate file contents
         // Namespace by language code to allow multiple languages to coexist
-        // The plural rule of the catalogue's Plural-Forms header, as a function:
-        // its expression has only n, integers and C operators (PluralForms checks it).
-        $rule = I18n::pluralRule($locale);
-        $contents = "if(typeof i18n==='undefined')i18n={};i18n['" . $locale . "']=" . json_encode($domains) . ";"
-            . "i18n['" . $locale . "']['%plural']=function(n){return Number(" . $rule->expression . ");};";
+        $contents = JavascriptDictionary::build($locale, $_domainsOfLocale, I18n::pluralRule($locale));
 
         // Write file
         if (file_put_contents($path, $contents) === false) {
@@ -242,80 +241,14 @@ class GenerateI18nJs extends Command {
     }
 
 /**
- * Write the list of the dictionaries in a folder (languages.json): every
- * {code}.js there, also those not generated in this run. i18n.js reads it to
- * request only a dictionary that exists, the language of the page or its base
- * language.
+ * Write the list of the dictionaries in a folder (languages.json), with the
+ * version of each: see JavascriptDictionary::writeList().
  *
  * @param string $directory Folder of the dictionaries (public/i18n/)
  * @return array|null Codes written (sorted), or null when the folder is missing or not writable
  */
     public static function writeLanguageList(string $directory): ?array {
-        $directory = rtrim($directory, '/\\');
-        if ($directory === '' || !is_dir($directory)) {
-            return null;
-        }
-        $codes = [];
-        foreach (glob($directory . DIRECTORY_SEPARATOR . '*.js') ?: [] as $file) {
-            $code = basename($file, '.js');
-            if (preg_match('/^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8})*$/', $code) === 1) {
-                $codes[] = $code;
-            }
-        }
-        sort($codes);
-        if (file_put_contents($directory . DIRECTORY_SEPARATOR . 'languages.json', json_encode($codes)) === false) {
-            return null;
-        }
-
-        return $codes;
-    }
-
-/**
- * Convert the I18n catalogue of a domain to the structure read by i18n.js.
- *
- * The PHP catalogue keeps messages without context under "msgctxt_" and
- * internal keys (last modification "__lmf__", file "__file__", "_reversei18n"); i18n.js looks
- * messages up directly in the category and only uses "msgctxt_{context}"
- * when a context is given.
- *
- * @param array $categories Categories of the domain (e.g. LC_MESSAGES => messages)
- * @return array Categories for JavaScript
- */
-    protected function _toJsCategories(array $categories): array {
-        foreach ($categories as $name => $messages) {
-            if (!is_array($messages)) {
-                continue;
-            }
-            unset($messages['__lmf__'], $messages['__file__'], $messages['_reversei18n'], $messages['%plural-forms']);
-            if (isset($messages['msgctxt_']) && is_array($messages['msgctxt_'])) {
-                $messages = $messages['msgctxt_'] + $messages;
-                unset($messages['msgctxt_']);
-            }
-            $categories[$name] = $this->_withoutEmpty($messages);
-        }
-
-        return $categories;
-    }
-
-/**
- * Messages without the empty translations: an untranslated message is left
- * out, so that i18n.js shows the source text and not a blank.
- *
- * @param array $messages Messages (contexts nested)
- * @return array
- */
-    protected function _withoutEmpty(array $messages): array {
-        foreach ($messages as $id => $translation) {
-            if (is_string($id) && str_starts_with($id, 'msgctxt_') && is_array($translation)) {
-                $messages[$id] = $this->_withoutEmpty($translation);
-                continue;
-            }
-            $forms = array_filter((array)$translation, fn($form) => (string)$form !== '');
-            if (!$forms) {
-                unset($messages[$id]);
-            }
-        }
-        return $messages;
+        return JavascriptDictionary::writeList($directory);
     }
 
 /**

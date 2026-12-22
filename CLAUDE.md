@@ -23,7 +23,7 @@ propose a change to the core instead of a workaround in the app.
 | Area | What there is | Read |
 |---|---|---|
 | ORM queries | `where()` semantics, finders, `contain()`, `matching()`/`notMatching()`/`orMatching()` with OR/AND groups, `innerJoinWith()`/`leftJoinWith()`, polymorphic associations, primary keys | [docs/orm/queries.md](docs/orm/queries.md) |
-| Translations | language codes, catalogue folders, plurals (`Plural-Forms`), contexts, fuzzy, `Accept-Language`, JavaScript dictionaries | [docs/i18n.md](docs/i18n.md) |
+| Translations | choosing the language (`Locale` middleware, `withLocale()`), language codes, catalogues (app over plugin over core), plurals, contexts, `i18n_extract`, compiled catalogues, JavaScript dictionaries, `Format` and the `number`/`currency`/`percent` modifiers, Translate | [docs/i18n.md](docs/i18n.md) |
 | Copying records | `Entity::duplicate()`, with associations | [docs/orm/duplicate.md](docs/orm/duplicate.md) |
 | Behaviors | Tree (`find('tree'/'path'/'children'/'treeList')`), Translate, VersionedHistory (`restoreVersion()`, `getVersionHistory()`), CounterCache, Enum (`enum('field')` → `EnumSet`), Proximity (`find('nearest'/'withinBounds')`), Search | `src/ORM/Behavior/` |
 | Forms | form classes, elements, `{Form->…}` helper, themes (`daisyui`), groups of rows, `showWhen`, AJAX, uploads, `botProtection()` | [docs/form/README.md](docs/form/README.md), [src/Form/README.md](src/Form/README.md) |
@@ -32,7 +32,7 @@ propose a change to the core instead of a workaround in the app.
 | Middleware | `CsrfProtection`, `CheckMaintenanceMode`, `Cache`, `Cors`, `Locale`, `Routing` | `src/Http/Middleware/` |
 | Files | stores `Local`, `CloudflareR2`, `AwsS3`, `DigitalOceanSpaces`, `Hetzner`; thumbnails; presigned uploads | `src/FilesystemManager/` |
 | Email | transports `Smtp`, `PhpMailer`, `Resend`, `Sendgrid`, `Sendmail`; an IMAP client (needs `ext-imap`) | `src/Email/` |
-| Console | `bin/nata.php <command>`, `plugin` (assets, install, schema…), `service` daemons, `generate_i18n_js`, `bin/cron.php` | `src/Command/`, `src/Console/` |
+| Console | `bin/nata.php <command>`, `plugin` (assets, install, schema…), `service` daemons, `i18n_extract`, `generate_i18n_js`, `bin/cron.php` | `src/Command/`, `src/Console/` |
 | Utilities | `Validation` (`fiscalId()` for the PT NIF…), `Security::encrypt()`, `IpAddress`, `Hash`, `Inflector`, `Nata\Cache\RateLimiter`, `Nata\Form\Honeypot` | `src/Utility/`, `src/Cache/`, `src/Form/` |
 
 **Not in the core** (each application has its own, if any): schema migrations
@@ -109,7 +109,9 @@ propose a change to the core instead of a workaround in the app.
   CLI): set it in `beforeSave()`. A null translation is not saved: delete the
   `_i18n` row yourself. Reads follow the `I18n::locale()` of each query
   (since 3.11), falling back to its language, `defaultLocale`, the source
-  locale.
+  locale. Filter or sort by the translation with
+  `$table->translated('field', $query)` (since 3.13); `where(['name' => …])`
+  is the table's own column.
 - Transactions: `$table->connection()->transactional(fn() => …)`; inner ones
   nest as savepoints.
 
@@ -207,16 +209,40 @@ points that most often go wrong:
   `new Time('now', $tz)` and the modifier keywords (`'start of day'`,
   `'end of month'`, `'this week'`…) read it; `'today'` and `'tomorrow'` use the
   real date.
-- `__()` uses `vsprintf` unless the message contains `{0`: write `%s` or `{0}`,
-  never `:name`. Arguments go one by one (`__('%s and %s', $a, $b)`, since
-  3.12.1) or as a list. Source strings are in English.
-- `I18n::locale()` is 'en' in the CLI. JavaScript translations:
-  `php bin/nata.php generate_i18n_js --locale pt`.
+- Read [docs/i18n.md](docs/i18n.md) before adding a language or translated
+  text. Source strings are English sentences in the code, never keys; never
+  concatenate translated pieces; `__n()` for every count; `__x()` when a word
+  has two meanings.
+- `__()` uses `vsprintf` unless the message contains `{0` (ICU): write `%s` or
+  `{0}`, never `:name`. Arguments go one by one (`__('%s and %s', $a, $b)`,
+  since 3.12.1; in JavaScript since 3.13) or as a list.
+- The language of a request: the `Locale` middleware (after `Routing`, before
+  `Cache`) chooses among `I18n.locales` from the route's `language`, the query
+  (`query` option), the `locale` cookie, `Accept-Language`, then the default
+  (since 3.13). A one-language app sets `I18n::locale()` in the bootstrap.
+  Without either, it is the `Accept-Language` language, or the default locale
+  (the CLI). Another language for a while (an email to a user):
+  `I18n::withLocale($code, fn() => …)`, which sets the locale back.
 - Language codes are case- and separator-insensitive, and an unknown region
   is its language (`pt-PT`, `pt_PT` → `pt`; `pt_BR` → `pt-br`, since 3.12).
+  For ICU `pt` is Portugal (`I18n::intlLocale()`, since 3.13): Brazilian
+  formats only come from `pt-br`.
+- Catalogues: `<root>/<lang>/<domain>.po` (`por/`, `pt_br/`…). Every file
+  found adds what the ones before it lack (since 3.13): the app over a plugin
+  over the core's own catalogue (Portuguese), a region over its language.
+  Change a core message by translating it in the app's `.po`.
+  `php bin/nata.php i18n_extract --update` adds the messages of the code
+  that a `.po` lacks.
 - Plurals follow each catalogue's `Plural-Forms` header (since 3.12; without
   it `n != 1`): write it in every `.po`. Fuzzy and empty `msgstr` are not
-  translations. See [docs/i18n.md](docs/i18n.md).
+  translations.
+- Catalogues are compiled to `TMP/cache/i18n/*.php` and the JavaScript
+  dictionaries written to `public/i18n/` (if the folder exists) when a `.po`
+  changes (since 3.13): nothing to run on deploy.
+- Numbers and money: `Format::number()`/`currency()`/`percent()` and the
+  modifiers `|number`, `|currency`, `|percent` (since 3.13), never
+  `number_format()`. ICU separates thousands with a no-break space
+  (U+00A0): `"1\u{a0}234,50\u{a0}€"` in tests.
 
 ## Console, cron, configuration
 

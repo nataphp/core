@@ -37,7 +37,7 @@ function page(lang, dictionaries, list) {
         head: {
             appendChild(script) {
                 requested.push(script.src);
-                const file = server[script.src];
+                const file = server[script.src.split('?')[0]];
                 setTimeout(() => {
                     if (file && file.code) {
                         // What a generated file does: if(typeof i18n==='undefined')i18n={};i18n['pt']={...};
@@ -54,7 +54,7 @@ function page(lang, dictionaries, list) {
     globalThis.fetch = async (url) => {
         requested.push(url);
         const body = server[url];
-        return Array.isArray(body)
+        return body !== undefined && typeof body === 'object'
             ? { ok: true, status: 200, json: async () => body }
             : { ok: false, status: 404, json: async () => { throw new Error('404'); } };
     };
@@ -154,4 +154,12 @@ test('three plural forms, and an empty form shows the source text', () => {
     assert.equal(i18n.translate('file', 'files', null, null, null, 1), 'plik');
     assert.equal(i18n.translate('file', 'files', null, null, null, 3), 'pliki');
     assert.equal(i18n.translate('file', 'files', null, null, null, 5), 'files');
+});
+
+test('languages.json with versions: the dictionary is asked for with its version', async () => {
+    page('pt-PT', { 'pt': { 'Delete': 'Apagar' } }, { 'pt': 1734870000, 'en': 1734860000 });
+    const i18n = new NataI18n();
+
+    assert.equal(await i18n.translateAsync('Delete'), 'Apagar');
+    assert.deepEqual(requested, ['/i18n/languages.json', '/i18n/pt.js?v=1734870000']);
 });

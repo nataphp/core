@@ -21,7 +21,6 @@ use Nata\Core\App;
 use Nata\Core\Plugin;
 use Nata\Core\Configure;
 use Nata\I18n\L10n;
-use Nata\Cache\Cache;
 use Nata\Http\Request;
 use Nata\Routing\Router;
 use Nata\Utility\Inflector;
@@ -187,6 +186,13 @@ class I18n {
     protected $_escape;
 
 /**
+ * Languages whose JavaScript dictionary was checked in this request.
+ *
+ * @var array<string, true>
+ */
+    protected $_javascriptChecked = [];
+
+/**
  * Message formatter instances.
  *
  * @var array
@@ -283,6 +289,71 @@ class I18n {
         $_this->_available = (array)$available;
 
         return $_this;
+    }
+
+/**
+ * The languages of the application, as catalog codes: Configure
+ * `I18n.locales` (e.g. `['pt', 'en']`) when set, else the languages of the
+ * locale folders (`available()`). The one list to offer, negotiate and
+ * route languages from.
+ *
+ * @return list<string>
+ */
+    public static function locales(): array {
+        $configured = Configure::read('I18n.locales');
+        if (!is_array($configured) || !$configured) {
+            return array_map('strval', array_keys(static::available()));
+        }
+        $codes = [];
+        foreach ($configured as $locale) {
+            if (($code = L10n::resolve((string)$locale)) !== null) {
+                $codes[] = $code;
+            }
+        }
+        return array_values(array_unique($codes));
+    }
+
+/**
+ * The ICU locale of a language code, for intl (NumberFormatter,
+ * IntlDateFormatter, MessageFormatter): `pt` → `pt_PT` (for ICU, `pt` is
+ * Brazil: "€ 1.234,50" instead of "1234,50 €"), `pt-br` → `pt_BR`,
+ * `en` → `en`. Configure `I18n.intlLocales` (code => ICU locale) changes or
+ * adds to the map.
+ *
+ * @param string|null $code Language code (the current locale by default).
+ * @return string
+ */
+    public static function intlLocale(?string $code = null): string {
+        $code ??= (string)static::locale();
+        $resolved = L10n::resolve($code) ?? strtolower(str_replace('_', '-', $code));
+        $map = (array)Configure::read('I18n.intlLocales') + ['pt' => 'pt_PT'];
+        if (isset($map[$resolved])) {
+            return (string)$map[$resolved];
+        }
+        $parts = explode('-', $resolved);
+        $language = array_shift($parts);
+        return $parts ? $language . '_' . strtoupper(implode('_', $parts)) : $language;
+    }
+
+/**
+ * Runs a callback in another locale and restores the current one, also when
+ * it throws: an email in the recipient's language, an API answer.
+ *
+ * @param string $locale Locale for the callback.
+ * @param callable $callback Callback.
+ * @return mixed What the callback returns.
+ */
+    public static function withLocale(string $locale, callable $callback): mixed {
+        $_this = static::getInstance();
+        $previous = $_this->_locale;
+        $previousL10n = $_this->l10n;
+        static::locale($locale);
+        try {
+            return $callback();
+        } finally {
+            $_this->_locale = $previous;
+            $_this->l10n = $previousL10n;
+        }
     }
 
 /**
@@ -409,21 +480,18 @@ class I18n {
             return $fallback;
         }
 
-        $available = static::available();
+        $locales = static::locales();
         foreach ($acceptLanguage as $language) {
-            $language = strtolower($language);
-            if (isset($available[$language])) {
-                return $available[$language]->code;
-            }
-
             $code = L10n::resolve($language);
-            if ($code !== null && isset($available[$code])) {
-                return $available[$code]->code;
+            if ($code === null) {
+                continue;
             }
-
-            [$language] = explode('-', $language);
-            if (isset($available[$language])) {
-                return $available[$language]->code;
+            if (in_array($code, $locales, true)) {
+                return $code;
+            }
+            $base = strstr($code, '-', true);
+            if ($base !== false && in_array($base, $locales, true)) {
+                return $base;
             }
         }
 
@@ -540,22 +608,113 @@ class I18n {
  * @return array
  */
     protected function _messages(L10n $l10n, string $domain, string $category): array {
-        $cacheKey = $domain . '_' . $l10n->lang;
         if (!isset($this->_domains[$domain][$l10n->lang]) && $this->_cacheEnabled === true) {
-            $cached = static::_fresh(Cache::read($cacheKey, '__nata_core__'));
+            $cached = static::_fresh(static::_readCompiled($domain, $l10n->lang));
             if (is_array($cached)) {
                 $this->_domains[$domain][$l10n->lang] = $cached;
             }
         }
 
+        $compiled = false;
         if (!isset($this->_domains[$domain][$l10n->lang][$category])) {
             $this->_bindTextDomain($l10n, $domain, $category);
             if ($this->_cacheEnabled === true) {
-                Cache::write($cacheKey, $this->_domains[$domain][$l10n->lang], '__nata_core__');
+                static::_writeCompiled($domain, $l10n->lang, $this->_domains[$domain][$l10n->lang]);
+                $compiled = true;
+            }
+        }
+
+        // The browser's dictionary is written with the compiled catalogue (or
+        // when it is missing), so it never lags behind the .po.
+        if ($this->_cacheEnabled === true && $domain === static::$defaultDomain && $category === $this->_categories[self::LC_MESSAGES]
+            && !isset($this->_javascriptChecked[$l10n->lang])
+        ) {
+            $this->_javascriptChecked[$l10n->lang] = true;
+            if ($compiled || JavascriptDictionary::missing($l10n->lang)) {
+                $messages = $this->_domains[$domain][$l10n->lang];
+                JavascriptDictionary::write($l10n->lang, [$domain => $messages], static::pluralForms($messages[$category]['%plural-forms'] ?? null));
             }
         }
 
         return $this->_domains[$domain][$l10n->lang][$category];
+    }
+
+/**
+ * Folder of the compiled catalogues: Configure `I18n.compiledPath`, else
+ * `TMP/cache/i18n/`; null when there is none (catalogues are then parsed on
+ * every request).
+ *
+ * @return string|null Path with trailing DS.
+ */
+    public static function compiledPath(): ?string {
+        $path = Configure::read('I18n.compiledPath');
+        if ($path === null && defined('TMP')) {
+            $path = TMP . 'cache' . DS . 'i18n';
+        }
+        return $path === null || $path === false || $path === '' ? null : rtrim((string)$path, '/\\') . DS;
+    }
+
+/**
+ * The compiled file of a domain and language.
+ *
+ * @param string $domain Domain.
+ * @param string $lang Language code.
+ * @return string|null
+ */
+    protected static function _compiledFile(string $domain, string $lang): ?string {
+        $path = static::compiledPath();
+        if ($path === null) {
+            return null;
+        }
+        return $path . preg_replace('/[^A-Za-z0-9_.-]/', '_', $domain . '_' . $lang) . '.php';
+    }
+
+/**
+ * A compiled catalogue, read with include: OPcache keeps it in shared memory,
+ * so it costs no parsing and no unserialize (about 0.2 µs against 290 µs for
+ * a serialized one of 1,200 messages).
+ *
+ * @param string $domain Domain.
+ * @param string $lang Language code.
+ * @return array|null
+ */
+    protected static function _readCompiled(string $domain, string $lang): ?array {
+        $file = static::_compiledFile($domain, $lang);
+        if ($file === null || !is_file($file)) {
+            return null;
+        }
+        $data = include $file;
+        return is_array($data) ? $data : null;
+    }
+
+/**
+ * Writes a compiled catalogue as a PHP file, atomically.
+ *
+ * @param string $domain Domain.
+ * @param string $lang Language code.
+ * @param array $data Categories and messages.
+ * @return void
+ */
+    protected static function _writeCompiled(string $domain, string $lang, array $data): void {
+        $file = static::_compiledFile($domain, $lang);
+        if ($file === null) {
+            return;
+        }
+        $directory = dirname($file);
+        if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
+            return;
+        }
+        $temporary = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (@file_put_contents($temporary, '<?php return ' . var_export($data, true) . ";\n") === false) {
+            return;
+        }
+        if (!@rename($temporary, $file)) {
+            @unlink($temporary);
+            return;
+        }
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($file, true);
+        }
     }
 
 /**
@@ -678,7 +837,7 @@ class I18n {
             $dict
         );
 
-        Cache::write($domain . '_' . $l10n->lang, $this->_domains[$domain][$l10n->lang], '__nata_core__');
+        static::_writeCompiled($domain, $l10n->lang, $this->_domains[$domain][$l10n->lang]);
 
         if (!isset($this->_missingMessages[$domain])) {
             $this->_missingMessages[$domain] = [];
@@ -780,7 +939,7 @@ class I18n {
         if (!isset($this->_formatter[$locale])) {
             $formatter = false;
             if (class_exists('\MessageFormatter')) {
-                $formatter = new MessageFormatter($locale, ' ');
+                $formatter = new MessageFormatter(static::intlLocale($locale), ' ');
             }
             $this->_formatter[$locale] = $formatter;
         }
@@ -850,6 +1009,8 @@ class I18n {
  * @return string Domain binded
  */
     protected function _bindTextDomain(L10n $l10n, string $domain, string $category): string {
+        $merged = null;
+        $files = [];
         foreach (static::_searchPaths($domain) as $directory) {
             foreach ($l10n->languagePath as $lang) {
                 $localeDef = $directory . $lang . DS . $category;
@@ -867,19 +1028,48 @@ class I18n {
                 }
                 $file .= DS . $domain;
                 $translations = $this->_loadTranslations($file);
-                if ($translations !== null) {
-                    $this->_domains[$domain][$l10n->lang][$category] = $translations;
-                    break 2;
+                if ($translations === null) {
+                    continue;
                 }
+                // Every file found adds the messages the ones before it lack:
+                // the app over a plugin over the core, the region (pt_br) over
+                // its language (por).
+                $files[$translations['__file__']] = $translations['__lmf__'];
+                unset($translations['__file__'], $translations['__lmf__']);
+                $merged = $merged === null ? $translations : static::_mergeMessages($merged, $translations);
             }
         }
 
-        if (empty($this->_domains[$domain][$l10n->lang][$category])) {
+        if (!$merged) {
             $this->_domains[$domain][$l10n->lang][$category] = [];
             return $domain;
         }
 
+        $merged['__files__'] = $files;
+        $merged['__file__'] = array_key_first($files);
+        $merged['__lmf__'] = max($files);
+        $this->_domains[$domain][$l10n->lang][$category] = $merged;
+
         return $domain;
+    }
+
+/**
+ * Messages of a catalogue with those of another under them: the first wins,
+ * also inside contexts and the reverse index.
+ *
+ * @param array $messages Messages that win.
+ * @param array $under Messages under them.
+ * @return array
+ */
+    protected static function _mergeMessages(array $messages, array $under): array {
+        foreach ($under as $key => $value) {
+            if (!array_key_exists($key, $messages)) {
+                $messages[$key] = $value;
+            } elseif (is_array($value) && is_array($messages[$key]) && (str_starts_with((string)$key, 'msgctxt_') || $key === '_reversei18n')) {
+                $messages[$key] = static::_mergeMessages($messages[$key], $value);
+            }
+        }
+        return $messages;
     }
 
 /**
@@ -902,15 +1092,31 @@ class I18n {
                     }
                 }
             }
-            if ($pluginLocalePath !== null) {
-                $paths[] = $pluginLocalePath;
-            }
+            // The app's own translations first, so it can change a plugin's
+            // or the core's; the core's catalogue last.
             foreach (static::_localeSearchRoots() as $root) {
                 $paths[] = $root;
             }
-            static::$_searchPaths[$domain] = $paths;
+            if ($pluginLocalePath !== null) {
+                $paths[] = $pluginLocalePath;
+            }
+            $corePath = static::corePath();
+            if ($domain === static::$defaultDomain && is_dir($corePath)) {
+                $paths[] = $corePath;
+            }
+            static::$_searchPaths[$domain] = array_values(array_unique($paths));
         }
         return static::$_searchPaths[$domain];
+    }
+
+/**
+ * The core's own catalogue (its messages in the `default` domain), searched
+ * after the application's.
+ *
+ * @return string Absolute path with trailing DS.
+ */
+    public static function corePath(): string {
+        return dirname(__DIR__, 2) . DS . 'resources' . DS . 'locales' . DS;
     }
 
 /**
@@ -959,9 +1165,12 @@ class I18n {
             if (!is_array($messages) || !isset($messages['__file__'])) {
                 continue;
             }
-            clearstatcache(true, $messages['__file__']);
-            if (!is_file($messages['__file__']) || filemtime($messages['__file__']) !== ($messages['__lmf__'] ?? null)) {
-                return false;
+            $files = $messages['__files__'] ?? [$messages['__file__'] => $messages['__lmf__'] ?? null];
+            foreach ($files as $file => $modified) {
+                clearstatcache(true, $file);
+                if (!is_file($file) || filemtime($file) !== $modified) {
+                    return false;
+                }
             }
         }
         return $cached;

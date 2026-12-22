@@ -605,40 +605,44 @@ window.nata = nata;
 
 // Gettext globals — available synchronously before DOMContentLoaded
 
-window.__ = function(singular, args) {
-    return sprintf(i18n.translate(singular), args);
+// The arguments one by one (__('%s and %s', a, b)) or as a list
+// (__('%s and %s', [a, b])), as in PHP.
+const _arguments = (args) => args.length === 1 ? args[0] : (args.length ? args : undefined);
+
+window.__ = function(singular, ...args) {
+    return sprintf(i18n.translate(singular), _arguments(args));
 };
 
-window.__x = function(context, singular, args) {
-    return sprintf(i18n.translate(singular, undefined, context), args);
+window.__x = function(context, singular, ...args) {
+    return sprintf(i18n.translate(singular, undefined, context), _arguments(args));
 };
 
-window.__d = function(domain, singular, args) {
-    return sprintf(i18n.translate(singular, null, null, domain), args);
+window.__d = function(domain, singular, ...args) {
+    return sprintf(i18n.translate(singular, null, null, domain), _arguments(args));
 };
 
-window.__dx = function(domain, context, singular, args) {
-    return sprintf(i18n.translate(singular, null, context, domain), args);
+window.__dx = function(domain, context, singular, ...args) {
+    return sprintf(i18n.translate(singular, null, context, domain), _arguments(args));
 };
 
-window.__n = function(singular, plural, count, args) {
+window.__n = function(singular, plural, count, ...args) {
     const msg = i18n.translate(singular, plural, null, null, null, count);
-    return sprintf(msg, args);
+    return sprintf(msg, _arguments(args));
 };
 
-window.__xn = function(context, singular, plural, count, args) {
+window.__xn = function(context, singular, plural, count, ...args) {
     const msg = i18n.translate(singular, plural, context, null, null, count);
-    return sprintf(msg, args);
+    return sprintf(msg, _arguments(args));
 };
 
-window.__dn = function(domain, singular, plural, count, args) {
+window.__dn = function(domain, singular, plural, count, ...args) {
     const msg = i18n.translate(singular, plural, null, domain, null, count);
-    return sprintf(msg, args);
+    return sprintf(msg, _arguments(args));
 };
 
-window.__dxn = function(domain, context, singular, plural, count, args) {
+window.__dxn = function(domain, context, singular, plural, count, ...args) {
     const msg = i18n.translate(singular, plural, context, domain, null, count);
-    return sprintf(msg, args);
+    return sprintf(msg, _arguments(args));
 };
 
 // ---------------------------------------------------------------------------

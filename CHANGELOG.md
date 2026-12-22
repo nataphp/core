@@ -3,6 +3,66 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.13.0 (2026-12-22)
+
+### Breaking
+
+- Catalogues are merged: every `.po`/`.mo` found adds the messages the ones
+  before it lack, in this order: the app's folders, the plugin's, the core's;
+  in each, the region (`pt_br/`) before its language (`por/`). Before, the
+  first file found was the whole catalogue and a plugin's came before the
+  app's: a message the app translates now wins over the plugin's, and a
+  `pt_br` catalogue without a message shows the `por` one, not English.
+- In `pt`, numbers, money and dates are formatted for Portugal
+  ("1 234,50 €", "22/12/26"), through `I18n::intlLocale()`: ICU read `pt` as
+  Brazil ("€ 1.234,50"). Brazilian formats come from `pt-br`. The thousands
+  separator is a no-break space (U+00A0): tests comparing formatted text
+  change.
+- `languages.json` (JavaScript dictionaries) is an object `{code: version}`,
+  not a list; `nata.min.js` reads both, an older `nata.min.js` does not read
+  the new one: keep `public/nata/` in step with the core (Composer does).
+- The `Locale` middleware chooses among `I18n.locales` (else the languages
+  that have a folder) from the route's `language`, the query parameter
+  (`query` option, off by default), the `locale` cookie, `Accept-Language`,
+  then the default locale, and sends `Content-Language` (and
+  `Vary: Accept-Language` when the header chose it). It did nothing
+  before (its `config` option is gone). `Routing` sets the route's `language` only when it is one of
+  `I18n::locales()`.
+- Catalogues are no longer kept with `Nata\Cache` (config `__nata_core__`):
+  they are compiled to `TMP/cache/i18n/<domain>.<lang>.php`
+  (`I18n.compiledPath`), which OPcache keeps in memory.
+- `Time::locale()` no longer stores the locale it read: a `Time` follows
+  `I18n::locale()` until a locale is set on it.
+
+### Added
+
+- The core translates its own messages (validation, forms, dialogs) into
+  European Portuguese (`resources/locales/por/default.po`), under the app's.
+- `I18n::locales()`, `I18n::withLocale($locale, $callback)` (sets the locale
+  back, even on an exception), `I18n::intlLocale()` (`I18n.intlLocales`).
+- The JavaScript dictionary of a language is written to `public/i18n/` (if
+  the folder exists; `I18n.javascriptPath`) whenever its catalogue is
+  compiled or the file is missing, with its version in `languages.json`; the
+  browser requests it as `pt.js?v=<version>`. `generate_i18n_js` is no longer
+  needed after each change.
+- `php bin/nata.php i18n_extract [--update]`: the messages of the PHP code
+  and Smarty templates, as `.pot` files; `--update` appends the missing ones
+  to each `.po` (`Nata\I18n\Extractor`).
+- `Format::percent()`, `Format::currency()` in `I18n.currency` (else EUR), and
+  the Smarty modifiers `number`, `currency` and `percent`.
+- The JavaScript `__()`, `__n()`… take their arguments one by one too.
+- Translate: `$table->translated('field', $query)`, the translated value as
+  an expression to filter or sort by (`$exp->eq()`, `like()`, `in()`…,
+  `order()`); locale keys of a value array in any spelling (`pt-PT`,
+  `en_GB`).
+
+### Fixed
+
+- The `Cache` middleware keyed pages only by the `Accept-Language` language:
+  a page cached in the language chosen by a cookie or a route was served to
+  visitors of another language. The key is now the language the `Locale`
+  middleware chose (`$request->params['_locale']`), when it comes first.
+- Translate set its translation association up again on every find and save.
 ## 3.12.1 (2026-12-22)
 
 ### Fixed

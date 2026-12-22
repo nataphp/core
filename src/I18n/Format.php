@@ -39,8 +39,7 @@ class Format {
  * @return string Locale string for intl
  */
     protected static function locale(): string {
-        $locale = I18n::locale();
-        return str_replace('-', '_', (string)$locale);
+        return I18n::intlLocale();
     }
 
 /**
@@ -78,18 +77,52 @@ class Format {
             throw new BadMethodCallException('Format::number() requires intl extension.');
         }
 
-        $locale = static::locale();
-        $formatter = new NumberFormatter($locale, NumberFormatter::DECIMAL);
-
-        if (isset($config['decimals'])) {
-            $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, (int)$config['decimals']);
-        }
-        if (isset($config['pattern'])) {
-            $formatter->setPattern($config['pattern']);
-        }
-
+        $formatter = static::_numberFormatter(NumberFormatter::DECIMAL, $config);
         $result = $formatter->format($value);
         return $result !== false ? $result : (string)$value;
+    }
+
+/**
+ * Format a fraction as a percentage: `Format::percent(0.256)` is "26%";
+ * `['decimals' => 1]` gives "25,6%" in pt.
+ *
+ * @param float $value Fraction (0.5 is 50 %).
+ * @param array $config Options: decimals (int), pattern (string ICU pattern)
+ * @return string
+ * @throws BadMethodCallException When intl extension is not available
+ */
+    public static function percent(float $value, array $config = []): string {
+        if (!class_exists(NumberFormatter::class)) {
+            throw new BadMethodCallException('Format::percent() requires intl extension.');
+        }
+        $result = static::_numberFormatter(NumberFormatter::PERCENT, $config)->format($value);
+        return $result !== false ? $result : (string)$value;
+    }
+
+/**
+ * A number formatter of the current locale, made once per locale, style and
+ * options in a request.
+ *
+ * @param int $style NumberFormatter style.
+ * @param array $config Options: decimals (int), pattern (string)
+ * @return \NumberFormatter
+ */
+    protected static function _numberFormatter(int $style, array $config): NumberFormatter {
+        static $formatters = [];
+        $locale = static::locale();
+        $key = $locale . '|' . $style . '|' . ($config['decimals'] ?? '') . '|' . ($config['pattern'] ?? '');
+        if (!isset($formatters[$key])) {
+            $formatter = new NumberFormatter($locale, $style);
+            if (isset($config['decimals'])) {
+                $formatter->setAttribute(NumberFormatter::MIN_FRACTION_DIGITS, (int)$config['decimals']);
+                $formatter->setAttribute(NumberFormatter::MAX_FRACTION_DIGITS, (int)$config['decimals']);
+            }
+            if (isset($config['pattern'])) {
+                $formatter->setPattern($config['pattern']);
+            }
+            $formatters[$key] = $formatter;
+        }
+        return $formatters[$key];
     }
 
 /**
@@ -122,18 +155,14 @@ class Format {
  * @return string Formatted currency
  * @throws BadMethodCallException When intl extension is not available
  */
-    public static function currency(float $value, string $currency = 'EUR', array $config = []): string {
+    public static function currency(float $value, ?string $currency = null, array $config = []): string {
         if (!class_exists(NumberFormatter::class)) {
             throw new BadMethodCallException('Format::currency() requires intl extension.');
         }
 
-        $locale = static::locale();
-        $formatter = new NumberFormatter($locale, NumberFormatter::CURRENCY);
-
-        if (isset($config['decimals'])) {
-            $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, (int)$config['decimals']);
-        }
-
+        // The application's currency (Configure I18n.currency), EUR without one.
+        $currency ??= (string)(Configure::read('I18n.currency') ?: 'EUR');
+        $formatter = static::_numberFormatter(NumberFormatter::CURRENCY, $config);
         $result = $formatter->formatCurrency($value, $currency);
         return $result !== false ? $result : (string)$value;
     }

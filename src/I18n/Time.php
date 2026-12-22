@@ -217,10 +217,8 @@ class Time extends DateTime {
  */
     public function locale($locale = null) {
         if ($locale === null) {
-            if ($this->_locale === null) {
-                $this->_locale = I18n::locale();
-            }
-            return $this->_locale;
+            // Not kept: the time follows I18n::locale() until one is set.
+            return $this->_locale ?? (string)I18n::locale();
         }
         $this->_locale = $locale;
         return $this;
@@ -486,7 +484,7 @@ class Time extends DateTime {
         $format = $this->_normalizeIntlFormat($format);
 
         $formatter = new IntlDateFormatter(
-            $this->locale(),
+            I18n::intlLocale($this->locale()),
             $format['dateType'],
             $format['timeType'],
             $this->timezone(),

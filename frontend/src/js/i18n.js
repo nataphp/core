@@ -43,7 +43,11 @@ export default class NataI18n {
      * @return {string}
      */
     _getLanguageScriptUrl(language) {
-        return this._getBaseUrl() + '/i18n/' + language + '.js';
+        // The version languages.json gives (the file's last change): a
+        // browser never keeps an old dictionary.
+        const versions = document.nataI18nVersions || {};
+        const version = versions[language];
+        return this._getBaseUrl() + '/i18n/' + language + '.js' + (version ? '?v=' + encodeURIComponent(version) : '');
     }
 
     /**
@@ -107,9 +111,19 @@ export default class NataI18n {
     _availableLanguages() {
         if (typeof document.nataI18nAvailable === 'undefined') {
             document.nataI18nAvailable = (typeof fetch === 'function'
-                ? fetch(this._getLanguagesUrl(), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                ? fetch(this._getLanguagesUrl(), { credentials: 'same-origin', cache: 'no-cache', headers: { 'Accept': 'application/json' } })
                     .then((response) => (response.ok ? response.json() : null))
-                    .then((list) => (Array.isArray(list) ? list.map(String) : null))
+                    .then((list) => {
+                        if (Array.isArray(list)) {
+                            return list.map(String);
+                        }
+                        // { "pt": 1734870000, … }: the codes and their versions.
+                        if (list !== null && typeof list === 'object') {
+                            document.nataI18nVersions = list;
+                            return Object.keys(list);
+                        }
+                        return null;
+                    })
                     .catch(() => null)
                 : Promise.resolve(null));
         }

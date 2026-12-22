@@ -55,7 +55,9 @@ class GenerateI18nJsLanguageListTest extends TestCase {
         }
 
         $this->assertSame(['en', 'pt', 'pt-BR'], GenerateI18nJs::writeLanguageList($this->_directory . DS));
-        $this->assertSame('["en","pt","pt-BR"]', file_get_contents($this->_directory . DS . 'languages.json'));
+        $versions = json_decode(file_get_contents($this->_directory . DS . 'languages.json'), true);
+        $this->assertSame(['en', 'pt', 'pt-BR'], array_keys($versions), 'each dictionary with its version');
+        $this->assertSame(filemtime($this->_directory . DS . 'pt.js'), $versions['pt']);
     }
 
 /**
@@ -65,7 +67,7 @@ class GenerateI18nJsLanguageListTest extends TestCase {
  */
     public function testEmptyAndMissingFolders(): void {
         $this->assertSame([], GenerateI18nJs::writeLanguageList($this->_directory));
-        $this->assertSame('[]', file_get_contents($this->_directory . DS . 'languages.json'));
+        $this->assertSame('{}', file_get_contents($this->_directory . DS . 'languages.json'));
         $this->assertNull(GenerateI18nJs::writeLanguageList($this->_directory . DS . 'missing'));
     }
 

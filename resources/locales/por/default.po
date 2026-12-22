@@ -1,0 +1,831 @@
+# Portuguese (Portugal) translations of the NataPHP core's own messages.
+# An application's resources/locales/por/default.po wins over them.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: pt_PT\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/Cache/Engine/Memcached.php:126
+msgid "Memcached extension is not build with SASL support"
+msgstr "A extensão Memcached não foi compilada com suporte para SASL"
+
+#: src/Cache/Engine/Memcached.php:146
+msgid "%s is not a valid serializer engine for Memcached"
+msgstr "%s não é um motor de serialização válido para o Memcached"
+
+#: src/Cache/Engine/Memcached.php:152
+msgid "Memcached extension is not compiled with %s support"
+msgstr "A extensão Memcached não foi compilada com suporte para %s"
+
+#: src/Controller/Upload.php:139
+#: src/Controller/Upload.php:173
+msgid "Invalid file data."
+msgstr "Os dados do ficheiro não são válidos."
+
+#: src/Controller/Upload.php:142
+#: src/Controller/Upload.php:223
+#: src/Controller/Upload.php:227
+#: src/Form/Element/Editor.php:392
+msgid "The file is too big."
+msgstr "O ficheiro é demasiado grande."
+
+#: src/Controller/Upload.php:145
+#: src/Form/Element/Editor.php:389
+msgid "This type of file is not allowed."
+msgstr "Este tipo de ficheiro não é permitido."
+
+#: src/Controller/Upload.php:156
+msgid "Too many files for this field. Reload the page."
+msgstr "Há demasiados ficheiros neste campo. Recarregue a página."
+
+#: src/Controller/Upload.php:184
+#: src/Form/Element/Editor.php:380
+#: src/Form/Element/Upload.php:1362
+msgid "The file storage could not be reached. Please try again."
+msgstr "Não foi possível contactar o armazenamento de ficheiros. Tente novamente."
+
+#: src/Controller/Upload.php:207
+msgid "Method not allowed."
+msgstr "Método não permitido."
+
+#: src/Controller/Upload.php:217
+msgid "This store does not take uploads here."
+msgstr "Este armazenamento não aceita envios aqui."
+
+#: src/Controller/Upload.php:237
+msgid "The file could not be stored. Please try again."
+msgstr "Não foi possível guardar o ficheiro. Tente novamente."
+
+#: src/Error/Renderer.php:246
+msgid "The page at %s doesn't exist."
+msgstr "A página %s não existe."
+
+#: src/Error/Renderer.php:248
+msgid "An internal error has occurred."
+msgstr "Ocorreu um erro interno."
+
+#: src/FilesystemManager/FileStorage.php:212
+#: src/FilesystemManager/FileStorage.php:250
+msgid "File mimetype is not detected."
+msgstr "Não foi possível detetar o tipo do ficheiro."
+
+#: src/FilesystemManager/FileStorage.php:219
+msgid "Path is not set for store \"%s\"."
+msgstr "O caminho do armazenamento \"%s\" não está definido."
+
+#: src/FilesystemManager/FileStorage.php:235
+msgid "Source file \"%s\" is empty."
+msgstr "O ficheiro de origem \"%s\" está vazio."
+
+#: src/FilesystemManager/FileStorage.php:242
+msgid "Not enough free space to store file \"%s\" in \"%s\"."
+msgstr "Não há espaço livre para guardar o ficheiro \"%s\" em \"%s\"."
+
+#: src/FilesystemManager/FileStorage.php:253
+msgid "File mimetype \"%s\" is not accepted."
+msgstr "O tipo de ficheiro \"%s\" não é aceite."
+
+#: src/Filesystem/FileRepository.php:309
+msgctxt "filesystem"
+msgid "Source file '%s' doesn't exist."
+msgstr "O ficheiro de origem '%s' não existe."
+
+#: src/Filesystem/FileRepository.php:313
+msgctxt "filesystem"
+msgid "Source file '%s' MIME type '%s' is not allowed. Allowed: %s"
+msgstr "O tipo MIME '%2$s' do ficheiro de origem '%1$s' não é permitido. Permitidos: %3$s"
+
+#: src/Filesystem/FileRepository.php:316
+#: src/Form/Element/Autocomplete.php:460
+#: src/Form/Element/Password.php:208
+#: src/Form/Element/Password.php:241
+#: src/Form/Element/Password.php:245
+msgid "and"
+msgstr "e"
+
+#: src/Filesystem/FileRepository.php:329
+msgctxt "filesystem"
+msgid "Not enough free space to save file '%s' (free: %s needed: %s)."
+msgstr "Não há espaço livre para guardar o ficheiro '%s' (livre: %s, necessário: %s)."
+
+#: src/Form/Element.php:584
+#: src/Form/Element/Year.php:94
+msgid "Choose one of the options."
+msgstr "Escolha uma das opções."
+
+#: src/Form/Element.php:917
+msgid "This field is required!"
+msgstr "Este campo é obrigatório."
+
+#: src/Form/Element.php:1376
+#: src/Form/Element.php:1400
+msgid "Invalid value."
+msgstr "Valor inválido."
+
+#: src/Form/Element.php:1498
+msgid "Must have %d characters."
+msgstr "Tem de ter %d caracteres."
+
+#: src/Form/Element.php:1521
+msgid "%s has %d characters. Must have at least %d characters."
+msgstr "%s tem %d caracteres. O mínimo é %d."
+
+#: src/Form/Element.php:1541
+msgid "%s has %d characters. Must have at most %d characters."
+msgstr "%s tem %d caracteres. O máximo é %d."
+
+#: src/Form/Element.php:1562
+msgid "%s must have between %d and %d characters. At the moment has %d."
+msgstr "%s tem de ter entre %d e %d caracteres. Neste momento tem %d."
+
+#: src/Form/Element.php:1593
+msgid "The value doesn't match."
+msgstr "O valor não corresponde."
+
+#: src/Form/Element/Autocomplete.php:260
+msgid "{count} More"
+msgstr "Mais {count}"
+
+#: src/Form/Element/Autocomplete.php:444
+msgid "\"%s\" is invalid."
+msgstr "\"%s\" não é válido."
+
+#: src/Form/Element/Autocomplete.php:460
+msgid "%s is invalid."
+msgid_plural "%s are invalid."
+msgstr[0] "%s não é válido."
+msgstr[1] "%s não são válidos."
+
+#: src/Form/Element/Autocomplete.php:690
+msgid "No results found for \"{keyword}\""
+msgstr "Sem resultados para \"{keyword}\""
+
+#: src/Form/Element/Autocomplete.php:845
+msgid "Add \"{keyword}\"."
+msgstr "Adicionar \"{keyword}\"."
+
+#: src/Form/Element/Color.php:127
+msgid "It must be a valid hexadecimal color code (ex: #000000)."
+msgstr "Tem de ser um código de cor hexadecimal válido (ex: #000000)."
+
+#: src/Form/Element/Country.php:296
+msgid " -- Select Country -- "
+msgstr " -- Selecionar País -- "
+
+#: src/Form/Element/Date.php:81
+msgid "Must be a valid date in format %s."
+msgstr "Tem de ser uma data válida no formato %s."
+
+#: src/Form/Element/Date.php:94
+msgid "Date must be until %s."
+msgstr "A data tem de ser até %s."
+
+#: src/Form/Element/Date.php:101
+msgid "Date must be from %s."
+msgstr "A data tem de ser a partir de %s."
+
+#: src/Form/Element/Datetime.php:41
+msgid "Must be a valid date and time in the format %s."
+msgstr "Tem de ser uma data e hora válidas no formato %s."
+
+#: src/Form/Element/Datetime.php:44
+msgid "Must be a valid date and time format."
+msgstr "Tem de ser um formato de data e hora válido."
+
+#: src/Form/Element/Decimal.php:34
+msgid "Must be a decimal number."
+msgstr "Tem de ser um número decimal."
+
+#: src/Form/Element/Editor.php:270
+msgid "Too many images in the text (maximum: %d)."
+msgstr "Há demasiadas imagens no texto (máximo: %d)."
+
+#: src/Form/Element/Editor.php:368
+#: src/Form/Element/Upload.php:1335
+#: src/Form/Element/Upload.php:1347
+msgid "Invalid file path."
+msgstr "Ficheiro inválido. Volte a enviá-lo."
+
+#: src/Form/Element/Editor.php:371
+#: src/Form/Element/Upload.php:1355
+msgid "Store mismatch for uploaded file."
+msgstr "Ficheiro inválido. Volte a enviá-lo."
+
+#: src/Form/Element/Editor.php:383
+#: src/Form/Element/Upload.php:1366
+#: src/Form/Element/Upload.php:1371
+msgid "Uploaded file is no longer available."
+msgstr "O ficheiro enviado já não está disponível. Volte a enviá-lo."
+
+#: src/Form/Element/Email.php:98
+msgid "This email is invalid."
+msgstr "Este email é inválido."
+
+#: src/Form/Element/FiscalId.php:99
+msgid "Must be a valid fiscal ID for country \"%s\"."
+msgstr "Tem de ser um número de identificação fiscal válido para o país \"%s\"."
+
+#: src/Form/Element/FiscalId.php:101
+msgid "Must be a valid fiscal ID."
+msgstr "Tem de ser um NIF válido."
+
+#: src/Form/Element/Gender.php:32
+msgid "Male"
+msgstr "Masculino"
+
+#: src/Form/Element/Gender.php:33
+msgid "Female"
+msgstr "Feminino"
+
+#: src/Form/Element/Gender.php:36
+msgid "Gender"
+msgstr "Género"
+
+#: src/Form/Element/Input.php:212
+msgid "Length of %d characters"
+msgstr "Comprimento de %d caracteres"
+
+#: src/Form/Element/Input.php:214
+msgid "Minimum of %d and maximum of %d characters"
+msgstr "Mínimo de %d e máximo de %d caracteres"
+
+#: src/Form/Element/Input.php:216
+msgid "Minimum length of %d characters"
+msgstr "Comprimento mínimo de %d caracteres"
+
+#: src/Form/Element/Location.php:132
+msgid "Latitude and longitude must be separated by a comma (e.g. 45.3454656, -34.435632)!"
+msgstr "Latitude e longitude têm de ser separadas por uma vírgula (ex: 45.3454656, -34.435632)!"
+
+#: src/Form/Element/Location.php:137
+msgid "Latitude and longitude must be numeric!"
+msgstr "Latitude e longitude têm de ser numéricas!"
+
+#: src/Form/Element/Location.php:140
+msgid "Latitude must be numeric!"
+msgstr "A latitude tem de ser numérica!"
+
+#: src/Form/Element/Location.php:143
+msgid "Longitude must be numeric!"
+msgstr "A longitude tem de ser numérica!"
+
+#: src/Form/Element/Location.php:146
+msgid "Latitude must be between -90 and 90!"
+msgstr "A latitude tem de estar entre -90 e 90!"
+
+#: src/Form/Element/Location.php:149
+msgid "Longitude must be between -180 and 180!"
+msgstr "A longitude tem de estar entre -180 e 180!"
+
+#: src/Form/Element/Month.php:63
+msgid "Must be a valid date in the format \"%s\"."
+msgstr "Tem de ser uma data válida no formato \"%s\"."
+
+#: src/Form/Element/Name.php:42
+msgid "Invalid characters. Only letters, whitespace and hyphens (-) are allowed."
+msgstr "Caracteres inválidos. Apenas letras, espaços e hífenes (-) são permitidos."
+
+#: src/Form/Element/Number.php:283
+msgid "Must be numeric."
+msgstr "Tem de ser um número."
+
+#: src/Form/Element/Number.php:288
+msgid "Must be a whole number."
+msgstr "Tem de ser um número inteiro."
+
+#: src/Form/Element/Number.php:293
+msgid "Must be equal or greater than %s."
+msgstr "Tem de ser %s ou mais."
+
+#: src/Form/Element/Number.php:296
+msgid "Must be equal or lower than %s."
+msgstr "Tem de ser %s ou menos."
+
+#: src/Form/Element/Password.php:208
+msgctxt "password_requirements"
+msgid "Must contain at least %s"
+msgstr "Tem de conter pelo menos %s"
+
+#: src/Form/Element/Password.php:223
+msgctxt "password_requirements"
+msgid "minimum of %d characters"
+msgstr "um mínimo de %d caracteres"
+
+#: src/Form/Element/Password.php:241
+msgctxt "password_requirements"
+msgid "must contain at least %s"
+msgstr "tem de conter pelo menos %s"
+
+#: src/Form/Element/Password.php:265
+msgctxt "password_requirements"
+msgid "uppercase letter"
+msgstr "uma letra maiúscula"
+
+#: src/Form/Element/Password.php:266
+msgctxt "password_requirements"
+msgid "lowercase letter"
+msgstr "uma letra minúscula"
+
+#: src/Form/Element/Password.php:267
+msgctxt "password_requirements"
+msgid "one special character"
+msgstr "um carácter especial"
+
+#: src/Form/Element/Password.php:268
+msgctxt "password_requirements"
+msgid "a number"
+msgstr "um algarismo"
+
+#: src/Form/Element/Phone.php:112
+msgid "Must be a valid phone number."
+msgstr "Tem de ser um número de telefone válido."
+
+#: src/Form/Element/Postal.php:74
+msgid "Must be a valid postal code."
+msgstr "Tem de ser um código postal válido."
+
+#: src/Form/Element/Postal.php:78
+msgid "Must be a valid postal code for country \"%s\". Example: %s."
+msgstr "Tem de ser um código postal válido para o país \"%s\". Exemplo: %s."
+
+#: src/Form/Element/Postal.php:80
+msgid "Must be a valid postal code for country \"%s\"."
+msgstr "Tem de ser um código postal válido para o país \"%s\"."
+
+#: src/Form/Element/Range.php:82
+msgid "Must be a number."
+msgstr "Tem de ser um número."
+
+#: src/Form/Element/Range.php:88
+msgid "Must be between %s and %s."
+msgstr "Tem de estar entre %s e %s."
+
+#: src/Form/Element/Rating.php:135
+msgid "Must be a rating from 0 to 5."
+msgstr "Tem de ser uma classificação de 0 a 5."
+
+#: src/Form/Element/Select.php:215
+msgid "No options"
+msgstr "Sem opções"
+
+#: src/Form/Element/Textarea.php:278
+msgid "URLs are not allowed."
+msgstr "URLs não são permitidos."
+
+#: src/Form/Element/Time.php:47
+msgid "Must be a valid time in the format %s."
+msgstr "Tem de ser uma hora válida no formato %s."
+
+#: src/Form/Element/Timezone.php:36
+msgid " -- Select timezone -- "
+msgstr " -- Selecionar fuso horário -- "
+
+#: src/Form/Element/Upload.php:1124
+msgid "%d file"
+msgid_plural "%d files"
+msgstr[0] "%d ficheiro"
+msgstr[1] "%d ficheiros"
+
+#: src/Form/Element/Upload.php:1245
+#: src/Form/Element/Upload.php:1251
+msgid "Image is too small."
+msgstr "A imagem é demasiado pequena."
+
+#: src/Form/Element/Upload.php:1248
+#: src/Form/Element/Upload.php:1254
+msgid "Image is too big."
+msgstr "A imagem é demasiado grande."
+
+#: src/Form/Element/Upload.php:1261
+msgid "Image with invalid size."
+msgstr "A imagem tem um tamanho inválido."
+
+#: src/Form/Element/Upload.php:1267
+msgid "Wrong image aspect ratio."
+msgstr "A proporção da imagem está errada."
+
+#: src/Form/Element/Upload.php:1271
+#: src/Form/Element/Upload.php:1274
+msgid "Wrong image orientation."
+msgstr "Orientação da imagem errada."
+
+#: src/Form/Element/Upload.php:1331
+msgid "Missing data from file(s). Error processing image."
+msgstr "Faltam dados do ficheiro. Volte a enviá-lo."
+
+#: src/Form/Element/Upload.php:1429
+#: src/Form/Element/Upload.php:1442
+msgid "Invalid upload data. Use the upload control to select a file."
+msgstr "Envio inválido. Escolha o ficheiro outra vez."
+
+#: src/Form/Element/Upload.php:1604
+msgid "The uploaded file exceeds the upload_max_filesize directive in php.ini"
+msgstr "O ficheiro enviado excede a diretiva upload_max_filesize em php.ini"
+
+#: src/Form/Element/Upload.php:1606
+msgid "The uploaded file exceeds the MAX_FILE_SIZE directive that was specified in the HTML form"
+msgstr "O ficheiro enviado excede a diretiva MAX_FILE_SIZE especificada no formulário HTML"
+
+#: src/Form/Element/Upload.php:1608
+msgid "The uploaded file was only partially uploaded"
+msgstr "O ficheiro enviado foi apenas parcialmente carregado"
+
+#: src/Form/Element/Upload.php:1610
+msgid "No file was uploaded"
+msgstr "Não foi enviado nenhum ficheiro"
+
+#: src/Form/Element/Upload.php:1612
+msgid "Missing a temporary folder"
+msgstr "Falta uma pasta temporária"
+
+#: src/Form/Element/Upload.php:1614
+msgid "Failed to write file to disk"
+msgstr "Não foi possível escrever o ficheiro no disco"
+
+#: src/Form/Element/Upload.php:1616
+msgid "File upload stopped by extension"
+msgstr "O envio do ficheiro foi interrompido por uma extensão"
+
+#: src/Form/Element/Upload.php:1618
+msgid "Unable to determine the file's extension."
+msgstr "Não foi possível identificar a extensão do ficheiro."
+
+#: src/Form/Element/Upload.php:1622
+msgid "File \"%s\" is not allowed. Allowed files are: %s"
+msgstr "O ficheiro \"%s\" não é aceite. Formatos aceites: %s"
+
+#: src/Form/Element/Upload.php:1624
+msgid "File \"%s\" is not allowed. All files are allowed, except these: %s"
+msgstr "O ficheiro \"%s\" não é permitido. São permitidos todos os ficheiros, exceto estes: %s"
+
+#: src/Form/Element/Upload.php:1626
+msgid "You need to upload at least %d file"
+msgid_plural "You need to upload at least %d files"
+msgstr[0] "Tem de enviar pelo menos %d ficheiro"
+msgstr[1] "Tem de enviar pelo menos %d ficheiros"
+
+#: src/Form/Element/Upload.php:1628
+msgid "Maximum number of files of \"%d\""
+msgstr "Número máximo de ficheiros: %d"
+
+#: src/Form/Element/Upload.php:1630
+msgid "Unable to determine the file's mime type."
+msgstr "Não foi possível identificar o tipo do ficheiro."
+
+#: src/Form/Element/Upload.php:1632
+msgid "Mismatch in the expected mimetype."
+msgstr "O tipo de ficheiro não é o esperado."
+
+#: src/Form/Element/Upload.php:1634
+msgid "Failed to write temporary file to disk"
+msgstr "Não foi possível escrever o ficheiro temporário no disco"
+
+#: src/Form/Element/Upload.php:1636
+msgid "Unknown upload error"
+msgstr "Erro desconhecido no envio"
+
+#: src/Form/Element/Url.php:44
+msgid "It must be a valid URL."
+msgstr "Tem de ser um URL válido."
+
+#: src/Form/Element/Week.php:37
+msgid "Must be a valid week (e.g. 2026-W49)."
+msgstr "Tem de ser uma semana válida (por exemplo, 2026-W49)."
+
+#: src/Form/Element/Yesno.php:48
+#: src/Form/Element/Yesno.php:53
+msgid "Yes"
+msgstr "Sim"
+
+#: src/Form/Element/Yesno.php:49
+#: src/Form/Element/Yesno.php:54
+msgid "No"
+msgstr "Não"
+
+#: src/Form/Form.php:1113
+msgid "This form does not accept files."
+msgstr "Este formulário não aceita ficheiros."
+
+#: src/Form/Group.php:338
+msgid "New"
+msgstr "Novo"
+
+#: src/Form/Group.php:355
+msgid "Add another"
+msgstr "Adicionar outro"
+
+#: src/Form/Renderer.php:412
+msgid "More information"
+msgstr "Mais informações"
+
+#: src/Form/Renderer.php:501
+msgid "(optional)"
+msgstr "(opcional)"
+
+#: src/Form/Renderer.php:739
+msgid "Maximum length of %d characters"
+msgstr "Máximo de %d caracteres"
+
+#: src/Form/Widget/Password.php:69
+#: src/Form/Widget/Password.php:72
+msgid "Show password"
+msgstr "Mostrar a palavra-passe"
+
+#: src/Form/Widget/Password.php:73
+msgid "Hide password"
+msgstr "Esconder a palavra-passe"
+
+#: src/Form/Widget/Phone.php:52
+msgid "Country code"
+msgstr "Indicativo do país"
+
+#: src/Form/Widget/Search.php:34
+msgid "Search"
+msgstr "Pesquisar"
+
+#: src/I18n/Time.php:573
+#: src/I18n/Time.php:575
+msgid "Today"
+msgstr "Hoje"
+
+#: src/I18n/Time.php:580
+#: src/I18n/Time.php:582
+msgid "Yesterday"
+msgstr "Ontem"
+
+#: src/I18n/Time.php:587
+#: src/I18n/Time.php:589
+msgid "Tomorrow"
+msgstr "Amanhã"
+
+#: src/I18n/Time.php:597
+#: src/I18n/Time.php:601
+msgid "This %s"
+msgstr "Este %s"
+
+#: src/I18n/Time.php:1323
+msgid "%s ago"
+msgstr "há %s"
+
+#: src/I18n/Time.php:1324
+msgid "on %s"
+msgstr "em %s"
+
+#: src/I18n/Time.php:1351
+msgid "just now"
+msgstr "agora mesmo"
+
+#: src/I18n/Time.php:1445
+msgid "%d year"
+msgid_plural "%d years"
+msgstr[0] "%d ano"
+msgstr[1] "%d anos"
+
+#: src/I18n/Time.php:1448
+msgid "%d month"
+msgid_plural "%d months"
+msgstr[0] "%d mês"
+msgstr[1] "%d meses"
+
+#: src/I18n/Time.php:1451
+msgid "%d week"
+msgid_plural "%d weeks"
+msgstr[0] "%d semana"
+msgstr[1] "%d semanas"
+
+#: src/I18n/Time.php:1454
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "%d dia"
+msgstr[1] "%d dias"
+
+#: src/I18n/Time.php:1457
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] "%d hora"
+msgstr[1] "%d horas"
+
+#: src/I18n/Time.php:1460
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] "%d minuto"
+msgstr[1] "%d minutos"
+
+#: src/I18n/Time.php:1463
+msgid "%d second"
+msgid_plural "%d seconds"
+msgstr[0] "%d segundo"
+msgstr[1] "%d segundos"
+
+#: src/I18n/Time.php:1478
+msgid "about a second ago"
+msgstr "há cerca de um segundo"
+
+#: src/I18n/Time.php:1479
+msgid "about a minute ago"
+msgstr "há cerca de um minuto"
+
+#: src/I18n/Time.php:1480
+msgid "about an hour ago"
+msgstr "há cerca de uma hora"
+
+#: src/I18n/Time.php:1481
+msgid "about a day ago"
+msgstr "há cerca de um dia"
+
+#: src/I18n/Time.php:1482
+msgid "about a week ago"
+msgstr "há cerca de uma semana"
+
+#: src/I18n/Time.php:1483
+msgid "about a year ago"
+msgstr "há cerca de um ano"
+
+#: src/I18n/Time.php:1491
+msgid "in about a second"
+msgstr "dentro de cerca de um segundo"
+
+#: src/I18n/Time.php:1492
+msgid "in about a minute"
+msgstr "dentro de cerca de um minuto"
+
+#: src/I18n/Time.php:1493
+msgid "in about an hour"
+msgstr "dentro de cerca de uma hora"
+
+#: src/I18n/Time.php:1494
+msgid "in about a day"
+msgstr "dentro de cerca de um dia"
+
+#: src/I18n/Time.php:1495
+msgid "in about a week"
+msgstr "dentro de cerca de uma semana"
+
+#: src/I18n/Time.php:1496
+msgid "in about a year"
+msgstr "dentro de cerca de um ano"
+
+#: src/I18n/Time/Interval.php:237
+msgctxt "nata_time_interval_years"
+msgid "%dy"
+msgstr "%da"
+
+#: src/I18n/Time/Interval.php:238
+msgctxt "nata_time_interval"
+msgid "%d year"
+msgid_plural "%d years"
+msgstr[0] "%d ano"
+msgstr[1] "%d anos"
+
+#: src/I18n/Time/Interval.php:243
+msgctxt "nata_time_interval_months"
+msgid "%dm"
+msgstr "%dm"
+
+#: src/I18n/Time/Interval.php:244
+msgctxt "nata_time_interval"
+msgid "%d month"
+msgid_plural "%d months"
+msgstr[0] "%d mês"
+msgstr[1] "%d meses"
+
+#: src/I18n/Time/Interval.php:249
+msgctxt "nata_time_interval_days"
+msgid "%dd"
+msgstr "%dd"
+
+#: src/I18n/Time/Interval.php:250
+msgctxt "nata_time_interval"
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "%d dia"
+msgstr[1] "%d dias"
+
+#: src/I18n/Time/Interval.php:255
+msgctxt "nata_time_interval_hours"
+msgid "%dhr"
+msgid_plural "%dhrs"
+msgstr[0] "%dh"
+msgstr[1] "%dh"
+
+#: src/I18n/Time/Interval.php:256
+msgctxt "nata_time_interval"
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] "%d hora"
+msgstr[1] "%d horas"
+
+#: src/I18n/Time/Interval.php:261
+msgctxt "nata_time_interval_minutes"
+msgid "%dmin"
+msgid_plural "%dmins"
+msgstr[0] "%dmin"
+msgstr[1] "%dmin"
+
+#: src/I18n/Time/Interval.php:262
+msgctxt "nata_time_interval"
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] "%d minuto"
+msgstr[1] "%d minutos"
+
+#: src/I18n/Time/Interval.php:266
+msgctxt "nata_time_interval_seconds"
+msgid "%dseg"
+msgid_plural "%dsegs"
+msgstr[0] "%ds"
+msgstr[1] "%ds"
+
+#: src/I18n/Time/Interval.php:267
+msgctxt "nata_time_interval"
+msgid "%d second"
+msgid_plural "%d seconds"
+msgstr[0] "%d segundo"
+msgstr[1] "%d segundos"
+
+#: src/ORM/Association/BelongsTo.php:132
+msgid "Error saving association %s \"%s\"."
+msgstr "Erro ao guardar a associação %s \"%s\"."
+
+#: src/ORM/Association/BelongsToMany.php:381
+msgid "String value for association \"%s\" is not allowed on \"%s\"."
+msgstr "Um texto não é um valor permitido para a associação \"%s\" em \"%s\"."
+
+#: src/ORM/Association/BelongsToMany.php:394
+msgid "Error replacing records for \"%s\" on association \"%s\"."
+msgstr "Erro ao substituir os registos de \"%s\" na associação \"%s\"."
+
+#: src/ORM/Association/BelongsToMany.php:420
+#: src/ORM/Association/HasMany.php:123
+#: src/ORM/Association/HasMany.php:162
+msgid "Error comparing records for \"%s\" on association \"%s\"."
+msgstr "Erro ao comparar os registos de \"%s\" na associação \"%s\"."
+
+#: src/ORM/Association/BelongsToMany.php:454
+msgid "Error saving \"%s\" at index \"%s\"."
+msgstr "Erro ao guardar \"%s\" na posição \"%s\"."
+
+#: src/ORM/Association/BelongsToMany.php:485
+msgid "Dynamic record index \"%s\" not saved because it's missing."
+msgstr "O registo dinâmico na posição \"%s\" não foi guardado porque não existe."
+
+#: src/ORM/Association/BelongsToMany.php:495
+msgid "Error saving dynamic entity \"%s\" at index \"%s\"."
+msgstr "Erro ao guardar a entidade dinâmica \"%s\" na posição \"%s\"."
+
+#: src/ORM/Association/BelongsToMany.php:571
+msgid "Unable to link \"%s::%s\" with \"%s::%s\"."
+msgstr "Não foi possível ligar \"%s::%s\" a \"%s::%s\"."
+
+#: src/ORM/Association/HasMany.php:147
+msgid "Error saving \"%s\" on association \"%s\" (at index: %s)."
+msgstr "Erro ao guardar \"%s\" na associação \"%s\" (na posição: %s)."
+
+#: src/ORM/Association/HasOne.php:163
+msgid "Error saving record for \"%s\" on association \"%s\"."
+msgstr "Erro ao guardar o registo de \"%s\" na associação \"%s\"."
+
+#: src/ORM/Behavior/Enum/Strategy.php:76
+#: src/ORM/Behavior/Enum/Strategy/Database.php:45
+msgid "The provided value is invalid"
+msgstr "O valor indicado não é válido"
+
+#: src/Utility/Number.php:131
+msgid "%d Byte"
+msgid_plural "%d Bytes"
+msgstr[0] "%d byte"
+msgstr[1] "%d bytes"
+
+#: src/Utility/Number.php:133
+msgid "%s KB"
+msgstr "%s KB"
+
+#: src/Utility/Number.php:135
+msgid "%s MB"
+msgstr "%s MB"
+
+#: src/Utility/Number.php:137
+msgid "%s GB"
+msgstr "%s GB"
+
+#: src/Utility/Number.php:139
+msgid "%s TB"
+msgstr "%s TB"
+
+#: src/View/Helper/Paginator.php:802
+msgid "Page {next} of {total}"
+msgstr "Página {next} de {total}"
+
+#: src/View/Helper/Paginator.php:922
+msgid "Previous"
+msgstr "Anterior"
+
+#: src/View/Helper/Paginator.php:926
+msgid "Next"
+msgstr "Seguinte"
+
+#: src/View/Helper/Paginator.php:934
+msgid "Loading page..."
+msgstr "A carregar página..."

@@ -11,6 +11,7 @@ namespace Nata\View\Smarty;
 use DateTimeInterface;
 use DateTimeZone;
 use Nata\View\CellBuilder;
+use Nata\I18n\Format;
 use Nata\I18n\I18n;
 use Nata\I18n\Time;
 use Smarty\Smarty;
@@ -43,6 +44,28 @@ final class Plugins {
             }
 
             return (string)$value->intlFormat($format);
+        });
+
+        // -- numbers in the active locale (Nata\I18n\Format):
+        //    {$total|currency} "1 234,50 €" (pt) / "€1,234.50" (en); {$total|currency:'USD'}
+        //    {$n|number} "1 234,5"; {$n|number:2} "1 234,50"; {$rate|percent} "26%"
+        $smarty->registerPlugin(Smarty::PLUGIN_MODIFIER, 'number', function ($value, ?int $decimals = null): string {
+            if ($value === null || $value === '' || !is_numeric($value)) {
+                return (string)$value;
+            }
+            return Format::number((float)$value, $decimals === null ? [] : ['decimals' => $decimals]);
+        });
+        $smarty->registerPlugin(Smarty::PLUGIN_MODIFIER, 'currency', function ($value, ?string $currency = null, ?int $decimals = null): string {
+            if ($value === null || $value === '' || !is_numeric($value)) {
+                return (string)$value;
+            }
+            return Format::currency((float)$value, $currency ?: null, $decimals === null ? [] : ['decimals' => $decimals]);
+        });
+        $smarty->registerPlugin(Smarty::PLUGIN_MODIFIER, 'percent', function ($value, ?int $decimals = null): string {
+            if ($value === null || $value === '' || !is_numeric($value)) {
+                return (string)$value;
+            }
+            return Format::percent((float)$value, $decimals === null ? [] : ['decimals' => $decimals]);
         });
 
         // -- simple: {'msg'|__}

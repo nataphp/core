@@ -17,7 +17,10 @@
 
 namespace Nata\ORM\Behavior;
 
+use InvalidArgumentException;
+use Nata\Database\Query\FunctionExpression;
 use Nata\I18n\I18n;
+use Nata\I18n\L10n;
 use Nata\Event\Event;
 use Nata\ORM\Behavior;
 use Nata\ORM\Query;
@@ -75,6 +78,13 @@ class Translate extends Behavior {
     protected $_associationAlias = 'I18n';
 
 /**
+ * The translation table, once set up.
+ *
+ * @var \Nata\ORM\Table|null
+ */
+    protected $_translationTable = null;
+
+/**
  * I18n association property name.
  *
  * @var string
@@ -102,6 +112,7 @@ class Translate extends Behavior {
             'translations' => 'findTranslations'
         ],
         'implementedMethods' => [
+            'translated' => 'translated',
             'locale' => 'locale',
             'translatedField' => 'translatedField',
             'translationTable' => 'translationTable'
@@ -155,6 +166,12 @@ class Translate extends Behavior {
             $this->config('translationTable', $translationTable);
         }
 
+        // Set up once: it was built again (association and registry lookup)
+        // on every find and save.
+        if ($this->_translationTable !== null && $this->_table->hasAssociationWith($this->_associationAlias)) {
+            return $this->_translationTable;
+        }
+
         $this->_table->hasMany($this->_associationAlias, [
             'className' => $translationTable,
             'propertyName' => $this->_propertyName,
@@ -171,7 +188,31 @@ class Translate extends Behavior {
             $table->matchUnique(true);
         }
 
-        return $table;
+        return $this->_translationTable = $table;
+    }
+
+/**
+ * The translated value of a field, as the query shows it (the first locale
+ * of the fallback chain that has one), to filter or sort by:
+ *
+ *     $query = $holidays->find();
+ *     $query->where(fn($exp) => $exp->eq($holidays->translated('name', $query), 'Natal'))
+ *         ->order([$holidays->translated('name', $query)]);
+ *
+ * A condition on the field itself (`where(['name' => …])`) is on the
+ * table's own column, not on the translation.
+ *
+ * @param string $field Translated field.
+ * @param \Nata\ORM\Query $query The query it is used in.
+ * @return \Nata\Database\Query\FunctionExpression
+ * @throws \InvalidArgumentException If the field is not translated.
+ */
+    public function translated(string $field, Query $query): FunctionExpression {
+        if (!in_array($field, (array)$this->config('fields'), true)) {
+            throw new InvalidArgumentException(sprintf('"%s" is not a translated field of %s', $field, $this->_table->registryAlias()));
+        }
+        $subQuery = $this->_buildFieldSubQuery($this->translationTable(), $field, $query);
+        return new FunctionExpression('%s', [$subQuery], $query->getConnection()->getDatabasePlatform());
     }
 
 /**
@@ -325,11 +366,17 @@ class Translate extends Behavior {
                 continue;
             }
 
-            foreach (array_keys($rawValue) as $localeKey) {
-                if (!is_string($localeKey) || !preg_match('/^[a-z]{2}(-[A-Z]{2})?$/', $localeKey)) {
+            // Keys that are all language codes (pt, pt-BR, pt_br, en…), as the
+            // catalog spells them: pt-BR and pt-br are the same translation.
+            $byLocale = [];
+            foreach ($rawValue as $localeKey => $text) {
+                $code = is_string($localeKey) && preg_match('/^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8})?$/', $localeKey) ? L10n::resolve($localeKey) : null;
+                if ($code === null) {
                     continue 2;
                 }
+                $byLocale[$code] = $text;
             }
+            $rawValue = $byLocale;
 
             $existingTranslations = $entity->get('_translations') ?? [];
             $className = get_class($entity);
