@@ -26,6 +26,7 @@ use Aws\S3\Exception\S3Exception;
 use Nata\FilesystemManager\Exception\FileStorageException;
 use Nata\FilesystemManager\Mimetype;
 use Nata\FilesystemManager\FileStorage\Adapter;
+use Nata\Utility\Inflector;
 use Nata\Utility\Text;
 
 /**
@@ -132,13 +133,30 @@ class AwsS3 extends Adapter {
  * Put file.
  *
  * ### Options
- * - `mime` Content type (default: detected)
+ * - `mime` Content type (default: detected from the contents; plain text,
+ *   or nothing detected, takes the type of the key's extension, so a .css
+ *   is text/css and a .js application/javascript, which browsers require)
  * - `dryRun` Return the URL without storing
  * - `acl` ACL; without it, `visibility` ("public" or "private"), then the
  *   `acl` of the store
  * - `metadata` User metadata; only scalar values are sent (as strings)
  * - `checksum` Send the SHA-256 of the contents: the storage refuses the
  *   file if it does not arrive with it
+ * - `cacheControl` Cache-Control stored with the object, served with it
+ *   (e.g. "public, max-age=31536000, immutable" for a versioned asset)
+ * - `download` Content-Disposition stored with the object: true for
+ *   "attachment" (the browser saves it, named `name` or the key's base
+ *   name), "inline" for shown in the browser with that name; none by
+ *   default or with false
+ * - `contentEncoding` Content-Encoding of the contents as given (e.g. "gzip"
+ *   for contents already compressed)
+ * - `contentLanguage` Content-Language (e.g. "pt-PT")
+ * - `storageClass` Storage class (S3: "STANDARD_IA", "GLACIER"...; R2:
+ *   "STANDARD" or "STANDARD_IA"); the bucket's default without it
+ * - `onlyIfNew` Refuse the put when the key is already stored, in the
+ *   storage itself (If-None-Match: *: nothing between the check and the
+ *   write): null, with the error. Otherwise a put replaces the stored file
+ *   (the `existingFileStrategy` of FileStorage::put() is not read here)
  *
  * @param string $key Key
  * @param string $contents Contents
@@ -155,6 +173,12 @@ class AwsS3 extends Adapter {
             'name' => null,
             'metadata' => [],
             'checksum' => false,
+            'cacheControl' => null,
+            'download' => null,
+            'contentEncoding' => null,
+            'contentLanguage' => null,
+            'storageClass' => null,
+            'onlyIfNew' => false,
             'cdn' => true
         ];
 
@@ -166,7 +190,7 @@ class AwsS3 extends Adapter {
         $params = [
             'Bucket' => parent::config('bucket'),
             'Key' => $key,
-            'ContentType' => $options['mime'] ?? Mimetype::detect($contents),
+            'ContentType' => $options['mime'] ?? $this->_detectMime($key, $contents),
             'Body' => $contents,
             'ACL' => $this->_resolveAcl($options['acl'], $options['visibility']),
             'Metadata' => $this->_normalizeMetadata([
@@ -176,11 +200,28 @@ class AwsS3 extends Adapter {
         if ($options['checksum']) {
             $params['ChecksumSHA256'] = base64_encode(hash('sha256', $contents, true));
         }
+        $headers = [
+            'CacheControl' => $options['cacheControl'],
+            'ContentEncoding' => $options['contentEncoding'],
+            'ContentLanguage' => $options['contentLanguage'],
+            'StorageClass' => $options['storageClass'],
+        ];
+        if ($options['download'] !== null && $options['download'] !== false) {
+            $headers['ContentDisposition'] = $this->_getContentDisposition($key, ['download' => $options['download'] === true] + $options);
+        }
+        if ($options['onlyIfNew']) {
+            $headers['IfNoneMatch'] = '*';
+        }
+        foreach ($headers as $name => $value) {
+            if ($value !== null && $value !== '') {
+                $params[$name] = (string)$value;
+            }
+        }
 
         try {
             $result = $this->_loadS3Client()->putObject($params);
         } catch (AwsException $e) {
-            $this->_setError($e->getMessage());
+            $this->_setError($options['onlyIfNew'] && $e->getStatusCode() === 412 ? sprintf("File '%s' already exists.", $key) : $e->getMessage());
             return null;
         }
         if (empty($result->get('ETag'))) {
@@ -426,10 +467,33 @@ class AwsS3 extends Adapter {
     }
 
 /**
- * Get content disposition.
+ * Content type of the contents put under a key: detected from the contents;
+ * plain text, or nothing detected, takes the type of the key's extension
+ * (CSS and JavaScript are detected as plain text).
  *
  * @param string $key Key
- * @param array $options Options
+ * @param string $contents Contents
+ * @return string|null
+ */
+    protected function _detectMime(string $key, string $contents): ?string {
+        $detected = Mimetype::detect($contents);
+        if ($detected !== null && $detected !== 'text/plain' && $detected !== 'application/octet-stream') {
+            return $detected;
+        }
+        $extension = pathinfo($key, PATHINFO_EXTENSION);
+        $byExtension = $extension === '' ? null : Mimetype::get($extension);
+
+        return $byExtension[0] ?? $detected;
+    }
+
+/**
+ * Content-Disposition of a key: "attachment" with `download`, else
+ * "inline", named `name` or the key's base name. A name that is not ASCII
+ * goes transliterated in `filename` and whole in `filename*` (RFC 6266):
+ * HTTP headers, and the storage's signature of them, take only ASCII.
+ *
+ * @param string $key Key
+ * @param array $options Options (`download`, `name`)
  * @return string
  */
     protected function _getContentDisposition(string $key, array $options): string {
@@ -438,7 +502,12 @@ class AwsS3 extends Adapter {
         // Quotes and line breaks would break out of the quoted filename.
         $name = str_replace(['"', '\\', "\r", "\n"], ['', '', '', ''], (string)$name);
 
-        return $type . '; filename="' . $name . '"';
+        $ascii = (string)preg_replace('/[^\x20-\x7E]/', '', Inflector::transliterate($name));
+        if ($ascii === $name) {
+            return $type . '; filename="' . $name . '"';
+        }
+
+        return $type . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name);
     }
 
 /**
