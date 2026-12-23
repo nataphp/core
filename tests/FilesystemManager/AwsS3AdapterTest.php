@@ -114,6 +114,96 @@ class AwsS3AdapterTest extends TestCase {
     }
 
 /**
+ * The headers stored with the object (what a public bucket serves to
+ * browsers and CDNs) go only when given.
+ *
+ * @return void
+ */
+    public function testPutWithHeaders(): void {
+        $adapter = $this->_adapter(array_fill(0, 3, new Result(['ETag' => '"e"'])));
+
+        $adapter->put('a/report.pdf', '%PDF-1.4', [
+            'cacheControl' => 'public, max-age=31536000, immutable',
+            'download' => true,
+            'name' => 'Relatório "final".pdf',
+            'contentEncoding' => 'gzip',
+            'contentLanguage' => 'pt-PT',
+            'storageClass' => 'STANDARD_IA',
+        ]);
+        $adapter->put('a/b.txt', 'hello');
+        $adapter->put('a/c.txt', 'hello', ['download' => false]);
+
+        $this->assertSame('public, max-age=31536000, immutable', $this->_commands[0]['CacheControl']);
+        $this->assertSame('attachment; filename="Relatorio final.pdf"; filename*=UTF-8\'\'Relat%C3%B3rio%20final.pdf', $this->_commands[0]['ContentDisposition']);
+        $this->assertSame('gzip', $this->_commands[0]['ContentEncoding']);
+        $this->assertSame('pt-PT', $this->_commands[0]['ContentLanguage']);
+        $this->assertSame('STANDARD_IA', $this->_commands[0]['StorageClass']);
+        foreach (['CacheControl', 'ContentDisposition', 'ContentEncoding', 'ContentLanguage', 'StorageClass', 'IfNoneMatch'] as $header) {
+            $this->assertNull($this->_commands[1][$header], $header);
+        }
+        $this->assertNull($this->_commands[2]['ContentDisposition']);
+    }
+
+/**
+ * `download` "inline": shown in the browser, with the key's base name.
+ *
+ * @return void
+ */
+    public function testPutInline(): void {
+        $adapter = $this->_adapter([new Result(['ETag' => '"e"'])]);
+
+        $adapter->put('a/photo.jpg', 'x', ['download' => 'inline']);
+
+        $this->assertSame('inline; filename="photo.jpg"', $this->_commands[0]['ContentDisposition']);
+    }
+
+/**
+ * CSS and JavaScript are detected as plain text: the key's extension gives
+ * their type (browsers refuse a stylesheet served as text/plain); what is
+ * detected otherwise, and the `mime` given, win.
+ *
+ * @return void
+ */
+    public function testPutContentType(): void {
+        $adapter = $this->_adapter(array_fill(0, 8, new Result(['ETag' => '"e"'])));
+
+        $adapter->put('css/site.css', 'a{color:red}');
+        $adapter->put('js/site.js', 'function a(){}');
+        $adapter->put('notes.txt', 'hello');
+        $adapter->put('noextension', 'hello');
+        $adapter->put('data.css', 'a{}', ['mime' => 'text/plain']);
+        $adapter->put('js/app.mjs', 'export const a = 1;');
+        $adapter->put('js/site.js.map', '{"version":3}');
+
+        $this->assertSame(['text/css', 'application/javascript', 'text/plain', 'text/plain', 'text/plain', 'application/javascript', 'application/json'], array_map(fn($command) => $command['ContentType'], $this->_commands));
+    }
+
+/**
+ * `onlyIfNew` asks the storage to refuse an existing key (If-None-Match: *)
+ * and returns null with the error when it does; the facade's
+ * `existingFileStrategy` changes nothing (a put replaces, as before).
+ *
+ * @return void
+ */
+    public function testPutOnlyIfNew(): void {
+        $adapter = $this->_adapter([new Result(['ETag' => '"e"']), 412, new Result(['ETag' => '"e"']), 412]);
+
+        $this->assertNotNull($adapter->put('a.txt', 'hello', ['onlyIfNew' => true]));
+        $this->assertSame('*', $this->_commands[0]['IfNoneMatch']);
+
+        $this->assertNull($adapter->put('a.txt', 'hello', ['onlyIfNew' => true]));
+        $this->assertSame("File 'a.txt' already exists.", $adapter->getLastError());
+
+        $this->assertNotNull($adapter->put('a.txt', 'hello', ['existingFileStrategy' => 'ignore']));
+        $this->assertSame('PutObject', $this->_commands[2]->getName());
+        $this->assertNull($this->_commands[2]['IfNoneMatch']);
+
+        // A 412 without onlyIfNew is not read as an existing file.
+        $this->assertNull($adapter->put('a.txt', 'hello'));
+        $this->assertNotSame("File 'a.txt' already exists.", $adapter->getLastError());
+    }
+
+/**
  * A put refused by the storage returns null with the error.
  *
  * @return void

@@ -3,6 +3,34 @@
 Notable changes to NataPHP core. Versions follow the git tags (`vX.Y.Z`).
 This file starts at 1.1.5; earlier versions are described by their commits.
 
+## 3.12.2 (2026-12-23)
+
+### Added
+
+- Object storage adapters (`AwsS3`, `CloudflareR2`, `Hetzner`,
+  `DigitalOceanSpaces`): `put()` stores the headers a public bucket serves:
+  `cacheControl` (e.g. `public, max-age=31536000, immutable` for a
+  versioned asset), `download` (Content-Disposition: `true` for
+  `attachment`, `'inline'`; named `name` or the key's base name; none with
+  `false`),
+  `contentEncoding`, `contentLanguage`; and `storageClass`, and `onlyIfNew`
+  (the storage refuses a key already stored: If-None-Match `*`, null with
+  "File '…' already exists."). Without them nothing changes; the facade's
+  `existingFileStrategy` is still not read by these adapters.
+
+### Fixed
+
+- Object storage adapters stored CSS and JavaScript as `text/plain` (that is
+  what the contents are detected as): browsers refuse such a stylesheet, and
+  such a script with `nosniff`. Plain text, or nothing detected, now takes
+  the type of the key's extension. A `mime` given still wins.
+  The extensions `mjs`, `map`, `woff2`, `avif` and `webmanifest` are known
+  to `Mimetype`.
+- A file name that is not ASCII went as it was in the Content-Disposition
+  of presigned URLs (`url()` with `download` or `name`): it now goes
+  transliterated in `filename` and whole in `filename*` (RFC 6266), and so
+  in `put()` with `download`.
+
 ## 3.12.1 (2026-12-22)
 
 ### Fixed
